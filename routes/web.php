@@ -319,8 +319,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
     Route::put('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'update'])->name('activities.sections.update');
     Route::delete('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'destroy'])->name('activities.sections.destroy');
     Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
+    Route::post('/users/admins', [UserManagementController::class, 'storeAdmin'])->middleware('throttle:10,1')->name('users.admins.store');
     Route::get('/users/{user}', [UserManagementController::class, 'show'])->name('users.show');
     Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
+    Route::patch('/users/{user}/password', [UserManagementController::class, 'updateAdminPassword'])->name('users.password');
     Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
     Route::patch('/users/{user}/role', [UserManagementController::class, 'updateRole'])->name('users.role');
     Route::get('/messages', [ContactMessageController::class, 'index'])->name('messages.index');

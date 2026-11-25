@@ -2,6 +2,7 @@
 
 @section('title', 'Change password')
 
+@section('shell_class', 'auth-shell--simple')
 @section('role_label', 'Account security')
 @section('form_heading', 'Change your password')
 @section('form_subheading', 'Keep your account safe by choosing a new password that you do not use anywhere else.')

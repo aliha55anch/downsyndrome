@@ -10,7 +10,7 @@
     </div>
 </div>
 
-<section class="doctor-panel">
+<section class="doctor-panel admin-consultation-filter-panel">
     <form method="GET" action="{{ route('admin.consultations.index') }}" class="form-row" style="align-items:flex-end; gap:1rem; flex-wrap:wrap;">
         <div>
             <label for="status">Request status</label>
@@ -37,9 +37,9 @@
     </form>
 </section>
 
-<section class="doctor-panel">
-    <div class="admin-table-wrap">
-        <table class="admin-table">
+<section class="doctor-panel admin-consultation-table-panel">
+    <div class="table-wrap admin-consultations-table-wrap">
+        <table class="admin-consultations-table">
             <thead>
                 <tr>
                     <th>#</th>

@@ -72,6 +72,42 @@ class UserManagementController extends Controller
         return back()->with('status', "The role for {$user->name} was updated.");
     }
 
+    public function storeAdmin(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'confirmed', 'string', 'min:8'],
+        ]);
+
+        $admin = User::create([
+            'first_name' => $validated['first_name'],
+            'last_name' => $validated['last_name'],
+            'name' => $validated['first_name'].' '.$validated['last_name'],
+            'email' => $validated['email'],
+            'password' => $validated['password'],
+        ]);
+        $admin->forceFill(['role' => User::ROLE_ADMIN])->save();
+        $admin->sendEmailVerificationNotification();
+
+        return redirect()->route('admin.users.show', $admin)
+            ->with('status', 'Administrator account created. A verification link has been sent to '.$admin->email.'.');
+    }
+
+    public function updateAdminPassword(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->isAdmin(), 404);
+
+        $validated = $request->validate([
+            'password' => ['required', 'confirmed', 'string', 'min:8'],
+        ]);
+
+        $user->forceFill(['password' => $validated['password']])->save();
+
+        return back()->with('status', "The administrator password for {$user->name} was updated.");
+    }
+
     public function show(User $user): View|RedirectResponse
     {
         if ($user->doctorProfile()->exists()) {

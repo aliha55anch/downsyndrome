@@ -24,6 +24,40 @@
     <div class="admin-user-form-actions"><button class="btn btn-blue" type="submit">Save changes</button><a class="btn btn-outline" href="{{ route('admin.users.index') }}">Back to users</a></div>
 </form>
 
+<section class="admin-panel admin-user-admin-create-panel">
+    <div class="panel-heading"><div><span class="eyebrow">Administration</span><h2>Add an administrator</h2><p>Create an admin account with these credentials. The new admin must verify their email before signing in.</p></div></div>
+    <form method="POST" action="{{ route('admin.users.admins.store') }}" class="admin-user-admin-create">
+        @csrf
+        <div class="admin-user-form-grid">
+            <div><label for="admin_first_name">First name</label><input id="admin_first_name" name="first_name" value="{{ old('first_name') }}" autocomplete="given-name" required></div>
+            <div><label for="admin_last_name">Last name</label><input id="admin_last_name" name="last_name" value="{{ old('last_name') }}" autocomplete="family-name" required></div>
+            <div class="admin-user-form-grid__wide"><label for="admin_email">Email address</label><input id="admin_email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required></div>
+            <div><label for="admin_password">Password <span class="hint">At least 8 characters</span></label><input id="admin_password" type="password" name="password" autocomplete="new-password" minlength="8" required></div>
+            <div><label for="admin_password_confirmation">Confirm password</label><input id="admin_password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" minlength="8" required></div>
+        </div>
+        <div class="admin-user-form-actions"><button class="btn btn-blue" type="submit">Create administrator</button></div>
+    </form>
+</section>
+
+@if($user->isAdmin())
+<section class="admin-panel admin-user-admin-password-panel">
+    <div class="panel-heading"><div><span class="eyebrow">Administration</span><h2>Update administrator password</h2><p>Set a new password for {{ $user->name }}. Use at least 8 characters.</p></div></div>
+    <form method="POST" action="{{ route('admin.users.password', $user) }}" class="admin-user-admin-password-form">
+        @csrf
+        @method('PATCH')
+        <div>
+            <label for="new_admin_password">New password</label>
+            <input id="new_admin_password" type="password" name="password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <div>
+            <label for="new_admin_password_confirmation">Confirm new password</label>
+            <input id="new_admin_password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" minlength="8" required>
+        </div>
+        <button class="btn btn-blue" type="submit">Update password</button>
+    </form>
+</section>
+@endif
+
 <section class="admin-panel admin-user-children">
     <div class="panel-heading"><div><span class="eyebrow">Family profiles</span><h2>Children</h2><p>Child profiles connected to this family account.</p></div><span class="admin-users-count">{{ $user->children->count() }} {{ \Illuminate\Support\Str::plural('profile', $user->children->count()) }}</span></div>
     @forelse($user->children as $child)

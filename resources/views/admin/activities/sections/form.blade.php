@@ -50,13 +50,22 @@
     <section class="section-type-panel" data-panel="text" hidden>
         <h2>Text and paragraph</h2>
         <div class="rich-toolbar" data-rich-toolbar aria-label="Text formatting">
-            <button type="button" data-command="bold" aria-label="Bold"><strong>B</strong></button><button type="button" data-command="italic" aria-label="Italic"><em>I</em></button><button type="button" data-command="underline" aria-label="Underline"><u>U</u></button><button type="button" data-command="strikeThrough" aria-label="Strikethrough"><s>S</s></button>
-            <select data-command="fontName" aria-label="Font family"><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Tahoma">Tahoma</option><option value="Times New Roman">Times New Roman</option><option value="Trebuchet MS">Trebuchet MS</option><option value="Verdana">Verdana</option></select>
-            <select data-command="fontSize" aria-label="Font size"><option value="3">Normal</option><option value="2">Small</option><option value="4">Large</option><option value="5">Very large</option></select>
-            <label class="toolbar-color">Text color <input type="color" data-command="foreColor" value="#23384d"></label><label class="toolbar-color">Highlight <input type="color" data-command="hiliteColor" value="#fff2a8"></label>
-            <select data-command="formatBlock" aria-label="Paragraph style"><option value="p">Paragraph</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="blockquote">Quote</option></select>
-            <button type="button" data-command="justifyLeft">Left</button><button type="button" data-command="justifyCenter">Center</button><button type="button" data-command="justifyRight">Right</button><button type="button" data-command="justifyFull">Justify</button>
-            <button type="button" data-command="insertUnorderedList">Bullets</button><button type="button" data-command="insertOrderedList">Numbered</button><button type="button" data-command="indent">Indent</button><button type="button" data-command="outdent">Outdent</button><button type="button" data-spacing="0.4em">Compact spacing</button><button type="button" data-spacing="1.2em">Roomy spacing</button><button type="button" data-command="undo">Undo</button><button type="button" data-command="redo">Redo</button><button type="button" data-command="removeFormat">Clear formatting</button>
+            <div class="rich-toolbar-group" aria-label="Text style">
+                <button type="button" data-command="bold" aria-label="Bold" title="Bold"><strong>B</strong></button><button type="button" data-command="italic" aria-label="Italic" title="Italic"><em>I</em></button><button type="button" data-command="underline" aria-label="Underline" title="Underline"><u>U</u></button><button type="button" data-command="strikeThrough" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button>
+                <select data-command="fontName" aria-label="Font family"><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Tahoma">Tahoma</option><option value="Times New Roman">Times New Roman</option><option value="Trebuchet MS">Trebuchet MS</option><option value="Verdana">Verdana</option></select>
+                <select data-command="fontSize" aria-label="Font size"><option value="3">Normal</option><option value="2">Small</option><option value="4">Large</option><option value="5">Very large</option></select>
+                <select data-command="formatBlock" aria-label="Paragraph style"><option value="p">Paragraph</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="blockquote">Quote</option></select>
+            </div>
+            <div class="rich-toolbar-group" aria-label="Text color">
+                <label class="toolbar-color">Text color <input type="color" data-command="foreColor" value="#23384d"></label><label class="toolbar-color">Highlight <input type="color" data-command="hiliteColor" value="#fff2a8"></label>
+            </div>
+            <div class="rich-toolbar-group" aria-label="Paragraph layout">
+                <button type="button" data-command="justifyLeft">Left</button><button type="button" data-command="justifyCenter">Center</button><button type="button" data-command="justifyRight">Right</button><button type="button" data-command="justifyFull">Justify</button>
+                <button type="button" data-command="insertUnorderedList">Bullets</button><button type="button" data-command="insertOrderedList">Numbered</button><button type="button" data-command="indent">Indent</button><button type="button" data-command="outdent">Outdent</button>
+            </div>
+            <div class="rich-toolbar-group" aria-label="Spacing and editing">
+                <button type="button" data-spacing="0.4em">Compact spacing</button><button type="button" data-spacing="1.2em">Roomy spacing</button><button type="button" data-command="undo">Undo</button><button type="button" data-command="redo">Redo</button><button type="button" data-command="removeFormat">Clear formatting</button>
+            </div>
         </div>
         <div class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Section text" data-rich-editor>{!! old('text_html', $content['html'] ?? e($content['text'] ?? '')) !!}</div>
         <textarea name="text_html" data-rich-value hidden></textarea>

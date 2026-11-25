@@ -12,8 +12,8 @@
 
 <section class="dashboard-panel"><div class="panel-heading"><div><span class="eyebrow">Your care</span><h2>Upcoming appointments</h2></div><a class="btn btn-outline btn-small" href="{{ route('appointments.index') }}">View appointment details</a></div>
     @forelse($upcomingAppointments as $appointment)
-        <article class="enrolled-activity-row">
-            <div>
+        <article class="enrolled-activity-row dashboard-appointment-row">
+            <div class="dashboard-appointment-main">
                 <strong>{{ $appointment->doctorProfile->professional_title }} {{ $appointment->doctorProfile->user->name }}</strong>
                 <p>{{ $appointment->localStartsAt()->format('D, M j, Y · g:i A') }} · {{ $appointment->timezone }} · {{ $appointment->consultation_type === 'online' ? 'Online' : 'In person' }}</p>
                 <span class="status-pill is-active">{{ ucfirst(str_replace('_',' ',$appointment->status)) }}</span> · Payment {{ $appointment->payments->first()?->status ?? 'not required' }}

@@ -5,18 +5,17 @@ namespace Tests\Feature;
 use App\Models\Appointment;
 use App\Models\AppointmentSlotHold;
 use App\Models\DoctorProfile;
-use App\Models\AppointmentEmail;
 use App\Models\PaymentTransaction;
 use App\Models\User;
+use App\Services\GoogleAppsScriptMailer;
 use App\Services\PaymentService;
 use App\Services\SafepayPaymentGateway;
-use App\Services\GoogleAppsScriptMailer;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AppointmentBookingTest extends TestCase
@@ -24,7 +23,9 @@ class AppointmentBookingTest extends TestCase
     use RefreshDatabase;
 
     private User $patient;
+
     private User $doctor;
+
     private DoctorProfile $profile;
 
     protected function setUp(): void
@@ -126,6 +127,7 @@ class AppointmentBookingTest extends TestCase
         ]);
         $send = function (string $eventId, int $amount) {
             $body = json_encode(['token' => $eventId, 'type' => 'payment.refunded', 'data' => ['tracker' => 'refund-tracker', 'refund_amount' => $amount, 'currency' => 'PKR', 'refunded_at' => now()->toIso8601String()]], JSON_THROW_ON_ERROR);
+
             return $this->call('POST', route('webhooks.safepay'), [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SFPY_SIGNATURE' => hash_hmac('sha512', $body, 'test-webhook-secret')], $body);
         };
         $send('refund-partial-1', 100000)->assertOk();
@@ -246,8 +248,7 @@ class AppointmentBookingTest extends TestCase
         $this->assertSame(Appointment::EXPIRED, $appointment->status);
         $this->assertDatabaseHas('appointment_email_outbox', ['appointment_id' => $appointment->id, 'email_type' => 'payment_failed']);
         $this->assertDatabaseMissing('appointment_email_outbox', ['appointment_id' => $appointment->id, 'email_type' => 'booking_initiated']);
-        Log::shouldHaveReceived('warning')->with('Safepay checkout API request failed.', \Mockery::on(fn (array $context) =>
-            $context['stage'] === 'create_payment_tracker'
+        Log::shouldHaveReceived('warning')->with('Safepay checkout API request failed.', \Mockery::on(fn (array $context) => $context['stage'] === 'create_payment_tracker'
             && $context['http_status'] === 401
             && $context['provider_error_codes'] === ['invalid_api_key']
             && ! array_key_exists('api_key', $context)
@@ -576,8 +577,7 @@ class AppointmentBookingTest extends TestCase
         $user = User::create(['first_name' => ucfirst($prefix), 'last_name' => 'Test', 'name' => ucfirst($prefix).' Test', 'email' => $prefix.'-'.Str::random(8).'@example.test', 'password' => bcrypt('StrongPassword123')]);
         $user->forceFill(['role' => $role])->save();
         $user->markEmailAsVerified();
+
         return $user;
     }
 }
-
-

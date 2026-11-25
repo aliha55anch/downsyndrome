@@ -12,7 +12,7 @@
 </div>
 
 <div class="doctor-admin-review-grid">
-    <section class="doctor-panel">
+    <section class="doctor-panel admin-consultation-details">
         <h2>Request details</h2>
         <dl class="doctor-detail-grid">
             <div><dt>Doctor</dt><dd>{{ $requestItem->doctorProfile->user->name ?? 'N/A' }} (ID: {{ $requestItem->doctor_profile_id }})</dd></div>

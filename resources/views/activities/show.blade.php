@@ -20,8 +20,10 @@
                     <div class="progress-track" data-activity-progress-track role="progressbar" aria-label="Activity progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $enrollment->progress_percent }}"><span style="width:{{ $enrollment->progress_percent }}%"></span></div>
                 </div>
                 @if ($selectedChild && $isTracking && $enrollment->status !== 'completed')
-                    @php($activityVideoRequired = (bool) ($activity->video_path || $activity->youtube_url))
-                    @php($activityCompletionUnlocked = (!$activityVideoRequired || $activityVideoProgressPercent >= 75) && $readyVideoSectionCount === $videoSectionCount)
+                    @php
+                        $activityVideoRequired = (bool) ($activity->video_path || $activity->youtube_url);
+                        $activityCompletionUnlocked = (! $activityVideoRequired || $activityVideoProgressPercent >= 75) && $readyVideoSectionCount === $videoSectionCount;
+                    @endphp
                     <form method="POST" action="{{ route('dashboard.progress.complete', $activity) }}" class="activity-complete-form" data-activity-completion-form data-activity-video-required="{{ $activityVideoRequired ? '1' : '0' }}" data-activity-video-unlocked="{{ $activityVideoProgressPercent >= 75 ? '1' : '0' }}" data-required-video-count="{{ $videoSectionCount }}" data-ready-video-count="{{ $readyVideoSectionCount }}">
                         @csrf
                         <input type="hidden" name="child_id" value="{{ $selectedChild->id }}">
@@ -137,8 +139,10 @@
 
     @if ($activity->lessons->isEmpty())
     @foreach ($activity->sections as $section)
-        @php($sectionState = $sectionStates->get($section->id))
-        @php($sectionComplete = ($sectionState?->status ?? '') === 'completed')
+        @php
+            $sectionState = $sectionStates->get($section->id);
+            $sectionComplete = ($sectionState?->status ?? '') === 'completed';
+        @endphp
         <section id="section-{{ $section->id }}" class="activity-section" style="--section-color: {{ $section->color }}" @if($isTracking) data-track-section data-track-url="{{ route('dashboard.progress.section.track', [$activity, $section]) }}" data-child-id="{{ $selectedChild->id }}" data-content-type="{{ $section->content_type }}" data-completed="{{ $sectionComplete ? '1' : '0' }}" data-watched-percent="{{ $sectionState?->watched_percent ?? 0 }}" data-video-threshold-reached="{{ in_array($section->content_type, ['video', 'youtube'], true) && ($sectionState?->watched_percent ?? 0) >= 75 ? '1' : '0' }}" @endif>
             <div class="activity-section-bar">
                 @if ($section->icon_path)
@@ -187,11 +191,13 @@
             <header class="lesson-heading"><span class="eyebrow">Lesson {{ $selectedLesson->position }}</span><h2>{{ $selectedLesson->title }}</h2></header>
             @if ($selectedLesson->description)<p>{{ $selectedLesson->description }}</p>@endif
             @if ($isTracking)
-                @php($selectedLessonSectionCount = $selectedLesson->sections->count())
-                @php($selectedLessonSectionsComplete = $selectedLesson->sections->filter(fn ($section) => ($sectionStates->get($section->id)?->status ?? '') === 'completed')->count())
-                @php($selectedLessonStatus = $selectedLessonSectionCount && $selectedLessonSectionsComplete === $selectedLessonSectionCount ? 'completed' : ($lessonStates->get($selectedLesson->id)?->status ?? 'not_started'))
-                @php($lessonVideoSections = $selectedLesson->sections->filter(fn ($section) => in_array($section->content_type, ['video', 'youtube'], true)))
-                @php($lessonVideosReady = $lessonVideoSections->every(fn ($section) => (int) ($sectionStates->get($section->id)?->watched_percent ?? 0) >= 75))
+                @php
+                    $selectedLessonSectionCount = $selectedLesson->sections->count();
+                    $selectedLessonSectionsComplete = $selectedLesson->sections->filter(fn ($section) => ($sectionStates->get($section->id)?->status ?? '') === 'completed')->count();
+                    $selectedLessonStatus = $selectedLessonSectionCount && $selectedLessonSectionsComplete === $selectedLessonSectionCount ? 'completed' : ($lessonStates->get($selectedLesson->id)?->status ?? 'not_started');
+                    $lessonVideoSections = $selectedLesson->sections->filter(fn ($section) => in_array($section->content_type, ['video', 'youtube'], true));
+                    $lessonVideosReady = $lessonVideoSections->every(fn ($section) => (int) ($sectionStates->get($section->id)?->watched_percent ?? 0) >= 75);
+                @endphp
                 <div class="lesson-completion-panel">
                     <span class="hint" data-lesson-completion-hint>{{ $selectedLessonStatus === 'completed' ? 'Lesson completed for '.$selectedChild->name : ($lessonVideoSections->isNotEmpty() && ! $lessonVideosReady ? 'Watch at least 75% of each lesson video to unlock completion.' : 'Track this lesson for '.$selectedChild->name) }}</span>
                     @if ($selectedLessonStatus !== 'completed')
@@ -207,9 +213,11 @@
                 </div>
             @endif
             @foreach ($selectedLesson->sections as $section)
-                @php($content = $section->content ?? [])
-                @php($sectionState = $sectionStates->get($section->id))
-                @php($sectionComplete = ($sectionState?->status ?? '') === 'completed')
+                @php
+                    $content = $section->content ?? [];
+                    $sectionState = $sectionStates->get($section->id);
+                    $sectionComplete = ($sectionState?->status ?? '') === 'completed';
+                @endphp
                 <article id="section-{{ $section->id }}" class="activity-section" style="--section-color: {{ $section->color }}" @if($isTracking) data-track-section data-track-url="{{ route('dashboard.progress.section.track', [$activity, $section]) }}" data-child-id="{{ $selectedChild->id }}" data-content-type="{{ $section->content_type }}" data-completed="{{ $sectionComplete ? '1' : '0' }}" data-watched-percent="{{ $sectionState?->watched_percent ?? 0 }}" data-video-threshold-reached="{{ in_array($section->content_type, ['video', 'youtube'], true) && ($sectionState?->watched_percent ?? 0) >= 75 ? '1' : '0' }}" @endif>
                     <div class="activity-section-bar">
                         @if ($section->icon_path)<img src="{{ route('activities.section-icon', [$activity, $section]) }}" alt="">@endif
@@ -217,10 +225,12 @@
                     </div>
                     <div class="activity-section-body">
                         @if ($section->content_type === 'heading')
-                            @php($font = in_array($content['font_family'] ?? '', ['Arial', 'Georgia', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'], true) ? $content['font_family'] : 'Arial')
-                            @php($fontSize = max(20, min(48, (int) ($content['font_size'] ?? 32))) )
-                            @php($fontColor = preg_match('/^#[0-9A-Fa-f]{6}$/', $content['font_color'] ?? '') ? $content['font_color'] : '#23384D')
-                            @php($alignment = in_array($content['text_align'] ?? '', ['left', 'center', 'right'], true) ? $content['text_align'] : 'left')
+                            @php
+                                $font = in_array($content['font_family'] ?? '', ['Arial', 'Georgia', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'], true) ? $content['font_family'] : 'Arial';
+                                $fontSize = max(20, min(48, (int) ($content['font_size'] ?? 32)));
+                                $fontColor = preg_match('/^#[0-9A-Fa-f]{6}$/', $content['font_color'] ?? '') ? $content['font_color'] : '#23384D';
+                                $alignment = in_array($content['text_align'] ?? '', ['left', 'center', 'right'], true) ? $content['text_align'] : 'left';
+                            @endphp
                             <h3 class="activity-section-heading" style="font-family:{{ $font }};font-size:{{ $fontSize }}px;color:{{ $fontColor }};text-align:{{ $alignment }};font-weight:{{ !empty($content['bold']) ? '700' : '400' }};font-style:{{ !empty($content['italic']) ? 'italic' : 'normal' }};text-decoration:{{ !empty($content['underline']) ? 'underline' : 'none' }}">{{ $content['text'] ?? $section->title }}</h3>
                         @elseif (in_array($section->content_type, ['text', 'paragraph'], true))
                             @if (($content['html'] ?? '') !== '')<div class="rich-content">{!! \App\Support\RichTextSanitizer::sanitize($content['html']) !!}</div>@elseif(($content['text'] ?? '') !== '')<p>{{ $content['text'] }}</p>@endif
