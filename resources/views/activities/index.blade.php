@@ -73,18 +73,6 @@
                     A library of small wins.
                 </div>
             </div>
-            <div class="al-float al-float--top">
-                <span class="al-float__icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                </span>
-                <span><strong>10–15 minutes</strong><small>Short and doable</small></span>
-            </div>
-            <div class="al-float al-float--bottom">
-                <span class="al-float__icon is-amber">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                </span>
-                <span><strong>Celebrate progress</strong><small>Every step counts</small></span>
-            </div>
         </div>
     </div>
 </section>

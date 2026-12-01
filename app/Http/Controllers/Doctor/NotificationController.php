@@ -21,7 +21,11 @@ class NotificationController extends Controller
     {
         $item = $request->user()->notifications()->whereKey($notification)->firstOrFail();
         $item->markAsRead();
-        $destination = $item->data['url'] ?? route('doctor.dashboard');
+        $destination = $item->data['url'] ?? null;
+        // Only follow same-site paths stored on the notification; never an absolute or protocol-relative URL.
+        if (! is_string($destination) || ! str_starts_with($destination, '/') || str_starts_with($destination, '//') || str_contains($destination, '\\')) {
+            $destination = route('doctor.dashboard');
+        }
 
         return redirect()->to($destination);
     }

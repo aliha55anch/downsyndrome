@@ -1,11 +1,11 @@
 @extends('layouts.admin')
 
-@section('title', 'Manage Users')
+@section('title', 'Manage users')
 
 @section('content')
 <div class="page-title admin-dashboard-heading">
     <span class="eyebrow">Account directory</span>
-    <h1>Manage Users</h1>
+    <h1>Manage users</h1>
     <p>Search accounts and update roles securely. Showing: {{ $role !== '' ? ucwords(str_replace('_', ' ', $role)) : 'all accounts' }}.</p>
 </div>
 
@@ -43,10 +43,10 @@
             <tbody>
             @forelse ($users as $user)
                 <tr>
-                    <td class="admin-users-identity"><strong>{{ $user->name }}</strong><span>{{ $user->email }}</span></td>
-                    <td><span class="admin-user-role">{{ ucwords(str_replace('_', ' ', $user->role)) }}</span></td>
-                    <td><span @class(['admin-user-status', 'is-verified' => $user->hasVerifiedEmail(), 'is-unverified' => ! $user->hasVerifiedEmail()])>{{ $user->hasVerifiedEmail() ? 'Verified' : 'Unverified' }}</span></td>
-                    <td class="admin-users-actions">
+                    <td data-label="User" class="admin-users-identity"><strong>{{ $user->name }}</strong><span>{{ $user->email }}</span></td>
+                    <td data-label="Role"><span class="admin-user-role">{{ ucwords(str_replace('_', ' ', $user->role)) }}</span></td>
+                    <td data-label="Email status"><span @class(['admin-user-status', 'is-verified' => $user->hasVerifiedEmail(), 'is-unverified' => ! $user->hasVerifiedEmail()])>{{ $user->hasVerifiedEmail() ? 'Verified' : 'Unverified' }}</span></td>
+                    <td data-label="Account actions" class="admin-users-actions">
                         <div class="admin-user-primary-action">
                         @if($user->doctorProfile)
                             <a class="btn btn-outline btn-small" href="{{ route('admin.doctors.show', $user->doctorProfile) }}">Review application</a>

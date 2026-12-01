@@ -9,12 +9,11 @@
 
 @section('content')
 <section class="care-hero care-hero--contact">
-    <div class="care-hero__grain" aria-hidden="true"></div>
     <div class="container care-hero__inner">
         <div class="care-hero__copy">
             <span class="care-eyebrow">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M8 9h8M8 13h5"/></svg>
-                Contact Us
+                Contact us
             </span>
             <h1>We&rsquo;re here for your family&rsquo;s <span>next step</span>.</h1>
             <p>Whether you have a question about activities, need help finding the right professional, or simply want to share an idea &mdash; our team would love to hear from you.</p>
@@ -31,6 +30,12 @@
                     </span>
                     <span><strong>Private and respectful</strong><small>Your details are only used to respond to your message.</small></span>
                 </li>
+                <li>
+                    <span class="care-hero__point-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                    </span>
+                    <span><strong>Two working days</strong><small>Our usual reply time.</small></span>
+                </li>
             </ul>
         </div>
 
@@ -42,18 +47,6 @@
                     A thoughtful reply, not an automated loop.
                 </figcaption>
             </figure>
-            <div class="care-float care-float--top">
-                <span class="care-float__icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg>
-                </span>
-                <span><strong>Two working days</strong><small>Our usual reply time</small></span>
-            </div>
-            <div class="care-float care-float--bottom">
-                <span class="care-float__icon is-amber">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 5.65-7 10-7 10Z"/></svg>
-                </span>
-                <span><strong>Family-first support</strong><small>Guidance with care and understanding</small></span>
-            </div>
         </aside>
     </div>
 </section>

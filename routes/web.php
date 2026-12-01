@@ -47,7 +47,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('home');
+    return view('home', [
+        'ageGroups' => \App\Models\Activity::AGE_GROUPS,
+        'areas' => \App\Models\Activity::DEVELOPMENT_AREAS,
+        'featured' => \App\Models\Activity::published()->latest('published_at')->limit(3)
+            ->get(['id', 'title', 'short_description', 'age_group', 'development_area', 'estimated_minutes', 'featured_image_path', 'published_at', 'status']),
+    ]);
 });
 
 Route::get('/api/health', function () {

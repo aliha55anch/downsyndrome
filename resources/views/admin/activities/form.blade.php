@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Edit Activity')
+@section('title', 'Edit activity')
 
 @section('content')
 <div class="page-title admin-dashboard-heading admin-activity-editor-heading"><div><span class="eyebrow">Learning library</span><h1>Edit activity</h1><p>Update the activity details, manage its publication status, and organize lessons.</p></div><a class="btn btn-outline" href="{{ route('admin.activities.index') }}">Back to activities</a></div>

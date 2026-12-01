@@ -59,18 +59,6 @@
                     Support that meets you where you are.
                 </figcaption>
             </figure>
-            <div class="pc-float pc-float--verified">
-                <span class="pc-float__icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.7 3.2 8.1 7.5 9.6 4.3-1.5 7.5-4.9 7.5-9.6V6L12 3Z"/><path d="m8.7 12.2 2.1 2.1 4.5-4.5"/></svg>
-                </span>
-                <span><strong>Every profile reviewed</strong><small>Credentials checked before publishing</small></span>
-            </div>
-            <div class="pc-float pc-float--care">
-                <span class="pc-float__icon is-amber">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7V5a4 4 0 0 1 8 0v2"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M12 11v5M9.5 13.5h5"/></svg>
-                </span>
-                <span><strong>Online or in person</strong><small>Choose what works for your family</small></span>
-            </div>
         </div>
     </div>
 </section>
@@ -262,7 +250,7 @@
                             @if ($activeOptions->isNotEmpty())
                                 <a class="pc-btn pc-btn--primary" href="{{ route('appointments.create', $doctor) }}">Book appointment</a>
                             @endif
-                            <a class="pc-btn {{ $activeOptions->isNotEmpty() ? 'pc-btn--outline' : 'pc-btn--primary' }}" href="{{ route('consultations.create', $doctor) }}">Request Consultation</a>
+                            <a class="pc-btn {{ $activeOptions->isNotEmpty() ? 'pc-btn--outline' : 'pc-btn--primary' }}" href="{{ route('consultations.create', $doctor) }}">Request consultation</a>
                         @else
                             <span class="pc-doctor-card__hint">Patient accounts can book or request consultations.</span>
                         @endif

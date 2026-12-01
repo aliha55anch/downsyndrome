@@ -1,12 +1,12 @@
 @extends('layouts.admin')
-@section('title', 'Consultation Request #'.$requestItem->id)
+@section('title', 'Consultation request #'.$requestItem->id)
 
 @section('content')
 <div class="page-title admin-dashboard-heading">
     <div>
         <a class="doctor-review-back-link" href="{{ route('admin.consultations.index') }}"><span aria-hidden="true">←</span> Consultation Requests</a>
         <span class="eyebrow">Manage request</span>
-        <h1>Consultation Request #{{ $requestItem->id }}</h1>
+        <h1>Consultation request #{{ $requestItem->id }}</h1>
         <p>Update request status, payment status, and notes.</p>
     </div>
 </div>

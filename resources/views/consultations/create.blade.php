@@ -25,7 +25,7 @@
         .consult-request-secure-note { display: flex; gap: .6rem; margin: .75rem 0 0 !important; padding: .7rem .8rem; border-radius: 10px; background: #eef7f4; color: #35694f !important; font-size: .9rem; }
         .consult-request-error { margin: .4rem 0 0; color: #b42318; font-size: .9rem; }
         .consult-request-page .pc-filters__actions { justify-content: flex-start; }
-        @media(max-width: 560px) { .consult-request-page .pc-filters__actions { align-items: stretch; flex-direction: column; } }
+        @media (max-width: 640px) { .consult-request-page .pc-filters__actions { align-items: stretch; flex-direction: column; } }
     </style>
 @endpush
 
@@ -88,7 +88,7 @@
                             <span><strong>Pay later in person</strong><small>Available for in-person consultations only.</small></span>
                         </label>
                     </div>
-                    <p class="consult-request-secure-note" id="card-details-note"><span aria-hidden="true">🔒</span><span>Card details are entered on Safepay’s secure checkout page. They are required there and are not stored on this site.</span></p>
+                    <p class="consult-request-secure-note" id="card-details-note"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Card details are entered on Safepay’s secure checkout page. They are required there and are not stored on this site.</span></p>
                     @error('payment_choice')<p class="consult-request-error" role="alert">{{ $message }}</p>@enderror
                     @error('payment')<p class="consult-request-error" role="alert">{{ $message }}</p>@enderror
                 </section>

@@ -10,7 +10,6 @@
 
 @section('content')
 <section class="care-hero home-hero">
-    <div class="care-hero__grain" aria-hidden="true"></div>
     <div class="container care-hero__inner">
         <div class="care-hero__copy">
             <span class="care-eyebrow">Support for Down syndrome families</span>
@@ -20,14 +19,13 @@
                 <a class="care-btn care-btn--primary" href="{{ route('activities.index') }}">Explore activities</a>
                 <a class="care-btn care-btn--ghost" href="{{ route('doctors.index') }}">Find a professional</a>
             </div>
-            <div class="home-trust-note"><span aria-hidden="true">✓</span> Small steps, at your child’s own pace</div>
+            <div class="home-trust-note">Small steps, at your child’s own pace</div>
         </div>
         <aside class="care-hero__art" aria-label="A family learning together">
             <figure class="home-hero-photo">
                 <img src="{{ asset('assets/images/hero.jpeg') }}" alt="A happy family spending time together" loading="eager">
                 <figcaption><strong>Every child is unique</strong><span>Support that meets your family where you are.</span></figcaption>
             </figure>
-            <div class="care-float care-float--bottom"><span class="care-float__icon is-amber" aria-hidden="true">♡</span><span><strong>Family-first</strong><small>Guidance with care</small></span></div>
         </aside>
     </div>
 </section>
@@ -48,10 +46,10 @@
             <p>Choose an age and an area to see ideas you can explore together at home.</p>
         </div>
         <div class="home-form-card">
-            <form id="next-form">
+            <form id="next-form" method="get" action="{{ route('activities.index') }}">
                 <div class="home-fields">
-                    <div class="care-field"><label for="age-select">Child’s age</label><select id="age-select" aria-label="Choose your child's age"></select></div>
-                    <div class="care-field"><label for="area-select">Area to explore</label><select id="area-select" aria-label="Choose a development area"></select></div>
+                    <div class="care-field"><label for="age-select">Child’s age</label><select id="age-select" name="age_group"><option value="">Any age</option>@foreach ($ageGroups as $group)<option value="{{ $group }}">{{ $group }}</option>@endforeach</select></div>
+                    <div class="care-field"><label for="area-select">Area to explore</label><select id="area-select" name="development_area"><option value="">Any area</option>@foreach ($areas as $area)<option value="{{ $area }}">{{ $area }}</option>@endforeach</select></div>
                 </div>
                 <button class="care-btn care-btn--primary" type="submit">Show matching activities <span aria-hidden="true">→</span></button>
             </form>
@@ -61,7 +59,7 @@
 
 <section class="home-section home-steps">
     <div class="container">
-        <div class="home-section-heading"><span class="care-kicker">Simple &amp; clear</span><h2>How Little Steps works</h2><p>Start with one small idea and build a routine that works for your family.</p></div>
+        <div class="home-section-heading"><span class="care-kicker">Three steps</span><h2>How Little Steps works</h2><p>Start with one small idea and build a routine that works for your family.</p></div>
         <div class="home-step-grid">
             <article class="home-step-card"><span>01</span><h3>Choose an age group</h3><p>Browse activities by age and the skills your child is exploring.</p></article>
             <article class="home-step-card"><span>02</span><h3>Practice together</h3><p>Try simple, guided activities at home and adapt them to your child.</p></article>
@@ -73,14 +71,35 @@
 <section class="home-section home-age-groups">
     <div class="container">
         <div class="home-section-heading"><span class="care-kicker">Start where you are</span><h2>Explore by age group</h2><p>Each child develops at their own pace. Use these groups as a simple way to find ideas.</p></div>
-        <div class="home-age-grid" id="age-list"></div>
+        <div class="home-age-grid" id="age-list">@foreach ($ageGroups as $group)<a class="age-card" href="{{ route('activities.index', ['age_group' => $group]) }}">{{ $group }}</a>@endforeach</div>
     </div>
 </section>
 
 <section class="home-section home-featured">
     <div class="container">
         <div class="home-section-heading"><span class="care-kicker">Try something today</span><h2>Activities to explore</h2><p>Everyday moments can create opportunities to play, communicate, and learn.</p></div>
-        <div class="home-activity-grid" id="featured"></div>
+        <div class="home-activity-grid" id="featured">
+            @php($areaImages = ['Communication and language' => 'area-speech.jpeg', 'Cognitive development' => 'area-learning.jpeg', 'Motor skills' => 'area-gross.jpeg', 'Social interaction' => 'area-social.jpeg', 'Daily living skills' => 'area-self.jpeg', 'Sensory learning' => 'area-fine.jpeg'])
+            @forelse ($featured as $activity)
+                <article class="card activity-card">
+                    <div class="card-bg-media">
+                        <img class="card-bg-img" src="{{ $activity->featured_image_path ? route('activities.image', $activity) : asset('assets/images/'.($areaImages[$activity->development_area] ?? 'age-bg.jpeg')) }}" alt="" loading="lazy" decoding="async">
+                    </div>
+                    <div class="card-bottom-panel">
+                        <div class="card-tags">
+                            @if ($activity->development_area)<span class="tag">{{ $activity->development_area }}</span>@endif
+                            @if ($activity->age_group)<span class="tag tag-age">{{ $activity->age_group }}</span>@endif
+                        </div>
+                        <h3 class="activity-title">{{ $activity->title }}</h3>
+                        @if ($activity->short_description)<p>{{ \Illuminate\Support\Str::limit($activity->short_description, 140) }}</p>@endif
+                        @if ($activity->estimated_minutes)<p class="muted">{{ $activity->estimated_minutes }} minutes</p>@endif
+                        <a class="btn btn-blue btn-small" href="{{ route('activities.show', $activity) }}">See activity</a>
+                    </div>
+                </article>
+            @empty
+                <p class="muted">New activities are being prepared. Browse the library to see what is available now.</p>
+            @endforelse
+        </div>
         <div class="home-centered"><a class="care-btn care-btn--outline" href="{{ route('activities.index') }}">Browse all activities</a></div>
     </div>
 </section>
@@ -89,7 +108,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/data.js') }}"></script>
     <script src="{{ asset('assets/js/main.js') }}"></script>
-    <script src="{{ asset('assets/js/index.js') }}"></script>
 @endpush

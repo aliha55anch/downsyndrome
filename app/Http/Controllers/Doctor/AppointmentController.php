@@ -243,7 +243,9 @@ class AppointmentController extends Controller
             fputcsv($out, ['Paid at (UTC)', 'Appointment date', 'Patient', 'Gross minor units', 'Refunded minor units', 'Net minor units', 'Currency', 'Payment reference']);
             foreach ($rows as $payment) {
                 $refunded = $payment->refunds->where('status', 'succeeded')->sum('amount_minor');
-                fputcsv($out, [$payment->paid_at?->utc()->toIso8601String(), $payment->payable->localStartsAt()->toIso8601String(), $payment->payable->patient?->name, $payment->amount_minor, $refunded, $payment->amount_minor - $refunded, $payment->currency, $payment->provider_reference]);
+                // Neutralise spreadsheet formulas in text cells (CSV injection).
+                $text = static fn ($value) => is_string($value) && preg_match('/^[=+\-@\t\r]/', $value) ? "'".$value : $value;
+                fputcsv($out, [$payment->paid_at?->utc()->toIso8601String(), $payment->payable->localStartsAt()->toIso8601String(), $text($payment->payable->patient?->name), $payment->amount_minor, $refunded, $payment->amount_minor - $refunded, $payment->currency, $text($payment->provider_reference)]);
             }
             fclose($out);
         };

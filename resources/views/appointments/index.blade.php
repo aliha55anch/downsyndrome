@@ -9,7 +9,6 @@
 
 @section('content')
 <section class="care-hero care-hero--compact">
-    <div class="care-hero__grain" aria-hidden="true"></div>
     <div class="container care-hero__inner">
         <div class="care-hero__copy">
             <span class="care-eyebrow">

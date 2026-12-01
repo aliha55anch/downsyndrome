@@ -122,9 +122,7 @@ class DoctorPublicBookingFlowTest extends TestCase
     {
         $doctor = $this->doctor('directory clinician', User::ROLE_APPROVED_DOCTOR, DoctorProfile::STATUS_APPROVED, true);
         $doctor->doctorProfile->consultationOptions()->create(['type' => 'online', 'duration_minutes' => 30, 'fee' => 0, 'is_active' => true]);
-        $home = file_get_contents(public_path('index.html'));
-        $this->assertIsString($home);
-        $this->assertStringNotContainsString('care-switcher', $home);
+        $this->get('/')->assertOk()->assertDontSee('care-switcher', false);
 
         $this->get(route('doctors.index'))->assertOk()
             ->assertSee('Appointments')->assertSee('Professional Consultancy')->assertSee('Book appointment');

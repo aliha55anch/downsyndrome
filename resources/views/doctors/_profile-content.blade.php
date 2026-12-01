@@ -6,7 +6,7 @@
             <div class="doctor-profile-photo doctor-profile-photo--placeholder" aria-hidden="true">{{ strtoupper(substr($profile->user->first_name ?: $profile->user->name, 0, 1)) }}</div>
         @endif
         <div class="doctor-profile-heading-copy">
-            <span class="doctor-verified-badge"><span aria-hidden="true">✓</span> Verified professional</span>
+            <span class="doctor-verified-badge"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Verified professional</span>
             <h1>{{ $profile->professional_title }} {{ $profile->user->name }}</h1>
             <p class="doctor-profile-specialty">{{ $profile->specialties->pluck('name')->join(', ') ?: $profile->specialty }}</p>
             <div class="doctor-profile-facts"><span>{{ $profile->city }}</span><span>{{ $profile->years_experience }} years of experience</span>@if($profile->workplace)<span>{{ $profile->workplace }}</span>@endif</div>

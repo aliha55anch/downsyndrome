@@ -1,5 +1,5 @@
 @extends('layouts.public')
-@section('title', 'My Consultation Requests')
+@section('title', 'My consultation requests')
 @section('body_class', 'consultancy-page')
 
 @push('styles')

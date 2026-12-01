@@ -1,5 +1,5 @@
 @extends('layouts.dashboard')
-@section('heading', 'My Dashboard')
+@section('heading', 'My dashboard')
 @section('dashboard-content')
 <section class="family-welcome" aria-labelledby="family-welcome-title">
     <div class="family-welcome-copy"><span class="eyebrow">Your family space</span><h2 id="family-welcome-title">Welcome, {{ $user->first_name ?: $user->name }}</h2><p>Small steps add up. Pick up an activity, check your child’s progress, or find support for your family.</p></div>

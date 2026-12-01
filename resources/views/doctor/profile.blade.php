@@ -43,12 +43,12 @@
 .doctor-profile-edit .qualification-row input { min-width: 0; margin: 0; }
 .doctor-profile-edit .form-actions { display: flex; justify-content: flex-end; gap: .75rem; padding: 1rem 1.25rem; background: #fff; border: 1px solid var(--ui-line, #e5e7eb); border-radius: 16px; box-shadow: var(--ui-shadow, 0 10px 22px rgba(33,55,64,.08)); }
 .doctor-profile-edit .form-actions .btn { min-height: 46px; }
-@media (max-width: 800px) {
+@media (max-width: 900px) {
   .doctor-profile-edit .form-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .doctor-profile-edit .qualification-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .doctor-profile-edit .qualification-row input:last-child { grid-column: 1 / -1; }
 }
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .doctor-profile-edit .form-grid.cols-2, .doctor-profile-edit .qualification-row { grid-template-columns: minmax(0, 1fr); }
   .doctor-profile-edit .field-span-2, .doctor-profile-edit .qualification-row input:last-child { grid-column: auto; }
   .doctor-profile-edit .doctor-photo-editor { grid-template-columns: 1fr; }

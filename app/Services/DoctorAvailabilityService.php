@@ -28,7 +28,11 @@ class DoctorAvailabilityService
     }
 
     /** @return Collection<int, array{start: CarbonImmutable, end: CarbonImmutable}> */
-    public function intervalsForDate(DoctorProfile $profile, CarbonImmutable $date): Collection
+    /**
+     * @param  Collection|null  $allPeriods  Preloaded weekly periods (with breaks) to avoid a query per day.
+     * @param  Collection|null  $allUnavailable  Preloaded unavailable periods covering the date.
+     */
+    public function intervalsForDate(DoctorProfile $profile, CarbonImmutable $date, ?Collection $allPeriods = null, ?Collection $allUnavailable = null): Collection
     {
         $timezone = $profile->timezone ?: config('app.timezone', 'UTC');
         try {
@@ -37,8 +41,9 @@ class DoctorAvailabilityService
             throw new InvalidArgumentException('The doctor profile has an invalid timezone.', previous: $exception);
         }
 
-        $periods = $profile->availabilityPeriods()->with('breaks')
-            ->where('day_of_week', $localDay->dayOfWeek)->get();
+        $periods = $allPeriods !== null
+            ? $allPeriods->where('day_of_week', $localDay->dayOfWeek)
+            : $profile->availabilityPeriods()->with('breaks')->where('day_of_week', $localDay->dayOfWeek)->get();
         $open = collect();
         foreach ($periods as $period) {
             $start = $localDay->setTimeFromTimeString(substr((string) $period->starts_at, 0, 8));
@@ -55,9 +60,12 @@ class DoctorAvailabilityService
 
         $dayStartUtc = $localDay->utc();
         $dayEndUtc = $localDay->endOfDay()->utc();
-        $unavailable = $profile->unavailablePeriods()
-            ->where('starts_at', '<=', $dayEndUtc)
-            ->where('ends_at', '>=', $dayStartUtc)->get();
+        $unavailable = $allUnavailable !== null
+            ? $allUnavailable->filter(fn ($period) => CarbonImmutable::parse($period->getRawOriginal('starts_at'), 'UTC')->lessThanOrEqualTo($dayEndUtc)
+                && CarbonImmutable::parse($period->getRawOriginal('ends_at'), 'UTC')->greaterThanOrEqualTo($dayStartUtc))
+            : $profile->unavailablePeriods()
+                ->where('starts_at', '<=', $dayEndUtc)
+                ->where('ends_at', '>=', $dayStartUtc)->get();
         foreach ($unavailable as $period) {
             // SQL timestamp columns are stored as UTC wall values; read their raw
             // representation before applying the doctor's display timezone.
@@ -81,9 +89,14 @@ class DoctorAvailabilityService
         if ($first->diffInDays($last) > 92) {
             throw new InvalidArgumentException('Availability ranges may cover at most 93 days.');
         }
+        // Load the weekly schedule and the overlapping unavailable periods once for the whole range.
+        $periods = $profile->availabilityPeriods()->with('breaks')->get();
+        $unavailable = $profile->unavailablePeriods()
+            ->where('starts_at', '<=', $last->endOfDay()->utc())
+            ->where('ends_at', '>=', $first->utc())->get();
         $days = collect();
         for ($day = $first; $day->lessThanOrEqualTo($last); $day = $day->addDay()) {
-            $days->push(['date' => $day->toDateString(), 'intervals' => $this->intervalsForDate($profile, $day)]);
+            $days->push(['date' => $day->toDateString(), 'intervals' => $this->intervalsForDate($profile, $day, $periods, $unavailable)]);
         }
         return $days;
     }

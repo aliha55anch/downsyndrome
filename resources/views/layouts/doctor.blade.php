@@ -27,7 +27,7 @@
             <p class="dashboard-greeting">Professional workspace</p>
         </div>
         <details class="workspace-sidebar-menu" open>
-            <summary><span>Workspace menu</span><span aria-hidden="true">⌄</span></summary>
+            <summary><span>Workspace menu</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
             <nav class="dashboard-nav" aria-label="Doctor account navigation">
                 @if(auth()->user()->role === 'approved_doctor')<a href="{{ route('doctor.appointments.index') }}" @if(request()->routeIs('doctor.appointments.*')) aria-current="page" @endif>Appointments</a>@endif
                 <a href="{{ route('doctor.availability.edit') }}" @if(request()->routeIs('doctor.availability.*')) aria-current="page" @endif>Consultations & availability</a>
@@ -48,6 +48,6 @@
         @yield('doctor-content')
     </main>
 </div>
-<script>document.addEventListener('click',function(event){document.querySelectorAll('.profile-menu[open]').forEach(function(menu){if(!menu.contains(event.target))menu.removeAttribute('open')})});document.addEventListener('keydown',function(event){if(event.key==='Escape')document.querySelectorAll('.profile-menu[open]').forEach(function(menu){menu.removeAttribute('open')})});</script>
+<script>document.addEventListener('click',function(event){document.querySelectorAll('.profile-menu[open]').forEach(function(menu){if(!menu.contains(event.target))menu.removeAttribute('open')})});document.addEventListener('keydown',function(event){if(event.key==='Escape')document.querySelectorAll('.profile-menu[open]').forEach(function(menu){menu.removeAttribute('open')})});if (window.matchMedia('(max-width: 900px)').matches) { document.querySelectorAll('.workspace-sidebar-menu[open]').forEach(function (menu) { menu.removeAttribute('open'); }); }</script>
 </body>
 </html>

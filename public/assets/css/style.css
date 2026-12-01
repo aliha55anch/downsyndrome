@@ -1,72 +1,100 @@
 /* ==========================================================================
-   Little Steps - Down Syndrome Family Support Platform
-   Unified Clean Stylesheet
-   Fonts: Headings "Plus Jakarta Sans" (700-800), Navbar "Nunito" (700),
-          Body "Inter" (400-600)
-   Colors: Warm cream (#fdf6ec), Soft skin (#f8e9d9), Light blue (#eaf4fb),
-           Pastel mint (#e8f7ee), Navy (#0f2540), Amber (#f59e0b), Blue (#2563eb)
+   Little Steps - design system
+   Type: Figtree for the interface, Newsreader for large public headlines only.
+   Both fall back to installed system faces: the CSP blocks third-party
+   stylesheets, so self-host the woff2 files to use the named faces.
+   Colour: warm paper neutrals, ink navy text, teal for interaction,
+           amber reserved for the brand mark and the one primary action.
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap');
-
-/* --------------------------------------------------------------------------
-   1. Design Tokens & Root Variables
-   -------------------------------------------------------------------------- */
 :root {
-  /* Brand Palette */
+  /* Neutral ramp: warm paper for public pages, near-neutral for apps */
+  --paper: #f7f4ee;
+  --paper-2: #efe9df;
+  --surface: #ffffff;
+  --surface-2: #faf8f4;
+  --app-bg: #f5f5f2;
+  --line: rgba(21, 40, 58, .1);
+  --line-strong: rgba(21, 40, 58, .18);
+  --line-solid: #e6e3dc;
+
+  /* Text roles */
+  --text-1: #15283a;
+  --text-2: #475665;
+  --text-3: #66727e;
+
+  /* Brand */
   --navy: #0f2540;
-  --navy-dark: #081627;
-  --blue: #2563eb;
-  --blue-hover: #1d4ed8;
-  --blue-soft: #eaf4fb;
-  --blue-tint: #dbeafe;
+  --navy-dark: #0a1b2e;
+  --teal: #176a78;
+  --teal-ink: #11525d;
+  --teal-soft: #e9f1f1;
+  --amber: #f2a516;
+  --amber-hover: #e0960c;
+  --amber-ink: #8a5300;
+  --amber-soft: #fbf1dc;
+  --positive: #1f7a4d;
+  --positive-soft: #e8f3ec;
+  --negative: #b93a2f;
+  --negative-soft: #fbecea;
 
-  --amber: #f59e0b;
-  --amber-hover: #d97706;
-  --amber-soft: #fef3c7;
-  --amber-tint: #fde68a;
+  /* Legacy names kept so existing rules resolve to the new system */
+  --blue: var(--teal);
+  --blue-hover: var(--teal-ink);
+  --blue-soft: var(--teal-soft);
+  --blue-tint: #dde9ea;
+  --amber-tint: #f6dfae;
+  --bg-cream: var(--paper);
+  --bg-skin: var(--paper-2);
+  --bg-blue: var(--teal-soft);
+  --bg-mint-soft: #edf3ef;
+  --card-bg: var(--surface);
 
-  /* Surfaces & Backgrounds */
-  --bg-cream: #fdf6ec;
-  --bg-skin: #f8e9d9;
-  --bg-blue: #eaf4fb;
-  --bg-mint-soft: #eaf6f0;
-  --card-bg: #ffffff;
+  /* Activity areas: quiet tints, one meaning each */
+  --pastel-speech: #e9eff5;
+  --pastel-speech-to: #e9eff5;
+  --pastel-gross: #ebf1e8;
+  --pastel-gross-to: #ebf1e8;
+  --pastel-fine: #f6eedd;
+  --pastel-fine-to: #f6eedd;
+  --pastel-learning: #f5e9e8;
+  --pastel-learning-to: #f5e9e8;
+  --pastel-self: #efeaf2;
+  --pastel-self-to: #efeaf2;
+  --pastel-social: #e6f0ee;
+  --pastel-social-to: #e6f0ee;
 
-  /* Area Pastel Gradients & Colors */
-  --pastel-speech: #eaf4fb;
-  --pastel-speech-to: #dbeafe;
-  --pastel-gross: #ecfdf5;
-  --pastel-gross-to: #d1fae5;
-  --pastel-fine: #fef3c7;
-  --pastel-fine-to: #fde68a;
-  --pastel-learning: #ffe4e6;
-  --pastel-learning-to: #fecdd3;
-  --pastel-self: #f3e8ff;
-  --pastel-self-to: #e9d5ff;
-  --pastel-social: #ccfbf1;
-  --pastel-social-to: #99f6e4;
+  /* Type */
+  --font-body: "Figtree", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+  --font-display: "Newsreader", "Iowan Old Style", Charter, Georgia, "Times New Roman", serif;
+  --font-heading: var(--font-body);
+  --font-navbar: var(--font-body);
 
-  /* Typography */
-  --font-heading: 'Plus Jakarta Sans', sans-serif;
-  --font-navbar: 'Nunito', system-ui, -apple-system, sans-serif;
-  --font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Shape and depth */
+  --r-control: 10px;
+  --r-card: 14px;
+  --r-panel: 18px;
+  --shadow-sm: 0 1px 2px rgba(16, 32, 48, .06);
+  --shadow-md: 0 8px 24px rgba(16, 32, 48, .08);
+  --box-border: 1px solid var(--line);
+  --box-border-hover: 1px solid var(--line-strong);
+  --box-radius: var(--r-card);
+  --box-shadow: var(--shadow-sm);
+  --box-shadow-hover: var(--shadow-md);
+  --tag-border: 1px solid var(--line);
 
-  /* Soft Box Model */
-  --box-border: 1px solid rgba(37, 99, 235, 0.15);
-  --box-border-hover: 1px solid rgba(37, 99, 235, 0.30);
-  --box-radius: 18px;
-  --box-shadow: 0 6px 20px rgba(15, 37, 64, 0.08);
-  --box-shadow-hover: 0 12px 28px rgba(15, 37, 64, 0.12);
-  --tag-border: 1px solid rgba(37, 99, 235, 0.18);
+  /* Text (legacy names) */
+  --text-main: var(--text-1);
+  --text-heading: var(--text-1);
+  --text-muted: var(--text-2);
 
-  /* Text Colors */
-  --text-main: #1e293b;
-  --text-heading: #0f2540;
-  --text-muted: #52637a;
+  /* Signature: three rising steps, set before section labels */
+  --step-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Crect y='7' width='4' height='3' rx='1' fill='%23f2a516'/%3E%3Crect x='5' y='3.5' width='4' height='6.5' rx='1' fill='%23f2a516'/%3E%3Crect x='10' width='4' height='10' rx='1' fill='%23f2a516'/%3E%3C/svg%3E");
 
-  /* Motion */
-  --transition-smooth: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  /* Motion: one curve, short durations */
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --dur: .16s;
+  --transition-smooth: color var(--dur) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
 
 *, *::before, *::after {
@@ -104,10 +132,10 @@ body {
    -------------------------------------------------------------------------- */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--text-heading);
   line-height: 1.25;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
 }
 
 h1 {
@@ -163,7 +191,7 @@ li {
 }
 
 strong, b {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-heading);
 }
 
@@ -191,19 +219,23 @@ main {
 }
 
 .eyebrow {
-  display: inline-block;
-  font-family: var(--font-heading);
-  font-size: 0.82rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--navy);
-  background: var(--amber-soft);
-  border: var(--box-border);
-  padding: 5px 14px;
-  border-radius: 999px;
-  margin-bottom: 14px;
-  box-shadow: 0 2px 8px rgba(15, 37, 64, 0.04);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--text-2);
+  font-family: var(--font-body);
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.eyebrow::before {
+  width: 14px;
+  height: 10px;
+  flex: 0 0 14px;
+  background: var(--step-mark) no-repeat center / contain;
+  content: "";
 }
 
 .center {
@@ -220,29 +252,12 @@ main {
 }
 
 /* Alternating Section Backgrounds */
-.bg-cream {
-  background-color: var(--bg-cream);
-}
-
-.bg-skin, .bg-beige {
-  background-color: var(--bg-skin);
-}
-
-.bg-blue-soft, .bg-mint {
-  background-color: var(--bg-blue);
-}
-
-.bg-white {
-  background-color: var(--bg-cream);
-}
 
 /* --------------------------------------------------------------------------
    4. Navbar, Brand & Header (No Puzzle Graphic, Prominent Typography)
    -------------------------------------------------------------------------- */
 .navbar {
   background: rgba(253, 246, 236, 0.96);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border-bottom: var(--box-border);
   position: sticky;
   top: 0;
@@ -262,41 +277,19 @@ main {
 .logo, .footer-logo {
   font-family: var(--font-heading);
   font-size: clamp(2rem, 3.2vw, 2.3rem);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.1;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
   text-decoration: none;
   display: inline-flex;
   align-items: baseline;
   gap: 0.3rem;
   user-select: none;
-  transition: transform var(--transition-smooth);
+  transition: transform var(--dur) var(--ease);
 }
 
 .logo:hover, .footer-logo:hover {
   text-decoration: none;
-  transform: scale(1.02);
-}
-
-.brand-little {
-  color: var(--navy);
-}
-
-.brand-steps {
-  color: var(--amber);
-  position: relative;
-  display: inline-block;
-}
-
-.brand-steps::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: -3px;
-  width: 100%;
-  height: 3px;
-  background: var(--amber);
-  border-radius: 2px;
 }
 
 /* Ensure no puzzle graphic, icon or dot is displayed in header */
@@ -305,10 +298,6 @@ main {
 .logo img,
 .logo svg {
   display: none !important;
-}
-
-.site-footer .brand-little {
-  color: #ffffff;
 }
 
 /* Original Navbar Font: Nunito 700 0.96rem */
@@ -321,7 +310,7 @@ main {
 
 .nav-links a {
   font-family: var(--font-navbar);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.96rem;
   display: inline-flex;
   align-items: center;
@@ -337,13 +326,12 @@ main {
   background: var(--bg-skin);
   color: var(--navy);
   text-decoration: none;
-  transform: translateY(-2px);
 }
 
 .nav-links a.active {
   background: var(--blue);
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 1px 2px rgba(16, 32, 48, .06);
 }
 
 .nav-links a.active:hover {
@@ -358,7 +346,7 @@ main {
 }
 
 .nav-links a[href="login.html"]:hover {
-  background: rgba(37, 99, 235, 0.08);
+  background: rgba(23, 106, 120, 0.08);
   color: var(--blue);
   text-decoration: none;
 }
@@ -366,21 +354,20 @@ main {
 /* Navbar "Register" Button (Amber filled with soft shadow) */
 .nav-links a[href="register.html"] {
   font-family: var(--font-navbar);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.96rem;
   background-color: var(--amber);
   color: var(--navy);
   border: var(--box-border);
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.22);
+  box-shadow: 0 1px 2px rgba(16, 32, 48, .06);
   margin-left: 6px;
 }
 
 .nav-links a[href="register.html"]:hover {
   background-color: var(--blue);
   color: #ffffff;
-  border-color: rgba(37, 99, 235, 0.3);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.3);
+  border-color: rgba(23, 106, 120, 0.3);
+  box-shadow: 0 1px 2px rgba(16, 32, 48, .06);
 }
 
 .nav-links a.active[href="register.html"] {
@@ -390,7 +377,7 @@ main {
 
 #logout-link {
   font-family: var(--font-navbar);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.96rem;
   color: #b91c1c;
   background: #fee2e2;
@@ -406,7 +393,7 @@ main {
 /* Menu Toggle Button */
 .menu-btn {
   font-family: var(--font-navbar);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.96rem;
   display: none;
   flex-direction: column;
@@ -422,15 +409,6 @@ main {
   box-shadow: var(--box-shadow);
 }
 
-.menu-bar {
-  display: block;
-  width: 100%;
-  height: 3px;
-  background: var(--navy);
-  border-radius: 2px;
-  transition: var(--transition-smooth);
-}
-
 /* --------------------------------------------------------------------------
    5. Buttons (Soft Blurred Shadows, Clear Colors)
    -------------------------------------------------------------------------- */
@@ -439,81 +417,74 @@ main {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 48px;
-  padding: 11px 26px;
-  border-radius: 999px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: var(--r-control);
   font-family: var(--font-body);
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: .9375rem;
+  font-weight: 500;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
   border: 1px solid transparent;
-  box-shadow: 0 4px 14px rgba(15, 37, 64, 0.08);
+  box-shadow: none;
   transition: var(--transition-smooth);
   user-select: none;
 }
 
 .btn:hover {
   text-decoration: none;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(15, 37, 64, 0.14);
 }
 
 .btn:active {
-  transform: translateY(1px);
+  transform: scale(.98);
 }
 
-/* Primary = Blue #2563eb (hover darker navy #0f2540) */
+/* Primary = Blue var(--teal) (hover darker navy #0f2540) */
 .btn-blue {
-  background-color: var(--blue);
-  color: #ffffff;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+  background-color: var(--teal);
+  color: #fff;
 }
 
 .btn-blue:hover {
-  background-color: var(--navy);
-  color: #ffffff;
-  box-shadow: 0 8px 22px rgba(15, 37, 64, 0.22);
+  background-color: var(--teal-ink);
+  color: #fff;
 }
 
 /* Accent = Amber #f59e0b (hover #d97706) */
 .btn-yellow {
   background-color: var(--amber);
   color: var(--navy);
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.25);
 }
 
 .btn-yellow:hover {
   background-color: var(--amber-hover);
   color: var(--navy);
-  box-shadow: 0 8px 22px rgba(217, 119, 6, 0.25);
 }
 
 /* Secondary = White with faint border (hover fills navy with white text) */
 .btn-outline, .btn-dark-outline {
-  background-color: #ffffff;
-  color: var(--navy);
-  border: 1px solid rgba(15, 37, 64, 0.22);
+  background-color: var(--surface);
+  color: var(--text-1);
+  border: 1px solid var(--line-strong);
 }
 
 .btn-outline:hover, .btn-dark-outline:hover {
-  background-color: var(--navy);
-  color: #ffffff;
-  border-color: var(--navy);
+  background-color: var(--paper-2);
+  color: var(--text-1);
+  border-color: var(--line-strong);
 }
 
 /* Danger = Red #ef4444 */
 .btn-red {
-  background-color: #ef4444;
-  color: #ffffff;
-  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.25);
+  background-color: var(--negative);
+  color: #fff;
+  box-shadow: none;
 }
 
 .btn-red:hover {
-  background-color: #b91c1c;
-  color: #ffffff;
+  background-color: #9a2f26;
+  color: #fff;
 }
 
 .btn-small {
@@ -545,9 +516,9 @@ main {
   border: var(--box-border);
   border-radius: var(--box-radius);
   box-shadow: var(--box-shadow);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.25s var(--ease),
+              box-shadow 0.25s var(--ease),
+              border-color 0.25s var(--ease);
 }
 
 /* Hover: lift 5px and deepen soft shadow + border */
@@ -558,7 +529,6 @@ main {
 .detail-box:hover,
 .accordion-item:hover,
 .cta-card:hover {
-  transform: translateY(-5px);
   box-shadow: var(--box-shadow-hover);
   border: var(--box-border-hover);
 }
@@ -621,7 +591,6 @@ main {
 
 .activity-card:hover,
 .doctor-card:hover {
-  transform: translateY(-5px);
   box-shadow: var(--box-shadow-hover);
   border: var(--box-border-hover);
 }
@@ -635,17 +604,17 @@ main {
   overflow: hidden;
   border-radius: var(--box-radius);
   z-index: 1;
-  background: linear-gradient(135deg, #eaf4fb, #fef3c7);
+  background: #eaf4fb;
 }
 
 /* Fallback pastel gradients if images are missing */
-.activity-card.tag-speech .card-bg-media { background: linear-gradient(135deg, var(--pastel-speech), var(--pastel-speech-to)); }
-.activity-card.tag-gross .card-bg-media { background: linear-gradient(135deg, var(--pastel-gross), var(--pastel-gross-to)); }
-.activity-card.tag-fine .card-bg-media { background: linear-gradient(135deg, var(--pastel-fine), var(--pastel-fine-to)); }
-.activity-card.tag-learning .card-bg-media { background: linear-gradient(135deg, var(--pastel-learning), var(--pastel-learning-to)); }
-.activity-card.tag-self .card-bg-media { background: linear-gradient(135deg, var(--pastel-self), var(--pastel-self-to)); }
-.activity-card.tag-social .card-bg-media { background: linear-gradient(135deg, var(--pastel-social), var(--pastel-social-to)); }
-.doctor-card .card-bg-media { background: linear-gradient(135deg, #eaf4fb, #dbeafe); }
+.activity-card.tag-speech .card-bg-media { background: var(--pastel-speech); }
+.activity-card.tag-gross .card-bg-media { background: var(--pastel-gross); }
+.activity-card.tag-fine .card-bg-media { background: var(--pastel-fine); }
+.activity-card.tag-learning .card-bg-media { background: var(--pastel-learning); }
+.activity-card.tag-self .card-bg-media { background: var(--pastel-self); }
+.activity-card.tag-social .card-bg-media { background: var(--pastel-social); }
+.doctor-card .card-bg-media { background: #eaf4fb; }
 
 .card-bg-img {
   position: absolute;
@@ -654,13 +623,12 @@ main {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.4s var(--ease);
 }
 
 /* Card hover zooms photo scale(1.04) */
 .activity-card:hover .card-bg-img,
 .doctor-card:hover .card-bg-img {
-  transform: scale(1.04);
 }
 
 /* Semi-transparent cream text panel at bottom */
@@ -669,8 +637,6 @@ main {
   z-index: 2;
   margin-top: auto;
   background: rgba(255, 250, 240, 0.45);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(8px);
   padding: 16px;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.65);
@@ -686,7 +652,7 @@ main {
 .activity-card h3,
 .activity-title {
   font-size: 1.3rem;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.3;
   margin-top: 4px;
   margin-bottom: 8px;
@@ -695,9 +661,6 @@ main {
 
 .title-highlight {
   display: inline;
-  background: linear-gradient(180deg, transparent 60%, rgba(245, 158, 11, 0.45) 60%);
-  padding: 0 4px;
-  border-radius: 2px;
 }
 
 .card-bottom-panel p {
@@ -727,8 +690,7 @@ main {
   padding: 4px 12px;
   border-radius: 999px;
   font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.015em;
+  font-weight: 600;
   margin: 0 6px 8px 0;
   border: var(--tag-border);
   box-shadow: 0 1px 4px rgba(15, 37, 64, 0.04);
@@ -742,50 +704,6 @@ main {
 .tag-self { background-color: var(--pastel-self); color: #5b21b6; }
 .tag-social { background-color: var(--pastel-social); color: #115e59; }
 .tag-age { background-color: var(--bg-skin); color: var(--navy); }
-
-.step-number {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--amber);
-  color: var(--navy);
-  border: var(--box-border);
-  font-family: var(--font-heading);
-  font-weight: 800;
-  font-size: 1.35rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 14px;
-  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.2);
-}
-
-.card-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: #ffffff;
-  border: var(--box-border);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 14px;
-  box-shadow: var(--box-shadow);
-}
-
-.card-icon svg {
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: var(--navy);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.card-icon:empty {
-  display: none !important;
-}
 
 /* --------------------------------------------------------------------------
    9. CSS Grids with 24px Gap & Equal Height
@@ -824,7 +742,7 @@ main {
 }
 
 /* Mobile: 1 column up to 600px */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .grid,
   #age-list,
   #featured,
@@ -840,36 +758,11 @@ main {
    -------------------------------------------------------------------------- */
 .hero {
   background-color: var(--bg-mint-soft);
-  background: linear-gradient(135deg, #f0faf5 0%, #e6f6ee 100%);
+  background: #f0faf5;
   border-bottom: var(--box-border);
   padding: clamp(48px, 6vw, 84px) 0;
   position: relative;
   overflow: hidden;
-}
-
-.hero-inner {
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  gap: 48px;
-  align-items: center;
-}
-
-.hero-text h1 {
-  font-size: clamp(2.5rem, 5.5vw, 4rem);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  color: var(--navy);
-  margin-bottom: 16px;
-}
-
-.hero-text p {
-  color: var(--navy);
-  font-size: 1.15rem;
-  max-width: 500px;
-}
-
-.hero-visual {
-  position: relative;
 }
 
 .hero-photo {
@@ -890,84 +783,10 @@ main {
   object-fit: cover;
 }
 
-.float-card {
-  position: absolute;
-  left: -24px;
-  bottom: -22px;
-  background: #ffffff;
-  border: var(--box-border);
-  border-radius: var(--box-radius);
-  padding: 14px 18px;
-  box-shadow: var(--box-shadow);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  animation: floatArt 5s ease-in-out infinite;
-}
-
 @keyframes floatArt {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
 }
-
-.fc-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--blue);
-  border: var(--box-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.fc-icon svg {
-  width: 24px;
-  height: 24px;
-  stroke: #ffffff;
-}
-
-.fc-body strong {
-  display: block;
-  font-family: var(--font-heading);
-  font-size: 1.05rem;
-  line-height: 1.2;
-  color: var(--navy);
-}
-
-.fc-sub {
-  display: block;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-
-.fc-people {
-  display: flex;
-  align-items: center;
-}
-
-.fc-people i {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-style: normal;
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  margin-right: -6px;
-  background: var(--blue);
-}
-
-.fc-people i:nth-child(2) { background: var(--amber); color: var(--navy); }
-.fc-people i:nth-child(3) { background: #10b981; }
-.fc-people .fc-more { background: var(--bg-skin); color: var(--navy); }
 
 /* Stats Component */
 .stats {
@@ -986,7 +805,7 @@ main {
   display: block;
   font-family: var(--font-heading);
   font-size: clamp(1.8rem, 3.2vw, 2.5rem);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--blue);
 }
 
@@ -996,13 +815,6 @@ main {
 }
 
 /* "Choose an age group" section background picture & overlay */
-.section-age-groups {
-  position: relative;
-  background: linear-gradient(135deg, rgba(253, 246, 236, 0.92) 0%, rgba(234, 244, 251, 0.93) 100%),
-              url('../images/age-bg.jpeg') center/cover no-repeat;
-  border-top: var(--box-border);
-  border-bottom: var(--box-border);
-}
 
 /* The 6 Pastel Age Group Boxes */
 .age-card {
@@ -1016,13 +828,13 @@ main {
   box-shadow: var(--box-shadow);
   padding: 26px 20px;
   font-family: var(--font-heading);
-  font-weight: 800;
+  font-weight: 600;
   font-size: 1.25rem;
   text-align: center;
   color: var(--navy);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.25s var(--ease),
+              box-shadow 0.25s var(--ease),
+              border-color 0.25s var(--ease);
   min-height: 120px;
 }
 
@@ -1038,9 +850,8 @@ main {
 
 .age-card:hover {
   text-decoration: none;
-  transform: translateY(-5px);
   box-shadow: var(--box-shadow-hover);
-  border-color: rgba(37, 99, 235, 0.3);
+  border-color: rgba(23, 106, 120, 0.3);
   color: var(--navy);
 }
 
@@ -1122,15 +933,13 @@ main {
   margin-top: 0;
   margin-bottom: 6px;
   font-size: 0.88rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--navy);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 label {
   display: block;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.96rem;
   color: var(--navy);
   margin: 16px 0 6px;
@@ -1147,6 +956,24 @@ input, select, textarea {
   color: var(--navy);
   background-color: #ffffff;
   transition: var(--transition-smooth);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  flex: 0 0 16px;
+  padding: 0;
+  margin: 0;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 select {
@@ -1170,7 +997,7 @@ textarea {
 input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--blue);
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+  box-shadow: 0 1px 2px rgba(16, 32, 48, .06);
   background-color: #fafcff;
 }
 
@@ -1191,7 +1018,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 #result-count {
-  font-weight: 800;
+  font-weight: 600;
   color: var(--navy);
   margin-bottom: 18px;
   font-size: 1.05rem;
@@ -1220,7 +1047,7 @@ input:focus, select:focus, textarea:focus {
   padding: 14px 18px;
   border-radius: 12px;
   margin: 16px 0;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.96rem;
   border: var(--box-border);
 }
@@ -1255,165 +1082,6 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* --------------------------------------------------------------------------
-   13. About Page: Overview Section (Rule 1: Two Boxes Vertically Stacked)
-   -------------------------------------------------------------------------- */
-/* Force the two overview boxes into a strict vertical column layout on all screens */
-.grid:has(.info-box-1),
-.section:has(.info-box-1) .grid {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 24px !important;
-  margin: 24px 0 !important;
-}
-
-.info-box-1,
-.info-box-2 {
-  width: 100% !important;
-  min-width: 100% !important;
-  display: block !important;
-  border-radius: var(--box-radius);
-  padding: 28px 24px;
-}
-
-.info-box-1 {
-  background-color: var(--pastel-speech) !important;
-}
-
-.info-box-2 {
-  background-color: var(--pastel-gross) !important;
-}
-
-/* --------------------------------------------------------------------------
-   14. About Page: Myths & Facts (Rule 2: Individual Horizontal Rows)
-   -------------------------------------------------------------------------- */
-#myths {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 16px !important;
-  width: 100% !important;
-  margin: 24px 0 0 !important;
-}
-
-#myths .accordion-item {
-  width: 100%;
-  background: #ffffff;
-  border: var(--box-border);
-  border-radius: 14px;
-  box-shadow: var(--box-shadow);
-  overflow: hidden;
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-#myths .accordion-item:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--box-shadow-hover);
-  border-color: rgba(37, 99, 235, 0.3);
-}
-
-#myths .accordion-title {
-  width: 100%;
-  text-align: left;
-  background: #ffffff;
-  border: none;
-  padding: 18px 24px;
-  font-family: var(--font-heading);
-  font-size: 1.08rem;
-  font-weight: 700;
-  color: var(--navy);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: var(--transition-smooth);
-}
-
-#myths .accordion-title:hover {
-  background: var(--pastel-speech);
-  color: var(--blue);
-}
-
-#myths .accordion-title::after {
-  content: '';
-  width: 9px;
-  height: 9px;
-  border-right: 2.5px solid var(--navy);
-  border-bottom: 2.5px solid var(--navy);
-  transform: rotate(45deg);
-  transition: transform var(--transition-smooth);
-  flex-shrink: 0;
-  margin-right: 4px;
-}
-
-#myths .accordion-item.open .accordion-title {
-  background: var(--pastel-speech);
-  color: var(--navy);
-  border-bottom: 1px solid rgba(37, 99, 235, 0.15);
-  white-space: normal;
-}
-
-#myths .accordion-item.open .accordion-title::after {
-  transform: rotate(-135deg);
-}
-
-#myths .accordion-body {
-  display: none;
-  padding: 18px 24px;
-  color: var(--text-main);
-  font-size: 1.02rem;
-  line-height: 1.6;
-  background: #ffffff;
-}
-
-#myths .accordion-item.open .accordion-body {
-  display: block;
-}
-
-@media (max-width: 860px) {
-  #myths .accordion-title {
-    white-space: normal;
-  }
-}
-
-/* --------------------------------------------------------------------------
-   15. About Page: Health & Care (Rule 3: 2x2 Grid Layout)
-   -------------------------------------------------------------------------- */
-.grid:has(.info-box-3),
-.section:has(.info-box-3) .grid {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 24px !important;
-  align-items: stretch !important;
-  margin: 24px 0 !important;
-}
-
-.info-box-3,
-.info-box-4,
-.info-box-5,
-.info-box-6 {
-  width: 100% !important;
-  height: 100% !important;
-}
-
-.info-box-3 { background-color: var(--pastel-fine) !important; }
-.info-box-4 { background-color: var(--pastel-learning) !important; }
-.info-box-5 { background-color: var(--pastel-self) !important; }
-.info-box-6 { background-color: var(--pastel-social) !important; }
-
-@media (max-width: 768px) {
-  .grid:has(.info-box-3),
-  .section:has(.info-box-3) .grid {
-    grid-template-columns: 1fr !important;
-    gap: 20px !important;
-  }
-}
-
-/* --------------------------------------------------------------------------
    16. Detail Box, Facts & Back Links
    -------------------------------------------------------------------------- */
 .detail-box {
@@ -1433,7 +1101,7 @@ input:focus, select:focus, textarea:focus {
   margin-top: 24px;
   margin-bottom: 12px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(37, 99, 235, 0.15);
+  border-bottom: 1px solid rgba(23, 106, 120, 0.15);
 }
 
 .facts {
@@ -1453,23 +1121,20 @@ input:focus, select:focus, textarea:focus {
 }
 
 .fact:hover {
-  transform: translateY(-2px);
 }
 
 .fact small {
   display: block;
   color: var(--navy);
-  font-weight: 800;
+  font-weight: 600;
   font-size: 0.82rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   margin-bottom: 4px;
 }
 
 .fact strong {
   font-size: 1.15rem;
   color: var(--navy);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .back-link {
@@ -1477,7 +1142,7 @@ input:focus, select:focus, textarea:focus {
   align-items: center;
   gap: 6px;
   margin-bottom: 20px;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 0.95rem;
   color: var(--navy);
   padding: 8px 18px;
@@ -1515,12 +1180,10 @@ th {
   background: var(--bg-skin);
   color: var(--navy);
   font-family: var(--font-heading);
-  font-weight: 800;
+  font-weight: 600;
   padding: 16px 20px;
   font-size: 0.88rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-bottom: 1px solid rgba(37, 99, 235, 0.15);
+  border-bottom: 1px solid rgba(23, 106, 120, 0.15);
   white-space: nowrap;
 }
 
@@ -1614,9 +1277,7 @@ td .btn {
   color: #ffffff;
   font-family: var(--font-heading);
   font-size: 0.82rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 .site-footer-about p {
@@ -1632,8 +1293,8 @@ td .btn {
   color: #ffffff;
   font-family: var(--font-heading);
   font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   text-decoration: none;
 }
 
@@ -1679,9 +1340,7 @@ td .btn {
   margin-bottom: 1px;
   color: #94a3b8;
   font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 .site-footer-contact small {
@@ -1725,7 +1384,6 @@ td .btn {
   background: var(--amber);
   color: var(--navy);
   text-decoration: none;
-  transform: translateY(-2px);
 }
 
 .site-social-links svg {
@@ -1768,7 +1426,7 @@ td .btn {
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .site-footer {
     padding-top: 42px;
   }
@@ -1791,16 +1449,6 @@ td .btn {
 /* --------------------------------------------------------------------------
    18. Scroll Reveal & Animations
    -------------------------------------------------------------------------- */
-.js .reveal {
-  opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 0.6s ease, transform 0.6s ease;
-}
-
-.js .reveal.visible {
-  opacity: 1;
-  transform: none;
-}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -1809,20 +1457,14 @@ td .btn {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .js .reveal {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
-  .float-card {
-    animation: none !important;
-  }
+  
+  
 }
 
 /* --------------------------------------------------------------------------
    19. Mobile & Tablet Breakpoints
    -------------------------------------------------------------------------- */
-@media (max-width: 860px) {
+@media (max-width: 900px) {
   .menu-btn {
     display: flex;
   }
@@ -1833,13 +1475,11 @@ td .btn {
     top: 100%;
     left: 0;
     right: 0;
-    background: rgba(253, 246, 236, 0.98);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--surface);
     flex-direction: column;
     align-items: stretch;
     padding: 16px 20px 24px;
-    box-shadow: 0 14px 28px rgba(15, 37, 64, 0.12);
+    box-shadow: var(--shadow-md);
     border-bottom: var(--box-border);
     gap: 8px;
   }
@@ -1858,11 +1498,7 @@ td .btn {
     margin-left: 0;
     margin-top: 6px;
   }
-
-  .hero-inner {
-    grid-template-columns: 1fr;
-    gap: 36px;
-  }
+  
 
   .stats {
     grid-template-columns: 1fr;
@@ -1872,14 +1508,10 @@ td .btn {
     grid-template-columns: 1fr;
     gap: 24px;
   }
-
-  .float-card {
-    left: 10px;
-    bottom: -16px;
-  }
+  
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .container {
     padding: 0 18px;
   }
@@ -1915,3 +1547,21 @@ td .btn {
     border: 1px solid #000 !important;
   }
 }
+
+/* Bold text on dark surfaces keeps its container's colour */
+:is(.care-hero, .al-hero, .pc-hero, .doctor-profile-hero, .site-footer, .auth-story, .bk-steps) strong { color: inherit; }
+
+/* Mobile menu button never wraps its label; brand shrinks on the narrowest phones */
+.menu-btn { width: auto; height: auto; min-height: 40px; padding: 8px 12px; border-radius: var(--r-control); font-family: var(--font-body); font-size: .9375rem; font-weight: 500; white-space: nowrap; box-shadow: none; }
+@media (max-width: 380px) {
+  .nav-inner { gap: 8px; }
+  .logo { font-size: 1.125rem !important; }
+  .nav-account { gap: 4px; }
+  .nav-account > a { padding-inline: 8px; }
+}
+
+/* Back links and the logo are tap targets too */
+.logo, .site-footer-brand, .doctor-profile-back, .bk-back, .bk-doctor-card__link, .pc-clear, .doctor-review-back-link { display: inline-flex; align-items: center; min-height: 40px; }
+
+/* Text links that act as the main tap target in cards get a comfortable hit area */
+.al-card h3 > a, .pc-doctor-card h3 > a, .about-pillar > a { display: inline-flex; align-items: center; min-height: 36px; }

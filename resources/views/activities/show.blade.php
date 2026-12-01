@@ -36,7 +36,7 @@
                     @csrf
                     @if ($selectedChild)<input type="hidden" name="child_id" value="{{ $selectedChild->id }}">@endif
                     <div><span class="eyebrow">Save this activity</span><strong>Enroll to keep it in My Activities and save your progress.</strong></div>
-                    <button class="btn btn-blue btn-small" type="submit">Enroll Now</button>
+                    <button class="btn btn-blue btn-small" type="submit">Enroll now</button>
                 </form>
             @endif
         @endif

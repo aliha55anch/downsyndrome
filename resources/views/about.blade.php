@@ -10,7 +10,6 @@
 
 @section('content')
 <section class="care-hero about-hero">
-    <div class="care-hero__grain" aria-hidden="true"></div>
     <div class="container care-hero__inner">
         <div class="care-hero__copy">
             <span class="care-eyebrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 5.65-7 10-7 10Z"/></svg>About Little Steps</span>
@@ -24,8 +23,6 @@
         </div>
         <aside class="care-hero__art" aria-label="A family learning together">
             <figure class="about-hero-photo"><img src="{{ asset('assets/images/area-learning.jpeg') }}" alt="A child enjoying a book outdoors" loading="eager"><figcaption><span>Every child, every step</span>Learning grows through connection and practice.</figcaption></figure>
-            <div class="care-float care-float--top"><span class="care-float__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20"/></svg></span><span><strong>Learn at your pace</strong><small>Small steps count</small></span></div>
-            <div class="care-float care-float--bottom"><span class="care-float__icon is-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg></span><span><strong>Family-first</strong><small>Support for the whole family</small></span></div>
         </aside>
     </div>
 </section>

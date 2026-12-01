@@ -21,7 +21,7 @@
 .doctor-availability-edit .availability-calendar { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .75rem; margin-top: .5rem; }
 .doctor-availability-edit .calendar-day { border: 1px solid var(--ui-line, #e5e7eb); border-radius: 12px; padding: .75rem .85rem; background: #fff; display: grid; gap: .3rem; }
 .doctor-availability-edit .calendar-day strong { color: #1d3d49; }
-@media (max-width: 700px) { .doctor-availability-edit .doctor-document-row { flex-direction: column; } }
+@media (max-width: 720px) { .doctor-availability-edit .doctor-document-row { flex-direction: column; } }
 </style>
 @endpush
 

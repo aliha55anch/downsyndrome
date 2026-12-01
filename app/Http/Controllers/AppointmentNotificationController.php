@@ -26,7 +26,7 @@ class AppointmentNotificationController extends Controller
         $item = $request->user()->notifications()->whereKey($notification)->firstOrFail();
         $item->markAsRead();
         $destination = $item->data['url'] ?? null;
-        if (is_string($destination) && str_starts_with($destination, '/') && ! str_starts_with($destination, '//')) {
+        if (is_string($destination) && str_starts_with($destination, '/') && ! str_starts_with($destination, '//') && ! str_contains($destination, '\\')) {
             return redirect()->to($destination);
         }
         return redirect()->route($request->user()->hasRole(User::ROLE_ADMIN) ? 'admin.notifications.index' : 'notifications.index');

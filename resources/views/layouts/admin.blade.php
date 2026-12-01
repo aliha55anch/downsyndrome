@@ -28,12 +28,12 @@
                 <p class="dashboard-greeting">Administration workspace</p>
             </div>
             <details class="workspace-sidebar-menu" open>
-                <summary><span>Workspace menu</span><span aria-hidden="true">⌄</span></summary>
+                <summary><span>Workspace menu</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                 <nav class="dashboard-nav" aria-label="Administration navigation">
                     <a href="{{ route('admin.dashboard') }}" @if(request()->routeIs('admin.dashboard')) aria-current="page" @endif>Overview</a>
                     <a href="{{ route('admin.activities.index') }}" @if(request()->routeIs('admin.activities.*')) aria-current="page" @endif>Activities</a>
                     <a href="{{ route('admin.doctors.index') }}" @if(request()->routeIs('admin.doctors.*')) aria-current="page" @endif>Doctor Management</a>
-                    <a href="{{ route('admin.consultations.index') }}" @if(request()->routeIs('admin.consultations.*')) aria-current="page" @endif>Consultation Requests</a>
+                    <a href="{{ route('admin.consultations.index') }}" @if(request()->routeIs('admin.consultations.*')) aria-current="page" @endif>Consultation requests</a>
                     <a href="{{ route('admin.appointments.index') }}" @if(request()->routeIs('admin.appointments.*')) aria-current="page" @endif>Appointments</a>
                     <a href="{{ route('admin.refunds.index') }}" @if(request()->routeIs('admin.refunds.*')) aria-current="page" @endif>Refunds</a>
                     <a href="{{ route('admin.users.index') }}" @if(request()->routeIs('admin.users.*')) aria-current="page" @endif>Users</a>
@@ -57,6 +57,7 @@
     <script>
     document.addEventListener('click', function (event) { document.querySelectorAll('.profile-menu[open]').forEach(function (menu) { if (!menu.contains(event.target)) menu.removeAttribute('open'); }); });
     document.addEventListener('keydown', function (event) { if (event.key === 'Escape') document.querySelectorAll('.profile-menu[open]').forEach(function (menu) { menu.removeAttribute('open'); }); });
+    if (window.matchMedia('(max-width: 900px)').matches) { document.querySelectorAll('.workspace-sidebar-menu[open]').forEach(function (menu) { menu.removeAttribute('open'); }); }
     </script>
 </body>
 </html>

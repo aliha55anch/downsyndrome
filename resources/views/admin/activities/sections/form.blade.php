@@ -67,7 +67,7 @@
                 <button type="button" data-spacing="0.4em">Compact spacing</button><button type="button" data-spacing="1.2em">Roomy spacing</button><button type="button" data-command="undo">Undo</button><button type="button" data-command="redo">Redo</button><button type="button" data-command="removeFormat">Clear formatting</button>
             </div>
         </div>
-        <div class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Section text" data-rich-editor>{!! old('text_html', $content['html'] ?? e($content['text'] ?? '')) !!}</div>
+        <div class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Section text" data-rich-editor>{!! \App\Support\RichTextSanitizer::sanitize((string) old('text_html', $content['html'] ?? e($content['text'] ?? ''))) !!}</div>
         <textarea name="text_html" data-rich-value hidden></textarea>
         <p class="hint">Use the toolbar to format text. The content is cleaned before it is saved and displayed.</p>
     </section>

@@ -1,5 +1,5 @@
-@php($label = $label ?? 'item')
-@php($ariaLabel = $ariaLabel ?? 'Appointment pagination')
+@php($label = $label ?? 'result')
+@php($ariaLabel = $ariaLabel ?? 'Pagination')
 @if ($paginator->hasPages())
     <nav class="care-pagination" role="navigation" aria-label="{{ $ariaLabel }}">
         <p class="care-pagination__summary">

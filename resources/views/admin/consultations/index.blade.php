@@ -5,7 +5,7 @@
 <div class="page-title admin-dashboard-heading">
     <div>
         <span class="eyebrow">Consultancy</span>
-        <h1>Consultation Requests</h1>
+        <h1>Consultation requests</h1>
         <p>View consultation requests, payment statuses, and update request progress.</p>
     </div>
 </div>
@@ -57,16 +57,16 @@
             <tbody>
                 @forelse($requests as $item)
                     <tr>
-                        <td>{{ $item->id }}</td>
-                        <td>{{ $item->doctorProfile->user->name ?? 'N/A' }}</td>
-                        <td>{{ $item->patient->name ?? 'N/A' }}<br><small>{{ $item->patient->email ?? '' }}</small></td>
-                        <td>{{ $item->request_date?->format('M j, Y') }}</td>
-                        <td>{{ ucwords(str_replace('_', ' ', $item->consultation_type)) }}</td>
-                        <td>{{ config('app.currency', 'PKR') }} {{ number_format((float)$item->consultation_fee, 2) }}</td>
-                        <td>{{ ucwords(str_replace('_', ' ', $item->payment_method)) }}</td>
-                        <td><span class="doctor-status">{{ ucwords(str_replace('_', ' ', $item->payment_status)) }}</span></td>
-                        <td><span class="doctor-status">{{ ucfirst($item->status) }}</span></td>
-                        <td><a class="btn btn-outline btn-small" href="{{ route('admin.consultations.show', $item) }}">Manage</a></td>
+                        <td data-label="Request">{{ $item->id }}</td>
+                        <td data-label="Doctor">{{ $item->doctorProfile->user->name ?? 'N/A' }}</td>
+                        <td data-label="Patient">{{ $item->patient->name ?? 'N/A' }}<br><small>{{ $item->patient->email ?? '' }}</small></td>
+                        <td data-label="Request date">{{ $item->request_date?->format('M j, Y') }}</td>
+                        <td data-label="Type">{{ ucwords(str_replace('_', ' ', $item->consultation_type)) }}</td>
+                        <td data-label="Fee">{{ config('app.currency', 'PKR') }} {{ number_format((float)$item->consultation_fee, 2) }}</td>
+                        <td data-label="Payment method">{{ ucwords(str_replace('_', ' ', $item->payment_method)) }}</td>
+                        <td data-label="Payment"><span class="doctor-status">{{ ucwords(str_replace('_', ' ', $item->payment_status)) }}</span></td>
+                        <td data-label="Status"><span class="doctor-status">{{ ucfirst($item->status) }}</span></td>
+                        <td data-label="Action"><a class="btn btn-outline btn-small" href="{{ route('admin.consultations.show', $item) }}">Manage</a></td>
                     </tr>
                 @empty
                     <tr><td colspan="10">No consultation requests found.</td></tr>

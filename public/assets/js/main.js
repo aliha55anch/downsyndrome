@@ -255,7 +255,7 @@ function buildNavbar(user) {
   document.getElementById("navbar").innerHTML =
     '<header class="navbar"><div class="container nav-inner">' +
     '<a class="logo" href="/">Little <span>Steps</span></a>' +
-    '<button class="menu-btn" id="menu-btn" aria-label="Open menu">☰</button>' +
+    '<button class="menu-btn" id="menu-btn" aria-label="Open menu">Menu</button>' +
     '<nav class="nav-links" id="nav-links">' + menu + '</nav>' +
     '<div class="nav-account">' + accountMenu + '</div>' +
     '</div></header>';
