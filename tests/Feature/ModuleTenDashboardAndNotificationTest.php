@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Models\Activity;
 use App\Models\ActivityEnrollment;
+use App\Models\ActivitySectionProgress;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -65,6 +66,33 @@ class ModuleTenDashboardAndNotificationTest extends TestCase
         $this->actingAs($patient)->get(route('dashboard.progress'))
             ->assertOk()->assertSee('Enrolled learning')->assertDontSee('Not joined learning')
             ->assertDontSee('Choose activities to track')->assertDontSee('Track this activity');
+    }
+
+    public function test_progress_chart_uses_saved_section_records_and_labels_completion_and_average_separately(): void
+    {
+        $patient = $this->account(User::ROLE_PARENT, 'patient-saved-progress@example.test');
+        $child = $patient->children()->create(['name' => 'Sam', 'date_of_birth' => '2021-01-01']);
+        $activity = Activity::create([
+            'title' => 'Shared story time', 'short_description' => 'Read together.',
+            'age_group' => '3 to 5 years', 'development_area' => 'Communication and language',
+            'status' => 'published', 'published_at' => now(),
+        ]);
+        $sections = collect([
+            $activity->sections()->create(['title' => 'Choose a story', 'content_type' => 'text', 'position' => 1, 'content' => ['text' => 'Choose.']]),
+            $activity->sections()->create(['title' => 'Read aloud', 'content_type' => 'text', 'position' => 2, 'content' => ['text' => 'Read.']]),
+        ]);
+        ActivityEnrollment::create(['user_id' => $patient->id, 'child_id' => $child->id, 'activity_id' => $activity->id, 'status' => 'in_progress']);
+        ActivitySectionProgress::create([
+            'user_id' => $patient->id, 'child_id' => $child->id, 'activity_id' => $activity->id,
+            'activity_section_id' => $sections[0]->id, 'section_title_snapshot' => $sections[0]->title, 'status' => 'completed',
+        ]);
+
+        $this->actingAs($patient)->get(route('dashboard.progress'))
+            ->assertOk()->assertSee('Shared story time')
+            ->assertSee('0 of 1 activities complete')
+            ->assertSee('50% average progress')
+            ->assertSee('Average progress across 1 tracked activities in Communication and language', false)
+            ->assertSee('role="progressbar"', false)->assertSee('aria-valuenow="50"', false);
     }
 
     public function test_admin_sends_one_audited_in_app_notification_to_the_selected_audience(): void

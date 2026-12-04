@@ -29,7 +29,7 @@
         @else
             <div class="area-grid">
                 @foreach ($areaSummary as $area => $summary)
-                    <div class="area-card"><strong>{{ $area }}</strong><span>{{ $summary['completed'] }} of {{ $summary['total'] }} tracked activities completed</span><div class="progress-track"><span style="width:{{ $summary['percent'] }}%"></span></div><b>{{ $summary['percent'] }}%</b></div>
+                    <div class="area-card"><strong>{{ $area }}</strong><span>{{ $summary['completed'] }} of {{ $summary['total'] }} activities complete</span><div class="progress-track" role="progressbar" aria-label="Average progress across {{ $summary['total'] }} tracked activities in {{ $area }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $summary['percent'] }}"><span style="width:{{ $summary['percent'] }}%"></span></div><b>{{ $summary['percent'] }}% average progress</b></div>
                 @endforeach
             </div>
         @endif
@@ -40,7 +40,7 @@
         @forelse ($cards as $card)
             <article class="progress-activity">
                 <div class="panel-heading"><div><h3>{{ $card['activity']->title }}</h3><small>{{ $card['activity']->development_area }} · {{ ucfirst(str_replace('_', ' ', $card['status'])) }}</small></div><b>{{ $card['percent'] }}%</b></div>
-                <div class="progress-track"><span style="width:{{ $card['percent'] }}%"></span></div>
+                <div class="progress-track" role="progressbar" aria-label="Progress for {{ $card['activity']->title }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $card['percent'] }}"><span style="width:{{ $card['percent'] }}%"></span></div>
                 <p class="hint">{{ $card['total'] ? $card['completed'].' of '.$card['total'].' tracked sections completed.' : 'Activity-level progress' }} @if ($card['total_lessons']) · {{ $card['completed_lessons'] }} of {{ $card['total_lessons'] }} lessons complete @endif · {{ $card['videos_completed'] }} video(s) reached the 75% completion point @if($card['video_progress_percent'] > 0) · Activity video {{ $card['video_progress_percent'] }}% watched @endif</p>
                 @if ($card['lessons']->isNotEmpty())
                     <details class="lesson-progress-details">

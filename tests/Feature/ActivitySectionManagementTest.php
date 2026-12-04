@@ -133,6 +133,41 @@ class ActivitySectionManagementTest extends TestCase
         $this->get(route('activities.show', $activity))->assertNotFound();
     }
 
+    public function test_published_activity_renders_ordered_rich_content_images_and_responsive_video_players(): void
+    {
+        $activity = $this->activity();
+        $activity->forceFill(['status' => Activity::STATUS_PUBLISHED, 'published_at' => now()])->save();
+        $first = $activity->sections()->create([
+            'title' => 'Getting started', 'content_type' => 'text', 'position' => 1,
+            'content' => ['html' => '<h2>Try together</h2><p style="text-align:center"><strong>Use bold</strong> and <em>gentle</em> words <u>underline</u>.</p><script>alert(1)</script><img src=x onerror=alert(2)>'],
+        ]);
+        $activity->sections()->create([
+            'title' => 'Picture guide', 'content_type' => 'image', 'position' => 2,
+            'content' => ['url' => 'https://example.test/guide.png', 'alt' => 'Picture guide'],
+        ]);
+        $activity->sections()->create([
+            'title' => 'Watch a demonstration', 'content_type' => 'youtube', 'position' => 3,
+            'content' => ['url' => 'https://www.youtube-nocookie.com/embed/example-video'],
+        ]);
+        $activity->sections()->create([
+            'title' => 'Practice video', 'content_type' => 'video', 'position' => 4,
+            'content' => ['media_path' => 'activity-content/videos/practice.mp4'],
+        ]);
+
+        $response = $this->get(route('activities.show', $activity))->assertOk()
+            ->assertSee('Getting started')->assertSee('Picture guide')->assertSee('Watch a demonstration')->assertSee('Practice video')
+            ->assertSee('<strong>Use bold</strong>', false)->assertSee('<em>gentle</em>', false)->assertSee('<u>underline</u>', false)
+            ->assertSee('https://example.test/guide.png')->assertSee('youtube-nocookie.com/embed/example-video')
+            ->assertSee('allowfullscreen', false)->assertSee(route('activities.section-media', [$activity, $activity->sections()->where('content_type', 'video')->first()]), false)
+            ->assertSee('controls', false)->assertDontSee('alert(1)', false)->assertDontSee('onerror', false);
+
+        $html = $response->getContent();
+        $this->assertTrue(strpos($html, 'Getting started') < strpos($html, 'Picture guide'));
+        $this->assertTrue(strpos($html, 'Picture guide') < strpos($html, 'Watch a demonstration'));
+        $this->assertTrue(strpos($html, 'Watch a demonstration') < strpos($html, 'Practice video'));
+        $this->assertDatabaseHas('activity_sections', ['id' => $first->id, 'activity_id' => $activity->id, 'position' => 1]);
+    }
+
     private function activity(): Activity
     {
         return Activity::create([
