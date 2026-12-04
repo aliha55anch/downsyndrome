@@ -63,7 +63,7 @@ class AuthenticatedSessionController extends Controller
         $user = $request->user();
         $portal = $credentials['portal'] ?? 'family';
 
-        if ($portal === 'admin' && ! $user->isAdmin()) {
+        if ($portal === 'admin' && ! $user->canAccessAdminPortal()) {
             Auth::logout();
             RateLimiter::clear($key);
 
@@ -81,7 +81,10 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        if (! $request->user()->hasVerifiedEmail()) {
+        // Doctors may sign in before verifying their email so they can complete their profile and
+        // documents straight away; email verification is still required before submitting for review.
+        $isDoctorAccount = $user->hasRole(User::ROLE_PENDING_DOCTOR, User::ROLE_APPROVED_DOCTOR);
+        if (! $isDoctorAccount && ! $request->user()->hasVerifiedEmail()) {
             Auth::logout();
             RateLimiter::clear($key);
 
@@ -95,6 +98,12 @@ class AuthenticatedSessionController extends Controller
 
         if ($request->user()->hasRole(User::ROLE_ADMIN)) {
             return IntendedRedirect::administrator($request, route('admin.dashboard'));
+        }
+
+        if ($request->user()->isStaff()) {
+            return $request->user()->canAccessAdminPortal()
+                ? redirect()->route('admin.dashboard')
+                : redirect('/')->with('status', 'Your staff account does not have any portal access yet. Contact an administrator.');
         }
 
         if ($request->user()->hasRole(User::ROLE_PARENT)) {

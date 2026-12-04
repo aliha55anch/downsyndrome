@@ -60,7 +60,7 @@ Route::get('/api/health', function () {
         'status' => 'ok',
         'service' => config('app.name'),
     ]);
-});
+}); 
 
 Route::get('/api/session', function () {
     if (! Auth::check()) {
@@ -86,7 +86,7 @@ Route::get('/api/session', function () {
     $dashboardUrl = match ($user->role) {
         User::ROLE_PARENT => route('dashboard'),
         User::ROLE_PENDING_DOCTOR, User::ROLE_APPROVED_DOCTOR => route('doctor.dashboard'),
-        User::ROLE_ADMIN => route('admin.dashboard'),
+        User::ROLE_ADMIN, User::ROLE_STAFF => route('admin.dashboard'),
         default => route('login'),
     };
 
@@ -159,13 +159,19 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.store');
 });
 
-Route::middleware(['auth', 'verified', 'role:pending_doctor,approved_doctor'])->prefix('doctor')->name('doctor.')->group(function (): void {
+// Doctors can use their portal right after registering (email verification is required later for approval).
+Route::middleware(['auth', 'role:pending_doctor,approved_doctor'])->prefix('doctor')->name('doctor.')->group(function (): void {
     Route::get('/', DoctorDashboardController::class)->name('dashboard');
     Route::get('/profile', [DoctorProfileController::class, 'edit'])->name('profile.edit');
     Route::get('/profile/preview', [DoctorProfileController::class, 'preview'])->name('profile.preview');
     Route::put('/profile', [DoctorProfileController::class, 'update'])->name('profile.update');
     Route::get('/profile/photo', [DoctorProfileController::class, 'photo'])->name('profile.photo');
-    Route::get('/availability', [DoctorAvailabilityController::class, 'edit'])->name('availability.edit');
+    Route::get('/availability', fn () => redirect()->route('doctor.consultations.online'))->name('availability.edit');
+    Route::get('/consultations/online', [DoctorAvailabilityController::class, 'online'])->name('consultations.online');
+    Route::get('/consultations/physical', [DoctorAvailabilityController::class, 'physical'])->name('consultations.physical');
+    Route::put('/consultations/{type}/settings', [DoctorAvailabilityController::class, 'saveConsultationOption'])->whereIn('type', ['online', 'in_person'])->name('consultations.settings');
+    Route::put('/consultations/location', [DoctorAvailabilityController::class, 'saveLocation'])->name('consultations.location');
+    Route::put('/consultations/recurring-hours/stop', [DoctorAvailabilityController::class, 'stopRecurringHours'])->name('consultations.recurring.stop');
     Route::middleware('doctor.approved')->group(function (): void {
         Route::get('/appointments', [DoctorAppointmentController::class, 'index'])->name('appointments.index');
         Route::get('/appointments/history', [DoctorAppointmentController::class, 'history'])->name('appointments.history');
@@ -187,17 +193,19 @@ Route::middleware(['auth', 'verified', 'role:pending_doctor,approved_doctor'])->
     Route::put('/availability/weekly', [DoctorAvailabilityController::class, 'saveWeekly'])->name('availability.weekly');
     Route::post('/availability/publish', [DoctorAvailabilityController::class, 'publishWeekly'])->name('availability.publish');
     Route::post('/availability/slots', [DoctorAvailabilityController::class, 'storeAppointmentSlot'])->name('availability.slots.store');
+    Route::put('/availability/slots/{slot}', [DoctorAvailabilityController::class, 'updateAppointmentSlot'])->name('availability.slots.update');
     Route::delete('/availability/slots/{slot}', [DoctorAvailabilityController::class, 'closeAppointmentSlot'])->name('availability.slots.close');
     Route::post('/availability/unavailable', [DoctorAvailabilityController::class, 'storeUnavailable'])->name('availability.unavailable.store');
     Route::delete('/availability/unavailable/{period}', [DoctorAvailabilityController::class, 'destroyUnavailable'])->name('availability.unavailable.destroy');
     Route::post('/documents', [DoctorDocumentController::class, 'store'])->name('documents.store');
+    Route::post('/application/submit', [DoctorDocumentController::class, 'resubmit'])->name('application.submit');
     Route::post('/application/resubmit', [DoctorDocumentController::class, 'resubmit'])->name('application.resubmit');
     Route::patch('/notifications/{notification}/read', [DoctorNotificationController::class, 'read'])->name('notifications.read');
     Route::patch('/notifications/read-all', [AppointmentNotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::get('/notifications', [DoctorNotificationController::class, 'index'])->name('notifications.index');
 });
 Route::get('/doctor-documents/{document}', [DoctorDocumentController::class, 'download'])
-    ->middleware(['auth', 'verified'])->name('doctor.documents.download');
+    ->middleware(['auth'])->name('doctor.documents.download');
 
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
@@ -272,66 +280,90 @@ Route::middleware(['auth', 'verified', 'role:parent'])->group(function (): void 
     Route::post('/dashboard/settings/delete', [SettingsController::class, 'requestDeletion'])->middleware('throttle:5,1')->name('dashboard.settings.delete');
 });
 
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:admin'])->group(function (): void {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:admin,staff', 'permission:portal'])->group(function (): void {
+    // Every admin portal user (administrators and staff with at least one granted permission).
     Route::get('/', DashboardController::class)->name('dashboard');
-    Route::get('/notifications/send', [NotificationSendController::class, 'index'])->name('notifications.create');
-    Route::post('/notifications/send', [NotificationSendController::class, 'store'])->middleware('throttle:10,1')->name('notifications.store');
-    Route::get('/appointments', [AppointmentManagementController::class, 'index'])->name('appointments.index');
-    Route::get('/appointments/{appointment}', [AppointmentManagementController::class, 'show'])->name('appointments.show');
-    Route::post('/appointments/{appointment}/resolve', [AppointmentManagementController::class, 'resolve'])->name('appointments.resolve');
-    Route::get('/refunds', [RefundManagementController::class, 'index'])->name('refunds.index');
-    Route::patch('/refunds/{refundCase}', [RefundManagementController::class, 'update'])->name('refunds.update');
     Route::get('/notifications', [AppointmentNotificationController::class, 'index'])->name('notifications.index');
     Route::patch('/notifications/{notification}/read', [AppointmentNotificationController::class, 'read'])->name('notifications.read');
     Route::patch('/notifications/read-all', [AppointmentNotificationController::class, 'readAll'])->name('notifications.read-all');
-    Route::get('/prescriptions/{appointment}', [AppointmentPrescriptionController::class, 'show'])->name('prescriptions.show');
-    Route::get('/prescriptions/{appointment}/download', [AppointmentPrescriptionController::class, 'download'])->name('prescriptions.download');
-    Route::get('/doctors', [DoctorManagementController::class, 'index'])->name('doctors.index');
-    Route::get('/doctors/{doctorProfile}', [DoctorManagementController::class, 'show'])->name('doctors.show');
-    Route::patch('/doctors/{doctorProfile}/visibility', [DoctorProfileVisibilityController::class, 'visibility'])->name('doctors.visibility');
-    Route::get('/doctor-specialties', [DoctorProfileVisibilityController::class, 'specialties'])->name('doctors.specialties');
-    Route::post('/doctor-specialties', [DoctorProfileVisibilityController::class, 'storeSpecialty'])->name('doctors.specialties.store');
-    Route::put('/doctor-specialties/{specialty}', [DoctorProfileVisibilityController::class, 'updateSpecialty'])->name('doctors.specialties.update');
-    Route::patch('/doctors/{doctorProfile}/consultation-fee', [AdminConsultationRequestController::class, 'updateDoctorFee'])->name('doctors.consultation-fee');
-    Route::patch('/doctors/{doctorProfile}/status', [DoctorManagementController::class, 'updateStatus'])->name('doctors.status');
-    Route::patch('/doctors/{doctorProfile}/documents/{document}', [DoctorManagementController::class, 'reviewDocument'])->name('doctors.documents.review');
-    Route::get('/consultation-requests', [AdminConsultationRequestController::class, 'index'])->name('consultations.index');
-    Route::get('/consultation-requests/{consultationRequest}', [AdminConsultationRequestController::class, 'show'])->name('consultations.show');
-    Route::patch('/consultation-requests/{consultationRequest}', [AdminConsultationRequestController::class, 'update'])->name('consultations.update');
-    Route::resource('activities', AdminActivityController::class)->except(['show']);
-    Route::get('/activities/{activity}/preview', [AdminActivityController::class, 'preview'])->name('activities.preview');
-    Route::post('/activities/{activity}/publication', [AdminActivityController::class, 'publication'])->name('activities.publication');
-    Route::get('/activities/{activity}/icon', [AdminActivityController::class, 'icon'])->name('activities.icon');
-    Route::get('/activities/{activity}/lessons', [ActivityLessonController::class, 'index'])->name('activities.lessons.index');
-    Route::get('/activities/{activity}/lessons/create', [ActivityLessonController::class, 'create'])->name('activities.lessons.create');
-    Route::post('/activities/{activity}/lessons', [ActivityLessonController::class, 'store'])->name('activities.lessons.store');
-    Route::get('/activities/{activity}/lessons/{lesson}/edit', [ActivityLessonController::class, 'edit'])->name('activities.lessons.edit');
-    Route::put('/activities/{activity}/lessons/{lesson}', [ActivityLessonController::class, 'update'])->name('activities.lessons.update');
-    Route::delete('/activities/{activity}/lessons/{lesson}', [ActivityLessonController::class, 'destroy'])->name('activities.lessons.destroy');
-    Route::post('/activities/{activity}/lessons/reorder', [ActivityLessonController::class, 'reorder'])->name('activities.lessons.reorder');
-    Route::get('/activities/{activity}/lessons/{lesson}/sections', [ActivitySectionController::class, 'lessonIndex'])->name('activities.lessons.sections.index');
-    Route::get('/activities/{activity}/lessons/{lesson}/sections/create', [ActivitySectionController::class, 'lessonCreate'])->name('activities.lessons.sections.create');
-    Route::post('/activities/{activity}/lessons/{lesson}/sections', [ActivitySectionController::class, 'lessonStore'])->name('activities.lessons.sections.store');
-    Route::get('/activities/{activity}/lessons/{lesson}/sections/{section}/edit', [ActivitySectionController::class, 'lessonEdit'])->name('activities.lessons.sections.edit');
-    Route::put('/activities/{activity}/lessons/{lesson}/sections/{section}', [ActivitySectionController::class, 'lessonUpdate'])->name('activities.lessons.sections.update');
-    Route::delete('/activities/{activity}/lessons/{lesson}/sections/{section}', [ActivitySectionController::class, 'lessonDestroy'])->name('activities.lessons.sections.destroy');
-    Route::post('/activities/{activity}/lessons/{lesson}/sections/reorder', [ActivitySectionController::class, 'lessonReorder'])->name('activities.lessons.sections.reorder');
-    Route::post('/activities/{activity}/lessons/{lesson}/sections/{section}/duplicate', [ActivitySectionController::class, 'lessonDuplicate'])->name('activities.lessons.sections.duplicate');
-    Route::get('/activities/{activity}/sections', [ActivitySectionController::class, 'index'])->name('activities.sections.index');
-    Route::get('/activities/{activity}/sections/create', [ActivitySectionController::class, 'create'])->name('activities.sections.create');
-    Route::post('/activities/{activity}/sections', [ActivitySectionController::class, 'store'])->name('activities.sections.store');
-    Route::get('/activities/{activity}/sections/{section}/edit', [ActivitySectionController::class, 'edit'])->name('activities.sections.edit');
-    Route::put('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'update'])->name('activities.sections.update');
-    Route::delete('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'destroy'])->name('activities.sections.destroy');
-    Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
-    Route::post('/users/admins', [UserManagementController::class, 'storeAdmin'])->middleware('throttle:10,1')->name('users.admins.store');
-    Route::get('/users/{user}', [UserManagementController::class, 'show'])->name('users.show');
-    Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
-    Route::patch('/users/{user}/password', [UserManagementController::class, 'updateAdminPassword'])->name('users.password');
-    Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
-    Route::patch('/users/{user}/role', [UserManagementController::class, 'updateRole'])->name('users.role');
-    Route::get('/messages', [ContactMessageController::class, 'index'])->name('messages.index');
-    Route::get('/messages/{contactMessage}', [ContactMessageController::class, 'show'])->name('messages.show');
-    Route::patch('/messages/{contactMessage}/read', [ContactMessageController::class, 'toggleRead'])->name('messages.read');
-    Route::delete('/messages/{contactMessage}', [ContactMessageController::class, 'destroy'])->name('messages.destroy');
+
+    // Consultation management: consultation requests, appointments and refunds.
+    Route::middleware('permission:consultations')->group(function (): void {
+        Route::get('/consultation-management', fn () => redirect()->route('admin.consultations.index'))->name('consultation-management');
+        Route::get('/appointments', [AppointmentManagementController::class, 'index'])->name('appointments.index');
+        Route::get('/appointments/{appointment}', [AppointmentManagementController::class, 'show'])->name('appointments.show');
+        Route::post('/appointments/{appointment}/resolve', [AppointmentManagementController::class, 'resolve'])->name('appointments.resolve');
+        Route::get('/refunds', [RefundManagementController::class, 'index'])->name('refunds.index');
+        Route::patch('/refunds/{refundCase}', [RefundManagementController::class, 'update'])->name('refunds.update');
+        Route::get('/prescriptions/{appointment}', [AppointmentPrescriptionController::class, 'show'])->name('prescriptions.show');
+        Route::get('/prescriptions/{appointment}/download', [AppointmentPrescriptionController::class, 'download'])->name('prescriptions.download');
+        Route::get('/consultation-requests', [AdminConsultationRequestController::class, 'index'])->name('consultations.index');
+        Route::get('/consultation-requests/{consultationRequest}', [AdminConsultationRequestController::class, 'show'])->name('consultations.show');
+        Route::patch('/consultation-requests/{consultationRequest}', [AdminConsultationRequestController::class, 'update'])->name('consultations.update');
+    });
+
+    // Doctor management and verification.
+    Route::middleware('permission:doctors')->group(function (): void {
+        Route::get('/doctors', [DoctorManagementController::class, 'index'])->name('doctors.index');
+        Route::get('/doctors/{doctorProfile}', [DoctorManagementController::class, 'show'])->name('doctors.show');
+        Route::patch('/doctors/{doctorProfile}/visibility', [DoctorProfileVisibilityController::class, 'visibility'])->name('doctors.visibility');
+        Route::get('/doctor-specialties', [DoctorProfileVisibilityController::class, 'specialties'])->name('doctors.specialties');
+        Route::post('/doctor-specialties', [DoctorProfileVisibilityController::class, 'storeSpecialty'])->name('doctors.specialties.store');
+        Route::put('/doctor-specialties/{specialty}', [DoctorProfileVisibilityController::class, 'updateSpecialty'])->name('doctors.specialties.update');
+        Route::patch('/doctors/{doctorProfile}/consultation-fee', [AdminConsultationRequestController::class, 'updateDoctorFee'])->name('doctors.consultation-fee');
+        Route::patch('/doctors/{doctorProfile}/status', [DoctorManagementController::class, 'updateStatus'])->name('doctors.status');
+        Route::patch('/doctors/{doctorProfile}/documents/{document}', [DoctorManagementController::class, 'reviewDocument'])->name('doctors.documents.review');
+    });
+
+    // Activities (the module itself is unchanged; only its access gate is shared).
+    Route::middleware('permission:activities')->group(function (): void {
+        Route::resource('activities', AdminActivityController::class)->except(['show']);
+        Route::get('/activities/{activity}/preview', [AdminActivityController::class, 'preview'])->name('activities.preview');
+        Route::post('/activities/{activity}/publication', [AdminActivityController::class, 'publication'])->name('activities.publication');
+        Route::get('/activities/{activity}/icon', [AdminActivityController::class, 'icon'])->name('activities.icon');
+        Route::get('/activities/{activity}/lessons', [ActivityLessonController::class, 'index'])->name('activities.lessons.index');
+        Route::get('/activities/{activity}/lessons/create', [ActivityLessonController::class, 'create'])->name('activities.lessons.create');
+        Route::post('/activities/{activity}/lessons', [ActivityLessonController::class, 'store'])->name('activities.lessons.store');
+        Route::get('/activities/{activity}/lessons/{lesson}/edit', [ActivityLessonController::class, 'edit'])->name('activities.lessons.edit');
+        Route::put('/activities/{activity}/lessons/{lesson}', [ActivityLessonController::class, 'update'])->name('activities.lessons.update');
+        Route::delete('/activities/{activity}/lessons/{lesson}', [ActivityLessonController::class, 'destroy'])->name('activities.lessons.destroy');
+        Route::post('/activities/{activity}/lessons/reorder', [ActivityLessonController::class, 'reorder'])->name('activities.lessons.reorder');
+        Route::get('/activities/{activity}/lessons/{lesson}/sections', [ActivitySectionController::class, 'lessonIndex'])->name('activities.lessons.sections.index');
+        Route::get('/activities/{activity}/lessons/{lesson}/sections/create', [ActivitySectionController::class, 'lessonCreate'])->name('activities.lessons.sections.create');
+        Route::post('/activities/{activity}/lessons/{lesson}/sections', [ActivitySectionController::class, 'lessonStore'])->name('activities.lessons.sections.store');
+        Route::get('/activities/{activity}/lessons/{lesson}/sections/{section}/edit', [ActivitySectionController::class, 'lessonEdit'])->name('activities.lessons.sections.edit');
+        Route::put('/activities/{activity}/lessons/{lesson}/sections/{section}', [ActivitySectionController::class, 'lessonUpdate'])->name('activities.lessons.sections.update');
+        Route::delete('/activities/{activity}/lessons/{lesson}/sections/{section}', [ActivitySectionController::class, 'lessonDestroy'])->name('activities.lessons.sections.destroy');
+        Route::post('/activities/{activity}/lessons/{lesson}/sections/reorder', [ActivitySectionController::class, 'lessonReorder'])->name('activities.lessons.sections.reorder');
+        Route::post('/activities/{activity}/lessons/{lesson}/sections/{section}/duplicate', [ActivitySectionController::class, 'lessonDuplicate'])->name('activities.lessons.sections.duplicate');
+        Route::get('/activities/{activity}/sections', [ActivitySectionController::class, 'index'])->name('activities.sections.index');
+        Route::get('/activities/{activity}/sections/create', [ActivitySectionController::class, 'create'])->name('activities.sections.create');
+        Route::post('/activities/{activity}/sections', [ActivitySectionController::class, 'store'])->name('activities.sections.store');
+        Route::get('/activities/{activity}/sections/{section}/edit', [ActivitySectionController::class, 'edit'])->name('activities.sections.edit');
+        Route::put('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'update'])->name('activities.sections.update');
+        Route::delete('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'destroy'])->name('activities.sections.destroy');
+    });
+
+    // Contact messages.
+    Route::middleware('permission:messages')->group(function (): void {
+        Route::get('/messages', [ContactMessageController::class, 'index'])->name('messages.index');
+        Route::get('/messages/{contactMessage}', [ContactMessageController::class, 'show'])->name('messages.show');
+        Route::patch('/messages/{contactMessage}/read', [ContactMessageController::class, 'toggleRead'])->name('messages.read');
+        Route::delete('/messages/{contactMessage}', [ContactMessageController::class, 'destroy'])->name('messages.destroy');
+    });
+
+    // Administrator-only: user accounts, access management and broadcast notifications.
+    // Staff accounts can never reach these routes, so they cannot grant or change permissions.
+    Route::middleware('role:admin')->group(function (): void {
+        Route::get('/notifications/send', [NotificationSendController::class, 'index'])->name('notifications.create');
+        Route::post('/notifications/send', [NotificationSendController::class, 'store'])->middleware('throttle:10,1')->name('notifications.store');
+        Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
+        Route::post('/users/admins', [UserManagementController::class, 'storeAdmin'])->middleware('throttle:10,1')->name('users.admins.store');
+        Route::get('/users/{user}', [UserManagementController::class, 'show'])->name('users.show');
+        Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
+        Route::patch('/users/{user}/password', [UserManagementController::class, 'updateAdminPassword'])->name('users.password');
+        Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
+        Route::patch('/users/{user}/role', [UserManagementController::class, 'updateRole'])->name('users.role');
+        Route::put('/users/{user}/permissions', [UserManagementController::class, 'updatePermissions'])->name('users.permissions');
+    });
 });

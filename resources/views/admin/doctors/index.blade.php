@@ -35,7 +35,7 @@
         <article class="doctor-admin-card">
             <div class="doctor-admin-card-main">
                 <div class="doctor-admin-card-meta">
-                    <span class="doctor-status status-{{ $profile->status }}">{{ ucwords(str_replace('_', ' ', $profile->status)) }}</span>
+                    <span class="doctor-status status-{{ $profile->verificationState() }}">{{ $profile->verificationLabel() }}</span>
                     <span class="doctor-visibility-status {{ $profile->is_public ? 'is-public' : 'is-hidden' }}">{{ $profile->is_public ? 'Public profile' : 'Hidden profile' }}</span>
                 </div>
                 <h2>{{ $profile->user->name }}</h2>

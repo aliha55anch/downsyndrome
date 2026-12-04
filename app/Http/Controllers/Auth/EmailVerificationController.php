@@ -18,7 +18,7 @@ class EmailVerificationController extends Controller
         if (request()->user()->hasVerifiedEmail()) {
             $user = request()->user();
             $fallback = match (true) {
-                $user->isAdmin() => route('admin.dashboard'),
+                $user->isAdmin(), $user->canAccessAdminPortal() => route('admin.dashboard'),
                 $user->hasRole(User::ROLE_APPROVED_DOCTOR) => route('doctor.appointments.index'),
                 $user->hasRole(User::ROLE_PENDING_DOCTOR) => route('doctor.dashboard'),
                 default => '/',
@@ -45,7 +45,7 @@ class EmailVerificationController extends Controller
 
             if (Auth::check() && Auth::id() === $user->id) {
                 $fallback = match (true) {
-                    $user->isAdmin() => route('admin.dashboard'),
+                    $user->isAdmin(), $user->canAccessAdminPortal() => route('admin.dashboard'),
                     $user->hasRole(User::ROLE_APPROVED_DOCTOR) => route('doctor.appointments.index'),
                     $user->hasRole(User::ROLE_PENDING_DOCTOR) => route('doctor.dashboard'),
                     default => '/',

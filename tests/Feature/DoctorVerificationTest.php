@@ -36,7 +36,7 @@ class DoctorVerificationTest extends TestCase
         $this->post(route('logout'))->assertRedirect('/');
 
         $this->post(route('doctor.register.store'), $this->doctorPayload('doctor@example.test') + ['role' => User::ROLE_APPROVED_DOCTOR])
-            ->assertRedirect(route('verification.notice'));
+            ->assertRedirect(route('doctor.dashboard'));
         $doctor = User::where('email', 'doctor@example.test')->firstOrFail();
         $this->assertSame(User::ROLE_PENDING_DOCTOR, $doctor->role);
         $this->assertSame(DoctorProfile::STATUS_PENDING, $doctor->doctorProfile->status);
@@ -53,7 +53,7 @@ class DoctorVerificationTest extends TestCase
 
     public function test_admin_can_review_approve_and_audit_a_complete_application_only_after_approving_documents(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('review@example.test'))->assertRedirect(route('verification.notice'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('review@example.test'))->assertRedirect(route('doctor.dashboard'));
         $doctor = User::where('email', 'review@example.test')->firstOrFail();
         $doctor->markEmailAsVerified();
         $admin = $this->makeUser('admin@example.test', User::ROLE_ADMIN);
@@ -80,7 +80,7 @@ class DoctorVerificationTest extends TestCase
 
     public function test_rejection_requires_reason_and_doctor_can_resubmit_after_replacing_required_files(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('reject@example.test'))->assertRedirect(route('verification.notice'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('reject@example.test'))->assertRedirect(route('doctor.dashboard'));
         $doctor = User::where('email', 'reject@example.test')->firstOrFail();
         $doctor->markEmailAsVerified();
         $admin = $this->makeUser('review-admin@example.test', User::ROLE_ADMIN);
@@ -100,7 +100,7 @@ class DoctorVerificationTest extends TestCase
 
     public function test_profile_edits_reopen_verification_and_private_documents_cannot_be_read_by_another_parent(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('private@example.test'))->assertRedirect(route('verification.notice'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('private@example.test'))->assertRedirect(route('doctor.dashboard'));
         $doctor = User::where('email', 'private@example.test')->firstOrFail();
         $doctor->markEmailAsVerified();
         $profile = $doctor->doctorProfile;
@@ -123,7 +123,7 @@ class DoctorVerificationTest extends TestCase
 
     public function test_admin_search_and_doctor_dashboard_show_real_application_state(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('dashboard@example.test'))->assertRedirect(route('verification.notice'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('dashboard@example.test'))->assertRedirect(route('doctor.dashboard'));
         $doctor = User::where('email', 'dashboard@example.test')->firstOrFail();
         $doctor->markEmailAsVerified();
         $this->actingAs($doctor)->get(route('doctor.dashboard'))->assertOk()->assertSee('Application pending')->assertSee('License document');
@@ -189,7 +189,7 @@ class DoctorVerificationTest extends TestCase
 
     public function test_duplicate_email_and_unsupported_document_are_rejected_without_extra_accounts(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('duplicate@example.test'))->assertRedirect(route('verification.notice'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('duplicate@example.test'))->assertRedirect(route('doctor.dashboard'));
         $this->post(route('logout'));
         $this->post(route('doctor.register.store'), $this->doctorPayload('duplicate@example.test'))->assertSessionHasErrors('email');
         $this->post(route('logout'));
@@ -212,7 +212,7 @@ class DoctorVerificationTest extends TestCase
 
     public function test_approved_doctor_can_be_suspended_and_reinstated_only_by_admin(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('suspend@example.test'))->assertRedirect(route('verification.notice'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('suspend@example.test'))->assertRedirect(route('doctor.dashboard'));
         $doctor = User::where('email', 'suspend@example.test')->firstOrFail();
         $doctor->markEmailAsVerified();
         $admin = $this->makeUser('suspend-admin@example.test', User::ROLE_ADMIN);

@@ -16,8 +16,8 @@ class AppointmentNotificationController extends Controller
         if ($user->hasRole(User::ROLE_PARENT)) return view('notifications.index', compact('notifications'));
         return view('notifications.staff', [
             'notifications' => $notifications,
-            'layout' => $user->hasRole(User::ROLE_ADMIN) ? 'layouts.admin' : 'layouts.doctor',
-            'section' => $user->hasRole(User::ROLE_ADMIN) ? 'content' : 'doctor-content',
+            'layout' => $user->hasRole(User::ROLE_ADMIN, User::ROLE_STAFF) ? 'layouts.admin' : 'layouts.doctor',
+            'section' => $user->hasRole(User::ROLE_ADMIN, User::ROLE_STAFF) ? 'content' : 'doctor-content',
         ]);
     }
 
@@ -29,7 +29,7 @@ class AppointmentNotificationController extends Controller
         if (is_string($destination) && str_starts_with($destination, '/') && ! str_starts_with($destination, '//') && ! str_contains($destination, '\\')) {
             return redirect()->to($destination);
         }
-        return redirect()->route($request->user()->hasRole(User::ROLE_ADMIN) ? 'admin.notifications.index' : 'notifications.index');
+        return redirect()->route($request->user()->hasRole(User::ROLE_ADMIN, User::ROLE_STAFF) ? 'admin.notifications.index' : 'notifications.index');
     }
 
     public function readAll(Request $request): RedirectResponse

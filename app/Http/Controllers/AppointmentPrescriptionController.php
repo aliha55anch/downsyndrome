@@ -65,7 +65,7 @@ class AppointmentPrescriptionController extends Controller
         $user = $request->user();
         $isPatient = $appointment->patient_user_id === $user->id;
         $isDoctor = $user->doctorProfile()->whereKey($appointment->doctor_profile_id)->exists();
-        abort_unless($isPatient || $isDoctor || $user->hasRole(User::ROLE_ADMIN), 404);
+        abort_unless($isPatient || $isDoctor || $user->hasPermission('consultations'), 404);
         abort_unless($prescription->status === AppointmentPrescription::PUBLISHED || $isDoctor, 404);
 
         return view('prescriptions.show', compact('appointment', 'prescription'));
@@ -77,7 +77,7 @@ class AppointmentPrescriptionController extends Controller
         $user = $request->user();
         abort_unless($appointment->patient_user_id === $user->id
             || $user->doctorProfile()->whereKey($appointment->doctor_profile_id)->exists()
-            || $user->hasRole(User::ROLE_ADMIN), 404);
+            || $user->hasPermission('consultations'), 404);
 
         return response($pdf->render($appointment, $prescription), 200, [
             'Content-Type' => 'application/pdf',

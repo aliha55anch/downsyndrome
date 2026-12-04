@@ -8,48 +8,14 @@
 @endpush
 
 @section('content')
-<section class="care-hero care-hero--contact">
-    <div class="container care-hero__inner">
-        <div class="care-hero__copy">
-            <span class="care-eyebrow">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M8 9h8M8 13h5"/></svg>
-                Contact us
-            </span>
-            <h1>We&rsquo;re here for your family&rsquo;s <span>next step</span>.</h1>
-            <p>Whether you have a question about activities, need help finding the right professional, or simply want to share an idea &mdash; our team would love to hear from you.</p>
-            <ul class="care-hero__points">
-                <li>
-                    <span class="care-hero__point-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                    </span>
-                    <span><strong>A real person replies</strong><small>Every message is read by our family support team.</small></span>
-                </li>
-                <li>
-                    <span class="care-hero__point-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.7 3.2 8.1 7.5 9.6 4.3-1.5 7.5-4.9 7.5-9.6V6L12 3Z"/><path d="m8.7 12.2 2.1 2.1 4.5-4.5"/></svg>
-                    </span>
-                    <span><strong>Private and respectful</strong><small>Your details are only used to respond to your message.</small></span>
-                </li>
-                <li>
-                    <span class="care-hero__point-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                    </span>
-                    <span><strong>Two working days</strong><small>Our usual reply time.</small></span>
-                </li>
-            </ul>
-        </div>
-
-        <aside class="care-hero__art" aria-label="Our response promise">
-            <figure class="contact-hero-photo">
-                <img src="{{ asset('assets/images/area-social.jpeg') }}" alt="A caregiver supporting children as they play and learn together" loading="eager">
-                <figcaption>
-                    <span>Here to listen</span>
-                    A thoughtful reply, not an automated loop.
-                </figcaption>
-            </figure>
-        </aside>
-    </div>
-</section>
+@include('partials.site-hero', [
+    'eyebrow' => 'Contact us',
+    'title' => 'We are here',
+    'accent' => 'to help.',
+    'lead' => 'Questions about activities, finding a professional, or your account? Our family support team usually replies within two working days.',
+    'image' => 'area-social.jpeg',
+    'imageAlt' => 'A parent playing with children on a picnic blanket in a garden',
+])
 
 <section class="care-body care-lift">
     <div class="container">

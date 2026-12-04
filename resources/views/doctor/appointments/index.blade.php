@@ -1,9 +1,9 @@
 @extends('layouts.doctor')
-@section('title','Appointments')
-@section('heading','Appointments')
+@section('title','Booked consultations')
+@section('heading','Booked consultations')
 @section('doctor-content')
 <section class="doctor-panel appointment-overview-panel">
-    <div class="panel-heading appointment-overview-heading"><div><span class="eyebrow">Patient care</span><h2>Appointment overview</h2><p>Review upcoming visits, requests, and completed care.</p></div><div class="btn-row appointment-overview-links"><a class="btn btn-outline btn-small" href="{{ route('doctor.appointments.history') }}">Appointment history</a><a class="btn btn-outline btn-small" href="{{ route('doctor.revenue') }}">Revenue</a></div></div>
+    <div class="panel-heading appointment-overview-heading"><div><h2>Your patients' bookings</h2><p>Upcoming visits, requests that need a decision, and completed consultations.</p></div><div class="btn-row appointment-overview-links"><a class="btn btn-outline btn-small" href="{{ route('doctor.appointments.history') }}">Appointment history</a><a class="btn btn-outline btn-small" href="{{ route('doctor.revenue') }}">Payment summary</a></div></div>
     <div class="appointment-tabs" role="tablist" aria-label="Appointment status">
         @foreach([['upcoming','Upcoming',$upcoming],['pending','Pending',$pending],['completed','Completed',$completed],['cancelled','Cancelled',$closed]] as [$key,$label,$items])
             <button type="button" role="tab" id="tab-{{ $key }}" aria-controls="panel-{{ $key }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" tabindex="{{ $loop->first ? '0' : '-1' }}" data-appointment-tab="{{ $key }}">{{ $label }} <span>{{ $items->total() }}</span></button>
@@ -26,6 +26,26 @@
     @endforeach
 </section>
 <script>
-document.querySelectorAll('[data-appointment-tab]').forEach(tab=>tab.addEventListener('click',()=>{document.querySelectorAll('[data-appointment-tab]').forEach(item=>{item.setAttribute('aria-selected','false');item.tabIndex=-1});document.querySelectorAll('[data-appointment-panel]').forEach(panel=>panel.hidden=true);tab.setAttribute('aria-selected','true');tab.tabIndex=0;document.getElementById(tab.getAttribute('aria-controls')).hidden=false}));
+(function () {
+    var tabs = document.querySelectorAll('[data-appointment-tab]');
+    function activate(key, updateUrl) {
+        var tab = document.querySelector('[data-appointment-tab="' + key + '"]');
+        if (!tab) return;
+        tabs.forEach(function (item) { item.setAttribute('aria-selected', 'false'); item.tabIndex = -1; });
+        document.querySelectorAll('[data-appointment-panel]').forEach(function (panel) { panel.hidden = true; });
+        tab.setAttribute('aria-selected', 'true'); tab.tabIndex = 0;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden = false;
+        if (updateUrl) { var url = new URL(window.location.href); url.searchParams.set('tab', key); history.replaceState(null, '', url); }
+    }
+    tabs.forEach(function (tab) { tab.addEventListener('click', function () { activate(tab.dataset.appointmentTab, true); }); });
+    // Keep the selected tab when paginating inside it.
+    document.querySelectorAll('[data-appointment-panel]').forEach(function (panel) {
+        panel.querySelectorAll('nav a[href]').forEach(function (link) {
+            var url = new URL(link.href, window.location.href); url.searchParams.set('tab', panel.dataset.appointmentPanel); link.href = url.toString();
+        });
+    });
+    var initial = new URL(window.location.href).searchParams.get('tab');
+    if (initial) activate(initial, false);
+})();
 </script>
 @endsection

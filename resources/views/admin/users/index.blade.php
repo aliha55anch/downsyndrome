@@ -26,6 +26,7 @@
                 <option value="approved_doctor" @selected($role === 'approved_doctor')>Approved doctors</option>
                 <option value="rejected" @selected($role === 'rejected')>Rejected doctors</option>
                 <option value="suspended" @selected($role === 'suspended')>Suspended doctors</option>
+                <option value="staff" @selected($role === 'staff')>Staff (delegated access)</option>
                 <option value="admin" @selected($role === 'admin')>Administrators</option>
             </select>
         </div>

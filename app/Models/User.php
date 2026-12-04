@@ -18,11 +18,26 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public const ROLE_ADMIN = 'admin';
 
+    /** Delegated administration account: may only open the portal areas explicitly granted to it. */
+    public const ROLE_STAFF = 'staff';
+
     public const ROLES = [
         self::ROLE_PARENT,
         self::ROLE_PENDING_DOCTOR,
         self::ROLE_APPROVED_DOCTOR,
         self::ROLE_ADMIN,
+        self::ROLE_STAFF,
+    ];
+
+    /**
+     * Admin portal areas that an administrator can grant to a staff account.
+     * Managing users and granting access is intentionally not grantable.
+     */
+    public const PERMISSIONS = [
+        'consultations' => 'Consultation management (requests, appointments and refunds)',
+        'doctors' => 'Doctor management and verification',
+        'activities' => 'Activities',
+        'messages' => 'Contact messages',
     ];
 
     use Notifiable;
@@ -43,6 +58,43 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hasRole(string ...$roles): bool
     {
         return in_array($this->role, $roles, true);
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->role === self::ROLE_STAFF;
+    }
+
+    public function permissions(): HasMany
+    {
+        return $this->hasMany(UserPermission::class);
+    }
+
+    /** @return list<string> */
+    public function grantedPermissions(): array
+    {
+        if (! $this->isStaff()) {
+            return [];
+        }
+
+        return $this->relationLoaded('permissions')
+            ? $this->permissions->pluck('permission')->intersect(array_keys(self::PERMISSIONS))->values()->all()
+            : $this->permissions()->whereIn('permission', array_keys(self::PERMISSIONS))->pluck('permission')->all();
+    }
+
+    /** Administrators hold every permission; staff hold only what was granted; everyone else holds none. */
+    public function hasPermission(string $permission): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return $this->isStaff() && in_array($permission, $this->grantedPermissions(), true);
+    }
+
+    public function canAccessAdminPortal(): bool
+    {
+        return $this->isAdmin() || ($this->isStaff() && $this->grantedPermissions() !== []);
     }
 
     public function parentProfile(): HasOne

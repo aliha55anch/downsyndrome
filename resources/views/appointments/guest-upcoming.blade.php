@@ -8,46 +8,16 @@
 @endpush
 
 @section('content')
-<section class="care-hero care-hero--compact">
-    <div class="container care-hero__inner">
-        <div class="care-hero__copy">
-            <span class="care-eyebrow">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                Your care
-            </span>
-            <h1>Upcoming <span>appointments</span></h1>
-            <p>Keep every consultation, payment update, and meeting detail together in one calm, private space.</p>
-            <div class="care-hero__actions">
-                <a class="care-btn care-btn--primary" href="{{ route('appointments.login') }}">Log in to view appointments</a>
-                <a class="care-btn care-btn--ghost" href="{{ route('doctors.index') }}">Find a professional</a>
-            </div>
+<section class="page-header">
+    <div class="container page-header__inner">
+        <div>
+            <h1>Your appointments</h1>
+            <p>Log in to see your upcoming consultations, payment updates and meeting details.</p>
         </div>
-
-        <aside class="care-hero__art" aria-label="Your private appointment space">
-            <div class="care-panel care-panel--preview">
-                <span class="care-panel__badge">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                    Private
-                </span>
-                <div class="care-preview-row">
-                    <span class="care-preview-avatar">A</span>
-                    <span><strong>Your next consultation</strong><small>Doctor, date, and payment details</small></span>
-                </div>
-                <div class="care-preview-line"></div>
-                <div class="care-preview-row">
-                    <span class="care-preview-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg>
-                    </span>
-                    <span><strong>Online or in person</strong><small>Details in one place</small></span>
-                </div>
-                <div class="care-preview-row">
-                    <span class="care-preview-icon is-amber" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 5.65-7 10-7 10Z"/></svg>
-                    </span>
-                    <span><strong>Support that fits your family</strong><small>Review and manage with confidence</small></span>
-                </div>
-            </div>
-        </aside>
+        <div class="page-header__actions">
+            <a class="btn btn-blue" href="{{ route('appointments.login') }}">Log in to view appointments</a>
+            <a class="btn btn-outline" href="{{ route('doctors.index') }}">Find a professional</a>
+        </div>
     </div>
 </section>
 

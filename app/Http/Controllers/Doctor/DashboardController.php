@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/** Doctor portal landing page: essential profile details, verification status and documents. */
 class DashboardController extends Controller
 {
     public function __invoke(Request $request): View
@@ -17,34 +18,27 @@ class DashboardController extends Controller
             'history.actor',
         ])->firstOrFail();
 
-        $missingRequirements = [];
-        foreach ([
-            'phone' => 'phone number',
-            'professional_title' => 'professional title',
-            'specialty' => 'medical specialty',
-            'qualification' => 'professional qualification',
-            'institution' => 'university or institution',
-            'city' => 'city',
-            'license_number' => 'medical registration number',
-            'issuing_authority' => 'issuing authority',
-        ] as $field => $label) {
-            if (blank($profile->{$field})) $missingRequirements[] = $label;
-        }
-        $currentDocuments = $profile->currentDocuments->keyBy('document_type');
-        foreach (['license' => 'medical license document', 'qualification' => 'qualification certificate'] as $type => $label) {
-            if (! isset($currentDocuments[$type])) {
-                $missingRequirements[] = $label;
-            } elseif ($currentDocuments[$type]->status === 'rejected') {
-                $missingRequirements[] = 'replacement for rejected '.$label;
-            }
-        }
+        $missingRequirements = $profile->missingRequirements();
+        $profileComplete = collect(DoctorProfile::REQUIRED_PROFILE_FIELDS)->keys()
+            ->every(fn (string $field) => ! blank($profile->{$field}));
+        $documents = $profile->currentDocuments->keyBy('document_type');
+        $documentsComplete = collect(DoctorProfile::REQUIRED_DOCUMENTS)->keys()
+            ->every(fn (string $type) => isset($documents[$type]) && $documents[$type]->status !== 'rejected');
+        $state = $profile->verificationState();
 
         return view('doctor.dashboard', [
             'profile' => $profile,
-            'missingRequirements' => $missingRequirements,
             'user' => $request->user(),
+            'state' => $state,
+            'missingRequirements' => $missingRequirements,
+            'profileComplete' => $profileComplete,
+            'documentsComplete' => $documentsComplete,
+            'canSubmit' => in_array($state, ['not_submitted', DoctorProfile::STATUS_REJECTED], true) && $missingRequirements === [],
             'isApproved' => $request->user()->hasRole(User::ROLE_APPROVED_DOCTOR)
                 && $profile->status === DoctorProfile::STATUS_APPROVED,
+            'upcomingCount' => $profile->appointments()
+                ->whereIn('status', \App\Models\Appointment::BLOCKING_STATUSES)
+                ->where('starts_at', '>=', now('UTC'))->count(),
         ]);
     }
 }

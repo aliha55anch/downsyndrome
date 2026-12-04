@@ -21,9 +21,7 @@
                 <a href="{{ route('doctors.index') }}">Professional Consultancy</a>
                 <a href="{{ route('contact.create') }}">Contact</a>
             </nav>
-            <div class="nav-account">
-                <a class="auth-help-link" href="{{ route('contact.create') }}">Need help?</a>
-            </div>
+            @include('partials.site-account')
         </div>
     </header>
 
@@ -154,5 +152,6 @@
             }
         });
     </script>
+<script src="{{ asset('assets/js/ui.js') }}" defer></script>
 </body>
 </html>

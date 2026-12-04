@@ -1,13 +1,13 @@
 @extends('layouts.dashboard')
 
 @section('title', 'Payment history')
-@section('heading', 'Payment history')
+@section('heading', 'Consultation History')
 
 @section('dashboard-content')
+@include('partials.consultation-history-tabs', ['active' => 'payments'])
 <section class="doctor-panel appointment-history-panel payment-history-panel">
     <div class="panel-heading">
-        <div><span class="eyebrow">Your care</span><h2>Appointment payments</h2></div>
-        <a class="btn btn-outline btn-small" href="{{ route('appointments.history') }}">Appointment history</a>
+        <div><h2>Appointment payments</h2></div>
     </div>
 
     @forelse($payments as $payment)
@@ -30,7 +30,6 @@
         <div class="appointment-history-empty">
             <h3>No payment transactions yet</h3>
             <p>Payments for your appointments will appear here when available.</p>
-            <a class="btn btn-outline btn-small" href="{{ route('appointments.history') }}">View appointment history</a>
         </div>
     @endforelse
 

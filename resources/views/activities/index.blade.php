@@ -27,55 +27,15 @@
     }
 @endphp
 
-<section class="al-hero">
-    <div class="container al-hero__inner">
-        <div class="al-hero__copy">
-            <span class="al-eyebrow">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg>
-                Little Steps activity library
-            </span>
-            <h1>Learning that feels like <span>play</span>.</h1>
-            <p>Discover simple, play-based activities made for real homes and real routines. Support your child's development with ideas that fit the time you have.</p>
-            <div class="al-hero__actions">
-                <a class="al-cta al-cta--primary" href="#activity-library">
-                    Browse activities
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </a>
-                @auth
-                    @if (auth()->user()->hasRole(\App\Models\User::ROLE_PARENT))
-                        <a class="al-cta al-cta--ghost" href="{{ route('dashboard') }}">Open my dashboard</a>
-                    @endif
-                @else
-                    <a class="al-cta al-cta--ghost" href="{{ route('login') }}">Log in to track progress</a>
-                @endauth
-            </div>
-            <dl class="al-hero__stats">
-                <div class="al-hero__stat">
-                    <dt>Activities</dt>
-                    <dd>{{ $totalActivities }}</dd>
-                </div>
-                <div class="al-hero__stat">
-                    <dt>Age groups</dt>
-                    <dd>{{ count($ageGroups) }}</dd>
-                </div>
-                <div class="al-hero__stat">
-                    <dt>Focus areas</dt>
-                    <dd>{{ count($developmentAreas) }}</dd>
-                </div>
-            </dl>
-        </div>
-
-        <div class="al-hero__art" aria-hidden="true">
-            <div class="al-hero__photo">
-                <img src="{{ asset('assets/images/age-bg.jpeg') }}" alt="">
-                <div class="al-hero__caption">
-                    <span>Made for everyday moments</span>
-                    A library of small wins.
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
+@include('partials.site-hero', [
+    'eyebrow' => 'Activities',
+    'title' => 'Learning through',
+    'accent' => 'everyday play.',
+    'lead' => 'Simple, play-based activities for real homes and routines. Filter by age group or development area.',
+    'image' => 'area-fine.jpeg',
+    'imageAlt' => 'A child drawing with crayons at a low table',
+    'actions' => auth()->check() ? [] : [['Log in to track progress', route('login'), 'ghost']],
+])
 
 <section class="al-library" id="activity-library">
     <div class="container">

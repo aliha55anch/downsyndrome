@@ -1,13 +1,13 @@
 @extends('layouts.dashboard')
 
 @section('title', 'Doctors consulted')
-@section('heading', 'Doctors consulted')
+@section('heading', 'Consultation History')
 
 @section('dashboard-content')
+@include('partials.consultation-history-tabs', ['active' => 'doctors'])
 <section class="doctor-panel appointment-history-panel doctors-consulted-panel">
     <div class="panel-heading">
-        <div><span class="eyebrow">Your care</span><h2>Consultation history by doctor</h2></div>
-        <a class="btn btn-outline btn-small" href="{{ route('appointments.history') }}">Appointment history</a>
+        <div><h2>Consultation history by doctor</h2></div>
     </div>
 
     @forelse($appointments as $appointment)

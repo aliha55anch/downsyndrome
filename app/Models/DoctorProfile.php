@@ -69,6 +69,70 @@ class DoctorProfile extends Model
             || $this->appointmentSlots()->where('status', DoctorAppointmentSlot::OPEN)->where('starts_at', '>', now('UTC'))->exists();
     }
 
+    /** Professional details an administrator needs before an application can be submitted. */
+    public const REQUIRED_PROFILE_FIELDS = [
+        'phone' => 'phone number',
+        'professional_title' => 'professional title',
+        'specialty' => 'medical specialty',
+        'qualification' => 'professional qualification',
+        'institution' => 'university or institution',
+        'years_experience' => 'years of experience',
+        'city' => 'city',
+        'license_number' => 'medical registration number',
+        'issuing_authority' => 'issuing authority',
+    ];
+
+    public const REQUIRED_DOCUMENTS = [
+        'license' => 'medical license document',
+        'qualification' => 'qualification certificate',
+    ];
+
+    /** True once the doctor has sent the application for administrator review at least once. */
+    public function isSubmitted(): bool
+    {
+        return $this->submitted_at !== null;
+    }
+
+    /** Status shown to the doctor: not_submitted, pending, under_review, approved, rejected or suspended. */
+    public function verificationState(): string
+    {
+        return $this->status === self::STATUS_PENDING && ! $this->isSubmitted() ? 'not_submitted' : $this->status;
+    }
+
+    public function verificationLabel(): string
+    {
+        return match ($this->verificationState()) {
+            'not_submitted' => 'Not submitted',
+            self::STATUS_PENDING => 'Pending review',
+            self::STATUS_UNDER_REVIEW => 'Under review',
+            self::STATUS_APPROVED => 'Approved',
+            self::STATUS_REJECTED => 'Rejected',
+            self::STATUS_SUSPENDED => 'Suspended',
+            default => ucwords(str_replace('_', ' ', (string) $this->status)),
+        };
+    }
+
+    /** @return list<string> Human-readable items still needed before the application can be submitted. */
+    public function missingRequirements(): array
+    {
+        $missing = [];
+        foreach (self::REQUIRED_PROFILE_FIELDS as $field => $label) {
+            if (blank($this->{$field}) && $this->{$field} !== 0) {
+                $missing[] = $label;
+            }
+        }
+        $documents = $this->currentDocuments()->whereIn('document_type', array_keys(self::REQUIRED_DOCUMENTS))->get()->keyBy('document_type');
+        foreach (self::REQUIRED_DOCUMENTS as $type => $label) {
+            if (! isset($documents[$type])) {
+                $missing[] = $label;
+            } elseif ($documents[$type]->status === 'rejected') {
+                $missing[] = 'replacement for rejected '.$label;
+            }
+        }
+
+        return $missing;
+    }
+
     public function hasRequiredDocuments(): bool
     {
         return $this->currentDocuments()->whereIn('document_type', ['license', 'qualification'])->whereIn('status', ['pending', 'approved'])->distinct('document_type')->count('document_type') === 2;

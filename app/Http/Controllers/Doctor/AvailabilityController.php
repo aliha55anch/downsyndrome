@@ -17,17 +17,146 @@ use Illuminate\View\View;
 
 class AvailabilityController extends Controller
 {
-    public function edit(Request $request): View
+    public function online(Request $request): View
+    {
+        return $this->consultationPage($request, 'online');
+    }
+
+    public function physical(Request $request): View
+    {
+        return $this->consultationPage($request, 'in_person');
+    }
+
+    /** One page per consultation type: its settings, open slots and reserved slots. */
+    private function consultationPage(Request $request, string $type): View
     {
         $profile = $request->user()->doctorProfile()->firstOrFail();
-        $periods = $profile->availabilityPeriods()->with('breaks')->get();
-        $leaves = $profile->unavailablePeriods()->where('ends_at', '>=', now('UTC')->subDay())->get();
-        $options = $profile->consultationOptions;
-        $datedSlots = $profile->appointmentSlots()->with('consultationOption')->where('starts_at', '>=', now('UTC')->subDay())->orderBy('starts_at')->limit(100)->get();
-        $calendar = app(DoctorAvailabilityService::class)->intervalsForRange(
-            $profile, CarbonImmutable::now($profile->timezone)->startOfMonth(), CarbonImmutable::now($profile->timezone)->endOfMonth()
-        );
-        return view('doctor.availability', compact('profile', 'periods', 'leaves', 'options', 'calendar', 'datedSlots'));
+        $option = $profile->consultationOptions()->where('type', $type)->first();
+        $slots = $profile->appointmentSlots()->with('consultationOption')
+            ->whereHas('consultationOption', fn ($query) => $query->where('type', $type))
+            ->whereIn('status', [DoctorAppointmentSlot::OPEN, DoctorAppointmentSlot::BOOKED])
+            ->where('ends_at', '>=', now('UTC'))
+            ->orderBy('starts_at')->limit(200)->get();
+        $activeAppointments = Appointment::with('patient')
+            ->whereIn('doctor_appointment_slot_id', $slots->pluck('id'))
+            ->whereIn('status', Appointment::BLOCKING_STATUSES)
+            ->get()->keyBy('doctor_appointment_slot_id');
+        $heldSlotIds = AppointmentSlotHold::whereIn('doctor_appointment_slot_id', $slots->pluck('id'))
+            ->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', now('UTC'))
+            ->pluck('doctor_appointment_slot_id')->all();
+        $isReserved = fn (DoctorAppointmentSlot $slot) => $slot->status === DoctorAppointmentSlot::BOOKED || isset($activeAppointments[$slot->id]);
+
+        return view('doctor.consultations', [
+            'profile' => $profile,
+            'type' => $type,
+            'option' => $option,
+            'openSlots' => $slots->reject($isReserved)->values(),
+            'reservedSlots' => $slots->filter($isReserved)->values(),
+            'activeAppointments' => $activeAppointments,
+            'heldSlotIds' => $heldSlotIds,
+            'canPublishSlots' => $profile->isPubliclyBookable(),
+            'hasRecurringHours' => $profile->availability_published_at !== null && $profile->availabilityPeriods()->exists(),
+        ]);
+    }
+
+    /** Create or update the settings of a single consultation type without touching the other type. */
+    public function saveConsultationOption(Request $request, string $type): RedirectResponse
+    {
+        $profile = $request->user()->doctorProfile()->firstOrFail();
+        $data = $request->validate([
+            'is_active' => ['nullable', 'boolean'],
+            'duration_minutes' => ['required', 'integer', 'min:10', 'max:240'],
+            'fee' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
+        ]);
+        $profile->consultationOptions()->updateOrCreate(['type' => $type], [
+            'duration_minutes' => $data['duration_minutes'],
+            'fee' => ($data['fee'] ?? '') === '' ? null : $data['fee'],
+            'is_active' => (bool) ($data['is_active'] ?? false),
+        ]);
+
+        return back()->with('status', ($type === 'online' ? 'Online' : 'Physical').' consultation settings saved.');
+    }
+
+    /** The clinic or consultation address shown to patients for physical consultations. */
+    public function saveLocation(Request $request): RedirectResponse
+    {
+        $profile = $request->user()->doctorProfile()->firstOrFail();
+        $data = $request->validate([
+            'workplace' => ['nullable', 'string', 'max:180'],
+            'workplace_address' => ['required', 'string', 'max:255'],
+            'city' => ['required', 'string', 'max:120'],
+        ]);
+        $profile->update($data);
+
+        return back()->with('status', 'Clinic location saved. New physical consultation slots use this address.');
+    }
+
+    /** Stops patients booking from recurring weekly hours saved with the previous scheduler. */
+    public function stopRecurringHours(Request $request): RedirectResponse
+    {
+        $profile = $request->user()->doctorProfile()->firstOrFail();
+        $profile->forceFill(['availability_published_at' => null])->save();
+
+        return back()->with('status', 'Recurring weekly hours are no longer bookable. Patients can book only the slots listed on this page.');
+    }
+
+    /** Edit the time (and meeting link) of an open slot that nobody has reserved. */
+    public function updateAppointmentSlot(Request $request, DoctorAppointmentSlot $slot): RedirectResponse
+    {
+        $profile = $request->user()->doctorProfile()->firstOrFail();
+        abort_unless($slot->doctor_profile_id === $profile->id, 404);
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'starts_at' => ['required', 'date_format:H:i'],
+            'meeting_url' => ['nullable', 'url', 'max:2048', 'regex:/^https:\/\//i'],
+        ]);
+        $option = $slot->consultationOption()->firstOrFail();
+        if ($option->type === 'online' && blank($data['meeting_url'] ?? null)) {
+            throw ValidationException::withMessages(['meeting_url' => 'An online slot must have its own secure HTTPS meeting URL.']);
+        }
+        $timezone = $profile->timezone ?: config('app.timezone');
+        $start = CarbonImmutable::createFromFormat('!Y-m-d H:i', $data['date'].' '.$data['starts_at'], $timezone);
+        $end = $start->addMinutes((int) $option->duration_minutes);
+        if ($start->lessThanOrEqualTo(CarbonImmutable::now($timezone))) {
+            throw ValidationException::withMessages(['starts_at' => 'Appointment slots must start in the future.']);
+        }
+
+        DB::transaction(function () use ($slot, $profile, $option, $start, $end, $data): void {
+            DoctorProfile::whereKey($profile->id)->lockForUpdate()->firstOrFail();
+            $locked = DoctorAppointmentSlot::whereKey($slot->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== DoctorAppointmentSlot::OPEN
+                || Appointment::where('doctor_appointment_slot_id', $locked->id)->whereIn('status', Appointment::BLOCKING_STATUSES)->exists()) {
+                throw ValidationException::withMessages(['slot' => 'This slot has been reserved and can no longer be edited.']);
+            }
+            if (AppointmentSlotHold::where('doctor_appointment_slot_id', $locked->id)->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', now('UTC'))->exists()) {
+                throw ValidationException::withMessages(['slot' => 'A patient is reviewing this slot. Try again once their hold expires.']);
+            }
+            $this->ensureNoConflict($profile, $start, $end, $locked->id);
+            $locked->update([
+                'starts_at' => $start->utc(), 'ends_at' => $end->utc(), 'timezone' => $start->timezone->getName(),
+                'meeting_url' => $option->type === 'online' ? $data['meeting_url'] : null,
+            ]);
+        }, attempts: 3);
+
+        return back()->with('status', 'Slot updated.');
+    }
+
+    /** Rejects a time that overlaps another slot, an active appointment or a patient's active hold. */
+    private function ensureNoConflict(DoctorProfile $profile, CarbonImmutable $start, CarbonImmutable $end, ?int $ignoreSlotId = null): void
+    {
+        $overlapsSlot = DoctorAppointmentSlot::where('doctor_profile_id', $profile->id)
+            ->whereIn('status', [DoctorAppointmentSlot::OPEN, DoctorAppointmentSlot::BOOKED])
+            ->when($ignoreSlotId, fn ($query) => $query->whereKeyNot($ignoreSlotId))
+            ->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists();
+        $overlapsAppointment = Appointment::where('doctor_profile_id', $profile->id)->whereIn('status', Appointment::BLOCKING_STATUSES)
+            ->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists();
+        $overlapsHold = AppointmentSlotHold::where('doctor_profile_id', $profile->id)->where('status', AppointmentSlotHold::HELD)
+            ->where('expires_at', '>', now('UTC'))
+            ->when($ignoreSlotId, fn ($query) => $query->where(fn ($holds) => $holds->whereNull('doctor_appointment_slot_id')->orWhere('doctor_appointment_slot_id', '!=', $ignoreSlotId)))
+            ->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists();
+        if ($overlapsSlot || $overlapsAppointment || $overlapsHold) {
+            throw ValidationException::withMessages(['starts_at' => 'This time overlaps an existing slot, appointment, or active reservation.']);
+        }
     }
 
     public function storeAppointmentSlot(Request $request): RedirectResponse
@@ -37,11 +166,13 @@ class AvailabilityController extends Controller
         $data = $request->validate([
             'consultation_option_id' => ['required', 'integer'],
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
-            'starts_at' => ['required', 'date_format:H:i'], 'ends_at' => ['required', 'date_format:H:i', 'after:starts_at'],
+            'starts_at' => ['required', 'date_format:H:i'], 'ends_at' => ['nullable', 'date_format:H:i', 'after:starts_at'],
             'meeting_url' => ['nullable', 'url', 'max:2048', 'regex:/^https:\/\//i'],
             'clinic_location' => ['nullable', 'string', 'max:500'],
         ]);
         $option = $profile->consultationOptions()->whereKey($data['consultation_option_id'])->where('is_active', true)->firstOrFail();
+        // The end time follows from the consultation length when it is not given explicitly.
+        $data['ends_at'] ??= CarbonImmutable::createFromFormat('!H:i', $data['starts_at'])->addMinutes((int) $option->duration_minutes)->format('H:i');
         if ($option->type === 'online' && blank($data['meeting_url'] ?? null)) {
             throw ValidationException::withMessages(['meeting_url' => 'An online slot must have its own secure HTTPS meeting URL.']);
         }
@@ -55,14 +186,12 @@ class AvailabilityController extends Controller
         $timezone = $profile->timezone ?: config('app.timezone');
         $start = CarbonImmutable::createFromFormat('!Y-m-d H:i', $data['date'].' '.$data['starts_at'], $timezone);
         $end = CarbonImmutable::createFromFormat('!Y-m-d H:i', $data['date'].' '.$data['ends_at'], $timezone);
-        abort_if($start->lessThanOrEqualTo(CarbonImmutable::now($timezone)), 422, 'Appointment slots must start in the future.');
+        if ($start->lessThanOrEqualTo(CarbonImmutable::now($timezone))) {
+            throw ValidationException::withMessages(['starts_at' => 'Appointment slots must start in the future.']);
+        }
         DB::transaction(function () use ($profile, $option, $start, $end, $timezone, $data, $clinic): void {
             DoctorProfile::whereKey($profile->id)->lockForUpdate()->firstOrFail();
-            if (DoctorAppointmentSlot::where('doctor_profile_id', $profile->id)->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists()
-                || Appointment::where('doctor_profile_id', $profile->id)->whereIn('status', Appointment::BLOCKING_STATUSES)->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists()
-                || AppointmentSlotHold::where('doctor_profile_id', $profile->id)->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', now('UTC'))->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists()) {
-                throw ValidationException::withMessages(['starts_at' => 'This time overlaps an existing slot, appointment, or active reservation.']);
-            }
+            $this->ensureNoConflict($profile, $start, $end);
             DoctorAppointmentSlot::create([
                 'doctor_profile_id' => $profile->id, 'consultation_option_id' => $option->id,
                 'starts_at' => $start->utc(), 'ends_at' => $end->utc(), 'timezone' => $timezone,
@@ -71,7 +200,7 @@ class AvailabilityController extends Controller
                 'status' => DoctorAppointmentSlot::OPEN,
             ]);
         }, attempts: 3);
-        return back()->with('status', 'Dated appointment slot created and published to patients.');
+        return back()->with('status', 'Slot added and published to patients.');
     }
 
     public function closeAppointmentSlot(Request $request, DoctorAppointmentSlot $slot): RedirectResponse
@@ -89,7 +218,7 @@ class AvailabilityController extends Controller
             }
             $locked->update(['status' => DoctorAppointmentSlot::CLOSED]);
         });
-        return back()->with('status', 'Future slot closed.');
+        return back()->with('status', 'Slot removed. Patients can no longer book it.');
     }
 
     public function saveConsultations(Request $request): RedirectResponse

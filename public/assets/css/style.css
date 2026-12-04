@@ -122,9 +122,18 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Text selection: a calm, readable blue used everywhere, including form fields. */
 ::selection {
-  background: var(--amber-soft);
-  color: var(--navy);
+  background: #cfe0fb;
+  color: #0b1f3a;
+}
+::-moz-selection {
+  background: #cfe0fb;
+  color: #0b1f3a;
+}
+input::selection, textarea::selection, [contenteditable]::selection {
+  background: #cfe0fb;
+  color: #0b1f3a;
 }
 
 /* --------------------------------------------------------------------------

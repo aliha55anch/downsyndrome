@@ -10,7 +10,7 @@
         <h1>{{ $profile->user->name }}</h1>
         <p>{{ $profile->user->email }} <span aria-hidden="true">·</span> Submitted {{ $profile->submitted_at?->format('M j, Y') }}</p>
     </div>
-    <div class="doctor-review-heading-status"><span class="doctor-status status-{{ $profile->status }}">{{ ucwords(str_replace('_', ' ', $profile->status)) }}</span><span class="doctor-visibility-status {{ $profile->is_public ? 'is-public' : 'is-hidden' }}">{{ $profile->is_public ? 'Public profile' : 'Hidden profile' }}</span></div>
+    <div class="doctor-review-heading-status"><span class="doctor-status status-{{ $profile->verificationState() }}">{{ $profile->verificationLabel() }}</span><span class="doctor-visibility-status {{ $profile->is_public ? 'is-public' : 'is-hidden' }}">{{ $profile->is_public ? 'Public profile' : 'Hidden profile' }}</span></div>
 </div>
 
 <div class="doctor-admin-review-grid doctor-review-primary-grid">
@@ -87,6 +87,9 @@
 
 <section class="doctor-panel doctor-review-actions doctor-admin-decision-panel">
     <div class="doctor-review-panel-heading"><div><span class="eyebrow">Review decision</span><h2>Application decision</h2><p>Every status change is recorded with the administrator and timestamp. Approval requires current documents and a verified email.</p></div></div>
+    @if($profile->verificationState() === 'not_submitted')
+        <p class="doctor-admin-not-submitted">This doctor has registered but has not submitted the application yet. Decisions become available after they submit their profile and documents.</p>
+    @else
     <div class="doctor-admin-decision-grid">
         @if(in_array($profile->status, ['pending', 'under_review'], true))
             <form method="POST" action="{{ route('admin.doctors.status', $profile) }}" class="doctor-decision-card">@csrf @method('PATCH')<input type="hidden" name="status" value="under_review"><strong>Review in progress</strong><p>Keep this application open while you check the submitted details.</p><button class="btn btn-outline" type="submit">Mark under review</button></form>
@@ -101,6 +104,7 @@
             <form method="POST" action="{{ route('admin.doctors.status', $profile) }}" class="doctor-decision-card doctor-decision-form" onsubmit="return confirm('Suspend verified doctor access?')">@csrf @method('PATCH')<input type="hidden" name="status" value="suspended"><strong>Suspend verified access</strong><label for="suspension-reason">Reason for suspension</label><textarea id="suspension-reason" name="reason" required maxlength="2000"></textarea><button class="btn btn-outline" type="submit">Suspend doctor</button></form>
         @endif
     </div>
+    @endif
 </section>
 
 <section class="doctor-panel doctor-review-history-panel">

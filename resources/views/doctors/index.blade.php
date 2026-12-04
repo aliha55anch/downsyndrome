@@ -13,55 +13,14 @@
     $specialtyName = $specialty ? $specialties->firstWhere('id', (int) $specialty)?->name : null;
 @endphp
 
-<section class="pc-hero">
-    <div class="container pc-hero__inner">
-        <div class="pc-hero__copy">
-            <span class="pc-eyebrow">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 5.65-7 10-7 10Z"/></svg>
-                Little Steps professional consultancy
-            </span>
-            <h1>Trusted specialists for <span>every step</span> of your child&rsquo;s journey.</h1>
-            <p>Connect with verified paediatricians, therapists and specialists who understand Down syndrome. Compare consultation options and book the support that fits your family.</p>
-            <div class="pc-hero__actions">
-                <a class="pc-cta pc-cta--primary" href="#find-a-professional">
-                    Find a professional
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </a>
-                @guest
-                    <a class="pc-cta pc-cta--ghost" href="{{ route('register') }}">Create a family account</a>
-                @else
-                    @if (auth()->user()->hasRole(\App\Models\User::ROLE_PARENT))
-                        <a class="pc-cta pc-cta--ghost" href="{{ route('dashboard') }}">Open my dashboard</a>
-                    @endif
-                @endguest
-            </div>
-            <dl class="pc-hero__stats">
-                <div class="pc-hero__stat">
-                    <dt>Profiles verified</dt>
-                    <dd>100%</dd>
-                </div>
-                <div class="pc-hero__stat">
-                    <dt>Specialties</dt>
-                    <dd>{{ $specialties->count() }}</dd>
-                </div>
-                <div class="pc-hero__stat">
-                    <dt>Cities covered</dt>
-                    <dd>{{ $cities->count() }}</dd>
-                </div>
-            </dl>
-        </div>
-
-        <div class="pc-hero__art" aria-hidden="true">
-            <figure class="pc-hero__photo">
-                <img src="{{ asset('assets/images/doctor.jpeg') }}" alt="" loading="eager">
-                <figcaption>
-                    <span>Family-centred care</span>
-                    Support that meets you where you are.
-                </figcaption>
-            </figure>
-        </div>
-    </div>
-</section>
+@include('partials.site-hero', [
+    'eyebrow' => 'Professional Consultancy',
+    'title' => 'Care from professionals who',
+    'accent' => 'understand.',
+    'lead' => 'Verified paediatricians, therapists and specialists who understand Down syndrome. Compare consultation options and book the support that fits your family.',
+    'image' => 'doctor.jpeg',
+    'imageAlt' => 'A specialist playing with a child using hand puppets and blocks',
+])
 
 <section class="pc-directory" id="find-a-professional">
     <div class="container">

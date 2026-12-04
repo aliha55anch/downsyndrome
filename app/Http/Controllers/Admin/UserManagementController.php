@@ -16,7 +16,7 @@ class UserManagementController extends Controller
     {
         $search = trim((string) $request->query('search'));
         $role = (string) $request->query('role', '');
-        $allowedFilters = ['parent', 'doctors', 'pending_doctor', 'under_review', 'approved_doctor', 'rejected', 'suspended', 'admin'];
+        $allowedFilters = ['parent', 'staff', 'doctors', 'pending_doctor', 'under_review', 'approved_doctor', 'rejected', 'suspended', 'admin'];
         if (! in_array($role, $allowedFilters, true)) {
             $role = '';
         }
@@ -28,7 +28,7 @@ class UserManagementController extends Controller
             ->when($role === 'approved_doctor', fn ($query) => $query->whereHas('doctorProfile', fn ($profiles) => $profiles->where('status', DoctorProfile::STATUS_APPROVED)))
             ->when($role === 'rejected', fn ($query) => $query->whereHas('doctorProfile', fn ($profiles) => $profiles->where('status', DoctorProfile::STATUS_REJECTED)))
             ->when($role === 'suspended', fn ($query) => $query->whereHas('doctorProfile', fn ($profiles) => $profiles->where('status', DoctorProfile::STATUS_SUSPENDED)))
-            ->when(in_array($role, ['parent', 'admin'], true), fn ($query) => $query->where('role', $role))
+            ->when(in_array($role, ['parent', 'staff', 'admin'], true), fn ($query) => $query->where('role', $role))
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($searchQuery) use ($search): void {
                     $searchQuery
@@ -45,14 +45,14 @@ class UserManagementController extends Controller
             'users' => $users,
             'search' => $search,
             'role' => $role,
-            'roles' => [User::ROLE_PARENT, User::ROLE_ADMIN],
+            'roles' => [User::ROLE_PARENT, User::ROLE_STAFF, User::ROLE_ADMIN],
         ]);
     }
 
     public function updateRole(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
-            'role' => ['required', 'in:parent,admin'],
+            'role' => ['required', 'in:parent,staff,admin'],
         ]);
 
         if ($user->doctorProfile()->exists() || $user->hasRole(User::ROLE_PENDING_DOCTOR, User::ROLE_APPROVED_DOCTOR)) {
@@ -68,8 +68,46 @@ class UserManagementController extends Controller
         }
 
         $user->forceFill(['role' => $validated['role']])->save();
+        if ($validated['role'] !== User::ROLE_STAFF) {
+            $user->permissions()->delete();
+        }
 
         return back()->with('status', "The role for {$user->name} was updated.");
+    }
+
+    /**
+     * Access management: an administrator explicitly grants admin portal areas to a staff account.
+     * The route is administrator-only, and the grantable list never includes user or access management,
+     * so staff can never grant or change permissions themselves.
+     */
+    public function updatePermissions(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate([
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => ['string', 'distinct', 'in:'.implode(',', array_keys(User::PERMISSIONS))],
+        ]);
+
+        if ($user->is($request->user()) || $user->isAdmin()) {
+            return back()->withErrors(['permissions' => 'Administrators already have full access; permissions apply to staff accounts only.']);
+        }
+        if ($user->doctorProfile()->exists() || $user->hasRole(User::ROLE_PENDING_DOCTOR, User::ROLE_APPROVED_DOCTOR)) {
+            return back()->withErrors(['permissions' => 'Doctor accounts cannot receive administration access.']);
+        }
+        if (! $user->isStaff()) {
+            return back()->withErrors(['permissions' => 'Change the role of this account to Staff before granting portal access.']);
+        }
+
+        $granted = collect($data['permissions'] ?? [])->unique()->values();
+        DB::transaction(function () use ($user, $granted, $request): void {
+            $user->permissions()->whereNotIn('permission', $granted->all())->delete();
+            foreach ($granted as $permission) {
+                $user->permissions()->firstOrCreate(['permission' => $permission], ['granted_by' => $request->user()->id]);
+            }
+        });
+
+        return back()->with('status', $granted->isEmpty()
+            ? "All portal access was removed from {$user->name}."
+            : "Portal access for {$user->name} was updated.");
     }
 
     public function storeAdmin(Request $request): RedirectResponse
@@ -114,14 +152,17 @@ class UserManagementController extends Controller
             return redirect()->route('admin.doctors.show', $user->doctorProfile()->firstOrFail());
         }
 
-        return view('admin.users.show', ['user' => $user->load(['parentProfile', 'children'])]);
+        return view('admin.users.show', [
+            'user' => $user->load(['parentProfile', 'children', 'permissions']),
+            'availablePermissions' => User::PERMISSIONS,
+        ]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:100'], 'last_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id], 'role' => ['required', 'in:parent,admin'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id], 'role' => ['required', 'in:parent,staff,admin'],
             'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'], 'contact' => ['nullable', 'string', 'max:50'],
         ]);
         if ($user->doctorProfile()->exists() || $user->hasRole(User::ROLE_PENDING_DOCTOR, User::ROLE_APPROVED_DOCTOR)) {
@@ -132,6 +173,9 @@ class UserManagementController extends Controller
             'first_name' => $data['first_name'], 'last_name' => $data['last_name'],
             'name' => $data['first_name'].' '.$data['last_name'], 'email' => $data['email'], 'role' => $data['role'],
         ])->save();
+        if ($data['role'] !== User::ROLE_STAFF) {
+            $user->permissions()->delete();
+        }
         $user->parentProfile()->updateOrCreate([], ['date_of_birth' => $data['date_of_birth'] ?? null, 'contact' => $data['contact'] ?? null]);
         return back()->with('status', 'User information updated.');
     }

@@ -15,7 +15,7 @@
         @include('notifications.bell', ['indexRoute' => route('doctor.notifications.index'), 'readRouteName' => 'doctor.notifications.read', 'readAllRoute' => route('doctor.notifications.read-all')])
         <details class="profile-menu">
             <summary class="profile-trigger" aria-label="Open account menu"><span class="profile-name">{{ auth()->user()->name }}</span></summary>
-            <div class="profile-dropdown"><a href="{{ route('doctor.profile.edit') }}">Professional profile</a></div>
+            <div class="profile-dropdown"><a href="{{ route('doctor.profile.edit') }}">Edit profile</a><a href="{{ route('doctor.notifications.index') }}">Notifications</a><a href="{{ route('password.change') }}">Change password</a></div>
         </details>
         <form method="POST" action="{{ route('logout') }}">@csrf<button class="workspace-logout" type="submit">Log out</button></form>
     </div>
@@ -29,15 +29,13 @@
         <details class="workspace-sidebar-menu" open>
             <summary><span>Workspace menu</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
             <nav class="dashboard-nav" aria-label="Doctor account navigation">
-                @if(auth()->user()->role === 'approved_doctor')<a href="{{ route('doctor.appointments.index') }}" @if(request()->routeIs('doctor.appointments.*')) aria-current="page" @endif>Appointments</a>@endif
-                <a href="{{ route('doctor.availability.edit') }}" @if(request()->routeIs('doctor.availability.*')) aria-current="page" @endif>Consultations & availability</a>
-                <a href="{{ route('doctor.dashboard') }}" @if(request()->routeIs('doctor.dashboard')) aria-current="page" @endif>Verification overview</a>
-                <a href="{{ route('doctor.profile.edit') }}" @if(request()->routeIs('doctor.profile.*')) aria-current="page" @endif>Professional profile</a>
-                <a href="{{ route('doctor.dashboard') }}#verification">Verification process</a>
-                @if(auth()->user()->role === 'approved_doctor')<a href="{{ route('doctor.revenue') }}" @if(request()->routeIs('doctor.revenue')) aria-current="page" @endif>Revenue</a>@endif
+                <a href="{{ route('doctor.dashboard') }}" @if(request()->routeIs('doctor.dashboard', 'doctor.profile.*')) aria-current="page" @endif>Doctor profile</a>
+                <a href="{{ route('doctor.consultations.online') }}" @if(request()->routeIs('doctor.consultations.online')) aria-current="page" @endif>Online consultation</a>
+                <a href="{{ route('doctor.consultations.physical') }}" @if(request()->routeIs('doctor.consultations.physical')) aria-current="page" @endif>Physical consultation</a>
+                @if(auth()->user()->role === 'approved_doctor')<a href="{{ route('doctor.appointments.index') }}" @if(request()->routeIs('doctor.appointments.*', 'doctor.prescriptions.*', 'doctor.revenue')) aria-current="page" @endif>Booked consultations</a>@endif
             </nav>
         </details>
-        <div class="workspace-sidebar-foot"><span class="workspace-status-dot" aria-hidden="true"></span><span>Professional account workspace</span></div>
+        <div class="workspace-sidebar-foot"><span class="workspace-status-dot" aria-hidden="true"></span><span>{{ auth()->user()->doctorProfile?->verificationLabel() ?? 'Professional account' }}</span></div>
     </aside>
     <main class="dashboard-main">
         <header class="dashboard-topbar">
@@ -49,5 +47,6 @@
     </main>
 </div>
 <script>document.addEventListener('click',function(event){document.querySelectorAll('.profile-menu[open]').forEach(function(menu){if(!menu.contains(event.target))menu.removeAttribute('open')})});document.addEventListener('keydown',function(event){if(event.key==='Escape')document.querySelectorAll('.profile-menu[open]').forEach(function(menu){menu.removeAttribute('open')})});if (window.matchMedia('(max-width: 900px)').matches) { document.querySelectorAll('.workspace-sidebar-menu[open]').forEach(function (menu) { menu.removeAttribute('open'); }); }</script>
+<script src="{{ asset('assets/js/ui.js') }}" defer></script>
 </body>
 </html>

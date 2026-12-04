@@ -5,6 +5,8 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\RoleMiddleware;
 use App\Http\Middleware\EnsureApprovedDoctor;
+use App\Http\Middleware\EnsurePortalPermission;
+use App\Http\Middleware\PreventAuthenticatedPageCaching;
 use App\Http\Middleware\SecurityHeaders;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -14,11 +16,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [SecurityHeaders::class]);
+        $middleware->web(append: [SecurityHeaders::class, PreventAuthenticatedPageCaching::class]);
         $middleware->validateCsrfTokens(except: ['webhooks/safepay']);
+        // Signed-in users who open a guest page (login, register) go to their own portal.
+        $middleware->redirectUsersTo(fn (\Illuminate\Http\Request $request) => match (true) {
+            $request->user()?->hasRole(\App\Models\User::ROLE_PENDING_DOCTOR, \App\Models\User::ROLE_APPROVED_DOCTOR) => route('doctor.dashboard'),
+            (bool) $request->user()?->canAccessAdminPortal() => route('admin.dashboard'),
+            default => route('dashboard'),
+        });
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'doctor.approved' => EnsureApprovedDoctor::class,
+            'permission' => EnsurePortalPermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

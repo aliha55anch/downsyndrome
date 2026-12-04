@@ -141,7 +141,8 @@ class DoctorAvailabilityTest extends TestCase
             'consultation_option_id' => $option->id, 'date' => $start->toDateString(),
             'starts_at' => '14:00', 'ends_at' => '14:30', 'meeting_url' => 'https://meet.example.test/doctor',
         ];
-        $this->actingAs($this->doctor)->get(route('doctor.availability.edit'))->assertOk()->assertSee('Dated appointment slots');
+        $this->actingAs($this->doctor)->get(route('doctor.availability.edit'))->assertRedirect(route('doctor.consultations.online'));
+        $this->get(route('doctor.consultations.online'))->assertOk()->assertSee('Available slots')->assertSee('Add slot');
         $this->post(route('doctor.availability.slots.store'), $payload)->assertRedirect()->assertSessionHasNoErrors();
         $slot = DoctorAppointmentSlot::firstOrFail();
         $this->assertSame(DoctorAppointmentSlot::OPEN, $slot->status);
@@ -159,7 +160,7 @@ class DoctorAvailabilityTest extends TestCase
         $specialty = MedicalSpecialty::where('name', 'Speech Therapy')->firstOrFail();
         $this->post(route('admin.doctors.specialties.store'), ['name' => 'Speech Therapy'])->assertSessionHasErrors('name');
         $this->post(route('admin.doctors.specialties.store'), ['name' => 'speech therapy'])->assertSessionHasErrors('name');
-        $this->actingAs($this->doctor)->get(route('doctor.availability.edit'))->assertOk()->assertSee('Weekly working periods');
+        $this->actingAs($this->doctor)->get(route('doctor.consultations.physical'))->assertOk()->assertSee('Clinic location')->assertDontSee('Holidays, leave, and unavailable time');
         $this->actingAs($this->doctor)->put(route('doctor.profile.update'), $this->profilePayload() + [
             'specialty_ids_present' => 1, 'specialty_ids' => [99999],
         ])->assertSessionHasErrors('specialty_ids.0');

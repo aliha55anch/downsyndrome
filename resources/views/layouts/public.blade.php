@@ -21,20 +21,7 @@
                 <a href="{{ route('doctors.index') }}" @if(request()->routeIs('doctors.*')) aria-current="page" @endif>Professional Consultancy</a>
                 <a href="{{ route('contact.create') }}" @if(request()->routeIs('contact.*')) aria-current="page" @endif>Contact</a>
             </nav>
-            <div class="nav-account">
-                @auth
-                    @if (auth()->user()->hasRole(\App\Models\User::ROLE_PARENT))
-                        <a href="{{ route('dashboard') }}">My dashboard</a>
-                    @elseif (auth()->user()->isAdmin())
-                        <a href="{{ route('admin.dashboard') }}">Admin dashboard</a>
-                    @else
-                        <a href="{{ route('doctor.dashboard') }}">Doctor dashboard</a>
-                    @endif
-                @else
-                    <a href="{{ route('login') }}">Log in</a>
-                    <a href="{{ route('register') }}">Register</a>
-                @endauth
-            </div>
+            @include('partials.site-account')
         </div>
     </header>
 
@@ -120,5 +107,6 @@
         })();
     </script>
     @stack('scripts')
+<script src="{{ asset('assets/js/ui.js') }}" defer></script>
 </body>
 </html>

@@ -1,5 +1,4 @@
 @extends('layouts.public')
-@extends('layouts.public')
 
 @section('title', 'About Little Steps')
 @section('body_class', 'care-page about-page')
@@ -9,23 +8,18 @@
 @endpush
 
 @section('content')
-<section class="care-hero about-hero">
-    <div class="container care-hero__inner">
-        <div class="care-hero__copy">
-            <span class="care-eyebrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 5.65-7 10-7 10Z"/></svg>About Little Steps</span>
-            <h1>Support for your child&rsquo;s <span>next step.</span></h1>
-            <p>Little Steps brings practical learning activities, clear information, and professional support together in one welcoming place for families.</p>
-            <ul class="care-hero__points">
-                <li><span class="care-hero__point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span><strong>Made for everyday family life</strong><small>Simple ideas you can explore at your own pace.</small></span></li>
-                <li><span class="care-hero__point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.7 3.2 8.1 7.5 9.6 4.3-1.5 7.5-4.9 7.5-9.6V6L12 3Z"/><path d="m8.7 12.2 2.1 2.1 4.5-4.5"/></svg></span><span><strong>Support with care</strong><small>Find professionals and guidance when you need them.</small></span></li>
-            </ul>
-            <div class="care-hero__actions"><a class="care-btn care-btn--primary" href="{{ route('activities.index') }}">Explore activities</a><a class="care-btn care-btn--ghost" href="{{ route('doctors.index') }}">Find a professional</a></div>
-        </div>
-        <aside class="care-hero__art" aria-label="A family learning together">
-            <figure class="about-hero-photo"><img src="{{ asset('assets/images/area-learning.jpeg') }}" alt="A child enjoying a book outdoors" loading="eager"><figcaption><span>Every child, every step</span>Learning grows through connection and practice.</figcaption></figure>
-        </aside>
-    </div>
-</section>
+@include('partials.site-hero', [
+    'eyebrow' => 'About Little Steps',
+    'title' => 'Support for your child’s',
+    'accent' => 'next step.',
+    'lead' => 'Little Steps brings practical learning activities, clear information, and professional support together in one welcoming place for families.',
+    'image' => 'area-learning.jpeg',
+    'imageAlt' => 'A child enjoying a book outdoors',
+    'actions' => [
+        ['Explore activities', route('activities.index'), 'primary'],
+        ['Find a professional', route('doctors.index'), 'ghost'],
+    ],
+])
 
 <section class="care-body about-intro">
     <div class="container">

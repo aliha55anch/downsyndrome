@@ -57,6 +57,7 @@ class DoctorManagementController extends Controller
             $profile = DoctorProfile::whereKey($doctorProfile->id)->lockForUpdate()->firstOrFail();
             $from = $profile->status;
 
+            abort_if($from === DoctorProfile::STATUS_PENDING && ! $profile->isSubmitted(), 409, 'This doctor has not submitted the application for review yet.');
             if ($target === DoctorProfile::STATUS_UNDER_REVIEW) {
                 abort_unless(in_array($from, [DoctorProfile::STATUS_PENDING, DoctorProfile::STATUS_UNDER_REVIEW], true), 409, 'Only pending applications can be moved into review.');
                 abort_unless($this->hasRequiredCurrentDocuments($profile), 422, 'The application is missing a current license or qualification document.');
@@ -76,9 +77,9 @@ class DoctorManagementController extends Controller
             }
 
             $profile->status = $target;
-            if ($target !== DoctorProfile::STATUS_APPROVED) {
-                $profile->is_public = false;
-            }
+            // Approved doctors are listed publicly; every other status hides the profile.
+            // Administrators can still hide an approved profile from Doctor Management.
+            $profile->is_public = $target === DoctorProfile::STATUS_APPROVED;
             $profile->reviewed_by = $request->user()->id;
             $profile->reviewed_at = now();
             $profile->rejection_reason = $target === DoctorProfile::STATUS_REJECTED ? $data['reason'] : null;

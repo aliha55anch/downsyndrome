@@ -29,7 +29,7 @@ class ModuleTenDashboardAndNotificationTest extends TestCase
         $patient = $this->account(User::ROLE_PARENT, 'patient-dashboard@example.test');
         $this->actingAs($patient)->withSession(['profile_deferred' => true])->get(route('dashboard'))
             ->assertOk()->assertSee('Upcoming appointments')->assertSee('Activity Progress')
-            ->assertSee('notification-bell')->assertSee('Appointment history')->assertSee('Back to main website')->assertSee(url('/'))
+            ->assertSee('notification-bell')->assertSee('Consultation History')->assertSee('Back to main website')->assertSee(url('/'))
             ->assertDontSee('Professional support')->assertDontSee('My Activities');
     }
 

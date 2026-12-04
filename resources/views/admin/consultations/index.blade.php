@@ -1,14 +1,8 @@
 @extends('layouts.admin')
-@section('title', 'Consultation Requests')
+@section('title', 'Consultation Management')
 
 @section('content')
-<div class="page-title admin-dashboard-heading">
-    <div>
-        <span class="eyebrow">Consultancy</span>
-        <h1>Consultation requests</h1>
-        <p>View consultation requests, payment statuses, and update request progress.</p>
-    </div>
-</div>
+@include('admin.partials.consultation-tabs', ['active' => 'requests'])
 
 <section class="doctor-panel admin-consultation-filter-panel">
     <form method="GET" action="{{ route('admin.consultations.index') }}" class="form-row" style="align-items:flex-end; gap:1rem; flex-wrap:wrap;">

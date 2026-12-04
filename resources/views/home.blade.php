@@ -9,26 +9,19 @@
 @endpush
 
 @section('content')
-<section class="care-hero home-hero">
-    <div class="container care-hero__inner">
-        <div class="care-hero__copy">
-            <span class="care-eyebrow">Support for Down syndrome families</span>
-            <h1>Every child. Every step. <span>Together.</span></h1>
-            <p>Find practical activities, clear information, and professional support for your family—all in one welcoming place.</p>
-            <div class="care-hero__actions">
-                <a class="care-btn care-btn--primary" href="{{ route('activities.index') }}">Explore activities</a>
-                <a class="care-btn care-btn--ghost" href="{{ route('doctors.index') }}">Find a professional</a>
-            </div>
-            <div class="home-trust-note">Small steps, at your child’s own pace</div>
-        </div>
-        <aside class="care-hero__art" aria-label="A family learning together">
-            <figure class="home-hero-photo">
-                <img src="{{ asset('assets/images/hero.jpeg') }}" alt="A happy family spending time together" loading="eager">
-                <figcaption><strong>Every child is unique</strong><span>Support that meets your family where you are.</span></figcaption>
-            </figure>
-        </aside>
-    </div>
-</section>
+@include('partials.site-hero', [
+    'level' => 'home',
+    'eyebrow' => 'Support for Down syndrome families',
+    'title' => 'Every child. Every step.',
+    'accent' => 'Together.',
+    'lead' => 'Find practical activities, clear information, and professional support for your family—all in one welcoming place.',
+    'image' => 'hero.jpeg',
+    'imageAlt' => 'A happy family spending time together',
+    'actions' => [
+        ['Explore activities', route('activities.index'), 'primary'],
+        ['Find a professional', route('doctors.index'), 'ghost'],
+    ],
+])
 
 <section class="home-highlights" aria-label="What Little Steps offers">
     <div class="container home-highlights__grid">

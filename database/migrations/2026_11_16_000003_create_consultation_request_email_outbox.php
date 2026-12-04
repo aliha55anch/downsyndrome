@@ -10,7 +10,8 @@ return new class extends Migration
     {
         Schema::create('consultation_request_email_outbox', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('consultation_request_id')->constrained()->cascadeOnDelete();
+            // Explicit short name: the generated one exceeds MySQL's 64-character identifier limit.
+            $table->foreignId('consultation_request_id')->constrained(indexName: 'cr_email_outbox_request_fk')->cascadeOnDelete();
             $table->foreignId('recipient_user_id')->constrained('users')->restrictOnDelete();
             $table->string('event_key', 180)->unique();
             $table->string('email_type', 40);

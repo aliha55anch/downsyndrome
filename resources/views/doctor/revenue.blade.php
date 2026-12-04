@@ -1,6 +1,6 @@
 @extends('layouts.doctor')
-@section('title','Revenue')
-@section('heading','Revenue')
+@section('title','Payment summary')
+@section('heading','Payment summary')
 @section('doctor-content')
 <section class="doctor-panel"><div class="panel-heading"><h2>Verified payments for completed appointments</h2><a class="btn btn-outline btn-small" href="{{ route('doctor.revenue.csv') }}">Download CSV</a></div>
 <p>Revenue includes verified payments for completed appointments and subtracts verified refunds. Gateway fees or platform commission are shown only when available in provider records.</p>
