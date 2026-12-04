@@ -174,7 +174,7 @@ class ActivityController extends Controller
 
     public function image(Activity $activity): BinaryFileResponse
     {
-        abort_unless(($activity->isPublished() || auth()->user()?->isAdmin()) && $activity->featured_image_path, 404);
+        abort_unless(($activity->isPublished() || auth()->user()?->hasPermission('activities')) && $activity->featured_image_path, 404);
 
         $path = storage_path('app/private/'.$activity->featured_image_path);
         abort_unless(is_file($path), 404);
@@ -184,7 +184,7 @@ class ActivityController extends Controller
 
     public function icon(Activity $activity): BinaryFileResponse
     {
-        abort_unless(($activity->isPublished() || auth()->user()?->isAdmin()) && $activity->icon_path, 404);
+        abort_unless(($activity->isPublished() || auth()->user()?->hasPermission('activities')) && $activity->icon_path, 404);
         $path = Storage::disk('local')->path($activity->icon_path);
         abort_unless(is_file($path), 404);
         return response()->file($path);
@@ -192,7 +192,7 @@ class ActivityController extends Controller
 
     public function video(Activity $activity): BinaryFileResponse
     {
-        abort_unless(($activity->isPublished() || auth()->user()?->isAdmin()) && $activity->video_path, 404);
+        abort_unless(($activity->isPublished() || auth()->user()?->hasPermission('activities')) && $activity->video_path, 404);
         $path = Storage::disk('local')->path($activity->video_path);
         abort_unless(is_file($path), 404);
         return response()->file($path, ['X-Content-Type-Options' => 'nosniff']);
@@ -200,7 +200,7 @@ class ActivityController extends Controller
 
     public function sectionMedia(Activity $activity, \App\Models\ActivitySection $section): BinaryFileResponse
     {
-        abort_unless(($activity->isPublished() || auth()->user()?->isAdmin()) && $section->activity_id === $activity->id && ($section->content['media_path'] ?? null), 404);
+        abort_unless(($activity->isPublished() || auth()->user()?->hasPermission('activities')) && $section->activity_id === $activity->id && ($section->content['media_path'] ?? null), 404);
         $path = Storage::disk('local')->path($section->content['media_path']);
         abort_unless(is_file($path), 404);
         if ($section->content_type === 'pdf') {
@@ -215,7 +215,7 @@ class ActivityController extends Controller
 
     public function sectionIcon(Activity $activity, \App\Models\ActivitySection $section): BinaryFileResponse
     {
-        abort_unless(($activity->isPublished() || auth()->user()?->isAdmin()) && $section->activity_id === $activity->id && $section->icon_path, 404);
+        abort_unless(($activity->isPublished() || auth()->user()?->hasPermission('activities')) && $section->activity_id === $activity->id && $section->icon_path, 404);
         $path = Storage::disk('local')->path($section->icon_path);
         abort_unless(is_file($path), 404);
         return response()->file($path);

@@ -12,7 +12,7 @@
     <div><span class="eyebrow">{{ $inLesson ? $activity->title.' · '.$lesson->title : $activity->title }}</span><h1>{{ $section->exists ? 'Edit section' : 'Add section' }}</h1><p>Set the content type, add the section content, then save it in the lesson order.</p></div>
     @if($inLesson)<a class="btn btn-outline" href="{{ route('admin.activities.lessons.edit', [$activity, $lesson]) }}">Back to lesson</a>@else<a class="btn btn-outline" href="{{ route('admin.activities.sections.index', $activity) }}">Back to sections</a>@endif
 </div>
-<form method="POST" enctype="multipart/form-data" action="{{ $inLesson ? ($section->exists ? route('admin.activities.lessons.sections.update', [$activity, $lesson, $section]) : route('admin.activities.lessons.sections.store', [$activity, $lesson])) : ($section->exists ? route('admin.activities.sections.update', [$activity, $section]) : route('admin.activities.sections.store', $activity)) }}" class="form-box section-editor admin-section-editor-form" data-section-builder data-current-media="{{ $content['media_path'] ?? '' }}" data-media-url="{{ $section->exists && ($content['media_path'] ?? null) ? route('activities.section-media', [$activity, $section]) : '' }}">
+<form method="POST" enctype="multipart/form-data" action="{{ $inLesson ? ($section->exists ? route('admin.activities.lessons.sections.update', [$activity, $lesson, $section]) : route('admin.activities.lessons.sections.store', [$activity, $lesson])) : ($section->exists ? route('admin.activities.sections.update', [$activity, $section]) : route('admin.activities.sections.store', $activity)) }}" class="form-box section-editor admin-section-editor-form" data-section-builder data-original-content-type="{{ $section->exists ? $savedType : '' }}" data-current-media="{{ $content['media_path'] ?? '' }}" data-media-url="{{ $section->exists && ($content['media_path'] ?? null) ? route('activities.section-media', [$activity, $section]) : '' }}">
     @csrf
     @if ($section->exists) @method('PUT') @endif
     <label for="section-title">Section title <span class="hint">Optional</span></label>
@@ -122,6 +122,33 @@
     var editor = form.querySelector('[data-rich-editor]');
     var hiddenEditor = form.querySelector('[data-rich-value]');
     var mediaUrl = form.dataset.mediaUrl;
+    var originalType = form.dataset.originalContentType;
+    var savedRange = null;
+    var dirty = false;
+
+    function saveEditorSelection() {
+        if (!editor) return;
+        var selection = window.getSelection();
+        if (selection && selection.rangeCount && editor.contains(selection.anchorNode)) {
+            savedRange = selection.getRangeAt(0).cloneRange();
+        }
+    }
+
+    function restoreEditorSelection() {
+        if (!editor) return;
+        editor.focus();
+        if (!savedRange) return;
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(savedRange);
+    }
+
+    if (editor) {
+        ['keyup', 'mouseup', 'input'].forEach(function (eventName) {
+            editor.addEventListener(eventName, saveEditorSelection);
+        });
+        document.addEventListener('selectionchange', saveEditorSelection);
+    }
     function updatePanels() {
         form.querySelectorAll('[data-panel]').forEach(function (panel) {
             var active = panel.dataset.panel === selector.value;
@@ -131,15 +158,31 @@
             });
         });
     }
-    selector.addEventListener('change', updatePanels);
+    var previousType = selector.value;
+    selector.addEventListener('change', function (event) {
+        if (originalType && selector.value !== originalType && !window.confirm('Changing this section type replaces its saved content. Uploaded media for the current type may be removed when you save. Continue?')) {
+            selector.value = previousType;
+            updatePanels();
+            event.stopPropagation();
+            return;
+        }
+        previousType = selector.value;
+        dirty = true;
+        updatePanels();
+    });
     updatePanels();
 
     form.querySelectorAll('[data-rich-toolbar] [data-command]').forEach(function (control) {
         function apply() {
             if (!editor) return;
-            editor.focus();
+            restoreEditorSelection();
             document.execCommand(control.dataset.command, false, control.value || null);
+            saveEditorSelection();
         }
+        control.addEventListener('mousedown', function (event) {
+            saveEditorSelection();
+            if (control.tagName === 'BUTTON') event.preventDefault();
+        });
         if (control.tagName === 'SELECT' || control.type === 'color') control.addEventListener('change', apply);
         else control.addEventListener('click', apply);
     });
@@ -147,15 +190,25 @@
         control.addEventListener('mousedown', function (event) { event.preventDefault(); });
         control.addEventListener('click', function () {
             if (!editor) return;
+            restoreEditorSelection();
             var selection = window.getSelection();
             var node = selection && selection.anchorNode;
             var block = node && (node.nodeType === 1 ? node : node.parentElement).closest('p,div,h2,h3,li,blockquote');
             if (block && editor.contains(block)) block.style.marginBottom = control.dataset.spacing;
-            editor.focus();
+            saveEditorSelection();
         });
     });
+    form.addEventListener('input', function () { dirty = true; });
+    form.addEventListener('change', function () { dirty = true; });
     form.addEventListener('submit', function () {
         if (editor && !editor.closest('[hidden]')) hiddenEditor.value = editor.innerHTML;
+        dirty = false;
+    });
+    window.addEventListener('beforeunload', function (event) {
+        if (dirty) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
     });
 
     var headingControls = ['heading-text', 'heading-font', 'heading-size', 'heading-color', 'heading-align', 'bold', 'italic', 'underline'].map(function (id) {

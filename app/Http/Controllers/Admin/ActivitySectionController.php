@@ -23,7 +23,9 @@ class ActivitySectionController extends Controller
 
     public function index(Activity $activity): View
     {
-        return view('admin.activities.sections.index', ['activity' => $activity->load('sections')]);
+        $activity->load(['sections' => fn ($query) => $query->whereNull('lesson_id')]);
+
+        return view('admin.activities.sections.index', ['activity' => $activity, 'sections' => $activity->sections]);
     }
 
     public function create(Activity $activity): View
@@ -55,7 +57,7 @@ class ActivitySectionController extends Controller
 
     public function destroy(Activity $activity, ActivitySection $section): RedirectResponse
     {
-        abort_unless($section->activity_id === $activity->id, 404);
+        abort_unless($section->activity_id === $activity->id && ! $section->lesson_id, 404);
         $lessonId = $section->lesson_id;
         $this->remove($section);
         $this->renumber($activity, $lessonId ? ActivityLesson::find($lessonId) : null);
@@ -135,7 +137,7 @@ class ActivitySectionController extends Controller
         $this->ownedLesson($activity, $lesson);
         $ids = $request->validate(['order' => ['required', 'array'], 'order.*' => ['integer']])['order'];
         $allowed = $lesson->sections()->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->all();
-        abort_unless(count($allowed) === count($ids) && count(array_unique($ids)) === count($ids), 422);
+        abort_unless(count($allowed) === count($ids) && count($ids) === $lesson->sections()->count() && count(array_unique($ids)) === count($ids), 422);
 
         DB::transaction(function () use ($lesson, $ids): void {
             foreach (array_values($ids) as $position => $id) {
@@ -144,6 +146,22 @@ class ActivitySectionController extends Controller
         });
 
         return redirect()->route('admin.activities.lessons.edit', [$activity, $lesson])->with('status', 'Section order saved.');
+    }
+
+    public function reorder(Request $request, Activity $activity): RedirectResponse
+    {
+        $ids = $request->validate(['order' => ['required', 'array'], 'order.*' => ['integer']])['order'];
+        $scope = $activity->sections()->whereNull('lesson_id');
+        $allowed = (clone $scope)->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        abort_unless(count($allowed) === count($ids) && count($ids) === $scope->count() && count(array_unique($ids)) === count($ids), 422);
+
+        DB::transaction(function () use ($scope, $ids): void {
+            foreach (array_values($ids) as $position => $id) {
+                (clone $scope)->whereKey($id)->update(['position' => $position + 1]);
+            }
+        });
+
+        return redirect()->route('admin.activities.sections.index', $activity)->with('status', 'Section order saved.');
     }
 
     private function form(Activity $activity, ?ActivityLesson $lesson, ActivitySection $section): View

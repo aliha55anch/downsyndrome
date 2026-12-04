@@ -347,6 +347,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
         Route::get('/activities/{activity}/sections/{section}/edit', [ActivitySectionController::class, 'edit'])->name('activities.sections.edit');
         Route::put('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'update'])->name('activities.sections.update');
         Route::delete('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'destroy'])->name('activities.sections.destroy');
+        Route::post('/activities/{activity}/sections/reorder', [ActivitySectionController::class, 'reorder'])->name('activities.sections.reorder');
     });
 
     // Contact messages.
