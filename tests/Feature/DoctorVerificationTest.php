@@ -150,7 +150,7 @@ class DoctorVerificationTest extends TestCase
             'status' => Activity::STATUS_PUBLISHED, 'published_at' => now(),
         ]);
         $section = $activity->sections()->create([
-            'title' => 'View the content', 'content_type' => 'video', 'content' => ['url' => 'https://example.test/video'],
+            'title' => 'View the content', 'content_type' => 'text', 'content' => ['text' => 'Read the activity together.'],
             'position' => 1,
         ]);
         ActivityTrackingPreference::create([

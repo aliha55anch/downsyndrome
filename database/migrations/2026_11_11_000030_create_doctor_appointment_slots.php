@@ -11,8 +11,8 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('doctor_profile_id')->constrained()->cascadeOnDelete();
             $table->foreignId('consultation_option_id')->constrained('doctor_consultation_options')->restrictOnDelete();
-            $table->dateTime('starts_at');
-            $table->dateTime('ends_at');
+            $table->timestamp('starts_at');
+            $table->timestamp('ends_at');
             $table->string('timezone', 64);
             $table->string('meeting_url', 2048)->nullable();
             $table->string('clinic_location', 500)->nullable();

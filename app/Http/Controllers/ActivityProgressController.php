@@ -133,9 +133,15 @@ class ActivityProgressController extends Controller
             $this->recalculate($request, $child, $activity);
         });
 
-        $watchedPercent = ActivitySectionProgress::where('user_id', $request->user()->id)
-            ->where('child_id', $child->id)->where('activity_section_id', $section->id)->value('watched_percent') ?? 0;
-        return response()->json(['ok' => true, 'status' => $watchedPercent >= 75 ? 'completed' : 'in_progress', 'watched_percent' => (int) $watchedPercent, 'threshold' => 75]);
+        $sectionProgress = ActivitySectionProgress::where('user_id', $request->user()->id)
+            ->where('child_id', $child->id)->where('activity_section_id', $section->id)->first();
+        return response()->json([
+            'ok' => true,
+            'status' => $sectionProgress?->status === 'completed' ? 'completed' : 'in_progress',
+            'method' => $sectionProgress?->completion_method,
+            'watched_percent' => (int) ($sectionProgress?->watched_percent ?? 0),
+            'threshold' => 75,
+        ]);
     }
 
     public function trackActivityVideo(Request $request, Activity $activity): JsonResponse

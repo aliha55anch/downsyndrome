@@ -87,6 +87,71 @@ class ActivityManagementTest extends TestCase
             ->assertOk()->assertSee(route('activities.video', $activity))->assertSee('https://www.youtube.com/embed/existing-video');
     }
 
+    public function test_administrator_can_complete_the_activity_authoring_and_publishing_workflow(): void
+    {
+        $admin = $this->makeAdmin();
+        $this->actingAs($admin);
+        $category = ActivityCategory::where('name', 'Motor skills')->firstOrFail();
+
+        $this->post(route('admin.activities.store'), [
+            'title' => 'Reach and move together',
+            'short_description' => 'Practice reaching for a favorite toy.',
+            'age_group' => '1 to 2 years',
+            'min_age' => 1,
+            'max_age' => 2,
+            'category_id' => (string) $category->id,
+            'status' => 'draft',
+        ])->assertRedirect();
+        $activity = Activity::where('title', 'Reach and move together')->firstOrFail();
+        $this->assertSame($category->id, $activity->category_id);
+        $this->assertSame('draft', $activity->status);
+
+        $this->get(route('admin.activities.lessons.index', $activity))->assertOk();
+        $this->post(route('admin.activities.lessons.store', $activity), [
+            'title' => 'First practice', 'position' => 1, 'submission_key' => (string) Str::uuid(),
+        ])->assertRedirect(route('admin.activities.lessons.index', $activity));
+        $lesson = $activity->lessons()->firstOrFail();
+        $this->assertSame($activity->id, $lesson->activity_id);
+        $this->get(route('admin.activities.lessons.index', $activity))->assertSee('First practice');
+
+        $this->from(route('admin.activities.sections.index', $activity))->post(route('admin.activities.sections.store', $activity), [
+            'title' => 'Prepare the activity', 'content_type' => 'text', 'position' => 1,
+            'text_html' => '<p>Place a <strong>favorite toy</strong> nearby.</p>',
+        ])->assertRedirect(route('admin.activities.sections.index', $activity));
+        $first = $activity->sections()->whereNull('lesson_id')->firstOrFail();
+        $this->from(route('admin.activities.sections.index', $activity))->post(route('admin.activities.sections.store', $activity), [
+            'title' => 'Take turns reaching', 'content_type' => 'text', 'position' => 2,
+            'text_html' => '<p>Invite your child to reach and celebrate each try.</p>',
+        ])->assertRedirect(route('admin.activities.sections.index', $activity));
+        $second = $activity->sections()->whereNull('lesson_id')->where('title', 'Take turns reaching')->firstOrFail();
+
+        $this->put(route('admin.activities.sections.update', [$activity, $first]), [
+            'title' => 'Get ready', 'content_type' => 'text', 'position' => 1,
+            'text_html' => '<h2>Set up together</h2><p>Place a <strong>favorite toy</strong> nearby.</p>',
+        ])->assertRedirect();
+        $this->post(route('admin.activities.sections.reorder', $activity), ['order' => [$second->id, $first->id]])
+            ->assertRedirect(route('admin.activities.sections.index', $activity));
+        $this->assertSame(1, (int) $second->fresh()->position);
+        $this->assertSame(2, (int) $first->fresh()->position);
+        $this->assertStringContainsString('<strong>favorite toy</strong>', $first->fresh()->content['html']);
+
+        $this->get(route('admin.activities.preview', $activity))->assertOk()
+            ->assertSee('Take turns reaching')->assertSee('<h2>Set up together</h2>', false);
+        $this->get(route('activities.show', $activity))->assertNotFound();
+        $this->from(route('admin.activities.sections.index', $activity))
+            ->post(route('admin.activities.publication', $activity), ['status' => Activity::STATUS_PUBLISHED])
+            ->assertRedirect(route('admin.activities.sections.index', $activity));
+
+        $activity->refresh();
+        $this->assertTrue($activity->isPublished());
+        $this->assertDatabaseHas('activity_sections', ['id' => $first->id, 'activity_id' => $activity->id, 'position' => 2]);
+        $this->assertDatabaseHas('activity_sections', ['id' => $second->id, 'activity_id' => $activity->id, 'position' => 1]);
+        $this->get(route('activities.show', $activity))->assertOk()
+            ->assertSee('Take turns reaching')->assertSee('<h2>Set up together</h2>', false)
+            ->assertSee('<strong>favorite toy</strong>', false);
+        $this->assertTrue($lesson->fresh()->activity_id === $activity->id);
+    }
+
     private function makeAdmin(): User
     {
         $admin = User::create([

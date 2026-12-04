@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Activity;
 use App\Models\ActivityEnrollment;
 use App\Models\ActivitySectionProgress;
+use App\Models\ActivityTrackingPreference;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -93,6 +94,45 @@ class ModuleTenDashboardAndNotificationTest extends TestCase
             ->assertSee('50% average progress')
             ->assertSee('Average progress across 1 tracked activities in Communication and language', false)
             ->assertSee('role="progressbar"', false)->assertSee('aria-valuenow="50"', false);
+    }
+
+    public function test_saved_video_watch_progress_keeps_the_existing_completion_threshold(): void
+    {
+        $patient = $this->account(User::ROLE_PARENT, 'patient-video-progress@example.test');
+        $child = $patient->children()->create(['name' => 'Jamie', 'date_of_birth' => '2021-01-01']);
+        $activity = Activity::create([
+            'title' => 'Copy the movement', 'short_description' => 'Watch and practice.',
+            'age_group' => '3 to 5 years', 'development_area' => 'Motor skills',
+            'status' => 'published', 'published_at' => now(),
+        ]);
+        $section = $activity->sections()->create([
+            'title' => 'Demonstration', 'content_type' => 'video', 'position' => 1,
+            'content' => ['media_path' => 'activity-content/videos/demo.mp4'],
+        ]);
+        ActivityEnrollment::create([
+            'user_id' => $patient->id, 'child_id' => $child->id, 'activity_id' => $activity->id, 'status' => 'in_progress',
+        ]);
+        ActivityTrackingPreference::create([
+            'user_id' => $patient->id, 'child_id' => $child->id, 'activity_id' => $activity->id, 'is_tracking' => true,
+        ]);
+
+        $this->actingAs($patient)->postJson(route('dashboard.progress.section.track', [$activity, $section]), [
+            'child_id' => $child->id, 'method' => 'video_progress', 'watched_percent' => 50,
+        ])->assertOk()->assertJson(['ok' => true, 'status' => 'in_progress', 'watched_percent' => 50, 'threshold' => 75]);
+        $this->assertDatabaseHas('activity_section_progress', [
+            'user_id' => $patient->id, 'child_id' => $child->id, 'activity_id' => $activity->id,
+            'activity_section_id' => $section->id, 'watched_percent' => 50, 'status' => 'not_started',
+        ]);
+
+        $this->postJson(route('dashboard.progress.section.track', [$activity, $section]), [
+            'child_id' => $child->id, 'method' => 'video_progress', 'watched_percent' => 75,
+        ])->assertOk()->assertJson([
+            'ok' => true, 'status' => 'completed', 'method' => 'video_threshold', 'watched_percent' => 75, 'threshold' => 75,
+        ]);
+        $this->assertDatabaseHas('activity_section_progress', [
+            'user_id' => $patient->id, 'child_id' => $child->id, 'activity_id' => $activity->id,
+            'activity_section_id' => $section->id, 'watched_percent' => 75, 'status' => 'completed',
+        ]);
     }
 
     public function test_admin_sends_one_audited_in_app_notification_to_the_selected_audience(): void
