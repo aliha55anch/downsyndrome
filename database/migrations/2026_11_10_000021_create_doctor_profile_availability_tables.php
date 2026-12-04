@@ -77,8 +77,8 @@ return new class extends Migration
             $table->foreignId('doctor_profile_id')->constrained()->cascadeOnDelete();
             $table->string('type', 24)->default('leave');
             $table->string('label', 150)->nullable();
-            $table->timestamp('starts_at');
-            $table->timestamp('ends_at');
+            $table->dateTime('starts_at');
+            $table->dateTime('ends_at');
             $table->boolean('all_day')->default(false);
             $table->string('timezone', 64);
             $table->timestamps();

@@ -15,8 +15,8 @@ return new class extends Migration
             $table->foreignId('consultation_option_id')->nullable()->constrained('doctor_consultation_options')->nullOnDelete();
             $table->string('consultation_type', 20);
             $table->unsignedSmallInteger('duration_minutes');
-            $table->timestamp('starts_at');
-            $table->timestamp('ends_at');
+            $table->dateTime('starts_at');
+            $table->dateTime('ends_at');
             $table->string('timezone', 64);
             $table->unsignedBigInteger('amount_minor')->default(0);
             $table->char('currency', 3);

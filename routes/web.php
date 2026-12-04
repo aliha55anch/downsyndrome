@@ -6,6 +6,7 @@ use App\Http\Controllers\ActivityProgressController;
 use App\Http\Controllers\ActivityResourceController;
 use App\Http\Controllers\Admin\ActivityController as AdminActivityController;
 use App\Http\Controllers\Admin\ActivityLessonController;
+use App\Http\Controllers\Admin\ActivityCategoryController;
 use App\Http\Controllers\Admin\ActivitySectionController;
 use App\Http\Controllers\Admin\AppointmentManagementController;
 use App\Http\Controllers\Admin\ConsultationRequestController as AdminConsultationRequestController;
@@ -49,7 +50,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('home', [
         'ageGroups' => \App\Models\Activity::AGE_GROUPS,
-        'areas' => \App\Models\Activity::DEVELOPMENT_AREAS,
+        'areas' => \App\Models\ActivityCategory::query()->orderBy('name')->pluck('name')->all(),
         'featured' => \App\Models\Activity::published()->latest('published_at')->limit(3)
             ->get(['id', 'title', 'short_description', 'age_group', 'development_area', 'estimated_minutes', 'featured_image_path', 'published_at', 'status']),
     ]);
@@ -318,6 +319,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
     // Activities (the module itself is unchanged; only its access gate is shared).
     Route::middleware('permission:activities')->group(function (): void {
         Route::resource('activities', AdminActivityController::class)->except(['show']);
+        Route::get('/activity-categories', [ActivityCategoryController::class, 'index'])->name('activity-categories.index');
+        Route::post('/activity-categories', [ActivityCategoryController::class, 'store'])->name('activity-categories.store');
+        Route::put('/activity-categories/{activityCategory}', [ActivityCategoryController::class, 'update'])->name('activity-categories.update');
+        Route::delete('/activity-categories/{activityCategory}', [ActivityCategoryController::class, 'destroy'])->name('activity-categories.destroy');
         Route::get('/activities/{activity}/preview', [AdminActivityController::class, 'preview'])->name('activities.preview');
         Route::post('/activities/{activity}/publication', [AdminActivityController::class, 'publication'])->name('activities.publication');
         Route::get('/activities/{activity}/icon', [AdminActivityController::class, 'icon'])->name('activities.icon');

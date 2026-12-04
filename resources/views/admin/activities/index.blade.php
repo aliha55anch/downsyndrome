@@ -5,7 +5,7 @@
 @section('content')
 <div class="page-title admin-dashboard-heading admin-activities-heading">
     <div><span class="eyebrow">Learning library</span><h1>Manage activities</h1><p>Create, edit, publish, or remove learning activities.</p></div>
-    <a class="btn btn-blue" href="{{ route('admin.activities.create') }}">Create activity <span aria-hidden="true">+</span></a>
+    <div class="btn-row"><a class="btn btn-outline" href="{{ route('admin.activity-categories.index') }}">Manage categories</a><a class="btn btn-blue" href="{{ route('admin.activities.create') }}">Create activity <span aria-hidden="true">+</span></a></div>
 </div>
 
 <form method="GET" class="filter-bar" action="{{ route('admin.activities.index') }}">

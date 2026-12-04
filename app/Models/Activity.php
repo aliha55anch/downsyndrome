@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Activity extends Model
 {
@@ -41,6 +42,7 @@ class Activity extends Model
         'min_age',
         'max_age',
         'development_area',
+        'category_id',
         'difficulty',
         'estimated_minutes',
         'materials',
@@ -82,6 +84,11 @@ class Activity extends Model
     public function sections(): HasMany
     {
         return $this->hasMany(ActivitySection::class)->orderBy('position');
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(ActivityCategory::class, 'category_id');
     }
 
     public function lessons(): HasMany

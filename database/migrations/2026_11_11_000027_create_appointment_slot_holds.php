@@ -15,12 +15,12 @@ return new class extends Migration
             $table->foreignId('consultation_option_id')->constrained('doctor_consultation_options')->cascadeOnDelete();
             $table->string('hold_token', 36)->unique();
             $table->string('idempotency_key', 64);
-            $table->timestamp('starts_at');
-            $table->timestamp('ends_at');
+            $table->dateTime('starts_at');
+            $table->dateTime('ends_at');
             $table->string('timezone', 64);
             $table->string('slot_lock_key', 110)->nullable()->unique();
             $table->string('status', 20)->default('held')->index();
-            $table->timestamp('expires_at')->index();
+            $table->dateTime('expires_at')->index();
             $table->timestamps();
             $table->unique(['patient_user_id', 'idempotency_key'], 'appointment_slot_hold_patient_idem_unique');
             $table->index(['doctor_profile_id', 'status', 'starts_at', 'ends_at'], 'appointment_slot_hold_doctor_status_idx');

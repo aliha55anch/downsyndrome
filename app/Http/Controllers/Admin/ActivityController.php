@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
+use App\Models\ActivityCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -34,7 +35,8 @@ class ActivityController extends Controller
         return view('admin.activities.index', [
             'activities' => $activities,
             'ageGroups' => Activity::AGE_GROUPS,
-            'developmentAreas' => Activity::DEVELOPMENT_AREAS,
+            'developmentAreas' => ActivityCategory::query()->orderBy('name')->pluck('name')->all(),
+            'categories' => ActivityCategory::query()->orderBy('name')->get(),
             'statuses' => Activity::STATUSES,
         ]);
     }
@@ -119,7 +121,8 @@ class ActivityController extends Controller
         return [
             'activity' => $activity,
             'ageGroups' => Activity::AGE_GROUPS,
-            'developmentAreas' => Activity::DEVELOPMENT_AREAS,
+            'developmentAreas' => ActivityCategory::query()->orderBy('name')->pluck('name')->all(),
+            'categories' => ActivityCategory::query()->orderBy('name')->get(),
             'statuses' => Activity::STATUSES,
         ];
     }
@@ -133,9 +136,10 @@ class ActivityController extends Controller
             'short_description' => ['required', 'string', 'max:500'],
             'detailed_description' => ['nullable', 'string', 'max:10000'],
             'age_group' => ['required', 'in:'.implode(',', Activity::AGE_GROUPS)],
-            'min_age' => ['nullable', 'integer', 'min:0', 'max:100'],
-            'max_age' => ['nullable', 'integer', 'min:0', 'max:100', 'gte:min_age'],
-            'development_area' => ['required', 'in:'.implode(',', Activity::DEVELOPMENT_AREAS)],
+            'min_age' => ['required', 'integer', 'min:0', 'max:100'],
+            'max_age' => ['required', 'integer', 'min:0', 'max:100', 'gte:min_age'],
+            'category_id' => ['required', 'string'],
+            'category_name' => ['required_if:category_id,other', 'nullable', 'string', 'max:255'],
             'difficulty' => ['nullable', 'string', 'max:50'],
             'estimated_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
             'materials' => ['nullable', 'string', 'max:10000'],
@@ -147,9 +151,6 @@ class ActivityController extends Controller
             'reviewer_name' => ['nullable', 'string', 'max:255'],
             'status' => ['required', 'in:'.implode(',', Activity::STATUSES)],
             'save_action' => ['nullable', 'in:draft,published'],
-            'youtube_url' => ['nullable', 'url', 'max:2048'],
-            'activity_video' => ['nullable', 'file', 'mimes:mp4,webm,ogv,ogg', 'max:51200'],
-            'remove_activity_video' => ['nullable', 'boolean'],
             'content_blocks' => ['nullable', 'json', 'max:50000'],
             'slides_json' => ['nullable', 'json', 'max:50000'],
             'featured_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
@@ -157,9 +158,10 @@ class ActivityController extends Controller
             'pdf' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
         ]);
 
-        if (! empty($validated['youtube_url'])) {
-            $validated['youtube_url'] = $this->youtubeEmbedUrl($validated['youtube_url']);
-        }
+        $category = $this->resolveCategory($validated['category_id'], $validated['category_name'] ?? null);
+        $validated['category_id'] = $category->id;
+        $validated['development_area'] = $category->name;
+        unset($validated['category_name']);
 
         $blocks = $this->decodeBlocks($validated['content_blocks'] ?? null);
         $slides = $this->decodeSlides($validated['slides_json'] ?? null);
@@ -175,13 +177,8 @@ class ActivityController extends Controller
             throw \Illuminate\Validation\ValidationException::withMessages(['min_age' => 'Enter both minimum and maximum ages.']);
         }
 
-        if (! empty($validated['youtube_url']) && $request->hasFile('activity_video')) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['activity_video' => 'Choose a video upload or a YouTube link, not both.']);
-        }
-
         $removeActivityIcon = (bool) ($validated['remove_activity_icon'] ?? false);
-        $removeActivityVideo = (bool) ($validated['remove_activity_video'] ?? false);
-        unset($validated['featured_image'], $validated['pptx'], $validated['pdf'], $validated['activity_video'], $validated['remove_activity_video'], $validated['activity_icon'], $validated['remove_activity_icon'], $validated['content_blocks'], $validated['slides_json'], $validated['save_action']);
+        unset($validated['featured_image'], $validated['pptx'], $validated['pdf'], $validated['activity_icon'], $validated['remove_activity_icon'], $validated['content_blocks'], $validated['slides_json'], $validated['save_action']);
         $validated['content_blocks'] = $blocks;
         $validated['published_at'] = $validated['status'] === Activity::STATUS_PUBLISHED
             ? ($activity->published_at ?? now())
@@ -194,14 +191,6 @@ class ActivityController extends Controller
                 }
                 $validated[$column] = $request->file($input)->store('activities', 'local');
             }
-        }
-
-        if ($request->hasFile('activity_video')) {
-            if ($activity->video_path) Storage::disk('local')->delete($activity->video_path);
-            $validated['video_path'] = $request->file('activity_video')->store('activity-videos', 'local');
-        } elseif (($removeActivityVideo || ! empty($validated['youtube_url'])) && $activity->video_path) {
-            Storage::disk('local')->delete($activity->video_path);
-            $validated['video_path'] = null;
         }
 
         if ($request->hasFile('activity_icon')) {
@@ -224,7 +213,8 @@ class ActivityController extends Controller
             'age_group' => ['required', 'in:'.implode(',', Activity::AGE_GROUPS)],
             'min_age' => ['required', 'integer', 'min:0', 'max:100'],
             'max_age' => ['required', 'integer', 'min:0', 'max:100', 'gte:min_age'],
-            'development_area' => ['required', 'in:'.implode(',', Activity::DEVELOPMENT_AREAS)],
+            'category_id' => ['required', 'string'],
+            'category_name' => ['required_if:category_id,other', 'nullable', 'string', 'max:255'],
             'short_description' => ['required', 'string', 'max:500'],
             'youtube_url' => ['nullable', 'url', 'max:2048'],
             'activity_video' => ['nullable', 'file', 'mimes:mp4,webm,ogv,ogg', 'max:51200'],
@@ -238,6 +228,11 @@ class ActivityController extends Controller
         if (! empty($validated['youtube_url'])) {
             $validated['youtube_url'] = $this->youtubeEmbedUrl($validated['youtube_url']);
         }
+
+        $category = $this->resolveCategory($validated['category_id'], $validated['category_name'] ?? null);
+        $validated['category_id'] = $category->id;
+        $validated['development_area'] = $category->name;
+        unset($validated['category_name']);
 
         $removeIcon = (bool) ($validated['remove_activity_icon'] ?? false);
         $removeVideo = (bool) ($validated['remove_activity_video'] ?? false);
@@ -261,6 +256,26 @@ class ActivityController extends Controller
         }
 
         $activity->save();
+    }
+
+    private function resolveCategory(string $categoryId, ?string $customName): ActivityCategory
+    {
+        if ($categoryId !== 'other') {
+            $category = ActivityCategory::query()->find((int) $categoryId);
+            if ($category) {
+                return $category;
+            }
+            throw \Illuminate\Validation\ValidationException::withMessages(['category_id' => 'Choose a valid category.']);
+        }
+
+        $name = trim((string) $customName);
+        if ($name === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages(['category_name' => 'Enter a custom category name.']);
+        }
+        return ActivityCategory::firstOrCreate(
+            ['normalized_name' => Str::lower($name)],
+            ['name' => $name, 'is_predefined' => false]
+        );
     }
 
     private function decodeBlocks(?string $json): array

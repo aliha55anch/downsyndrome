@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Activity;
+use App\Models\ActivityCategory;
 use App\Models\ActivitySectionProgress;
 use App\Models\ActivityLessonProgress;
 use App\Models\ActivityProgress;
@@ -69,7 +70,7 @@ class ActivityController extends Controller
             'activities' => $activities,
             'totalActivities' => $totalActivities,
             'ageGroups' => Activity::AGE_GROUPS,
-            'developmentAreas' => Activity::DEVELOPMENT_AREAS,
+            'developmentAreas' => ActivityCategory::query()->orderBy('name')->pluck('name')->all(),
             'filters' => request()->only(['search', 'age_group', 'development_area']),
             'children' => $children ?? collect(),
             'selectedChild' => $selectedChild,

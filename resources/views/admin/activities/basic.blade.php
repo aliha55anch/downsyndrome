@@ -40,25 +40,21 @@
             <input type="number" id="max_age" name="max_age" min="0" max="100" required value="{{ old('max_age') }}">
         </div>
         <div>
-            <label for="development_area">Development area</label>
-            <select id="development_area" name="development_area" required>
-                @foreach($developmentAreas as $value)
-                    <option value="{{ $value }}" @selected(old('development_area') === $value)>{{ $value }}</option>
+            <label for="category_id">Activity category</label>
+            <select id="category_id" name="category_id" required data-category-select>
+                <option value="">Choose a category</option>
+                @foreach($categories as $category)
+                    <option value="{{ $category->id }}" @selected(old('category_id') == $category->id)>{{ $category->name }}</option>
                 @endforeach
+                <option value="other" @selected(old('category_id') === 'other')>Other</option>
             </select>
+            <label for="category-name" data-category-label @if(old('category_id') !== 'other') hidden @endif>Custom category name</label>
+            <input id="category-name" name="category_name" maxlength="255" value="{{ old('category_name') }}" placeholder="Enter a custom category" data-category-name @if(old('category_id') !== 'other') hidden @endif>
         </div>
     </div>
 
     <label for="short_description">Short description</label>
     <textarea id="short_description" name="short_description" maxlength="500" required>{{ old('short_description') }}</textarea>
-
-    <fieldset class="activity-video-fields">
-        <legend>Activity video <span class="hint">Optional: add one video upload or a YouTube link</span></legend>
-        <label for="activity_video">Upload video <span class="hint">MP4, WebM, or OGG; maximum 50 MB</span></label>
-        <input type="file" id="activity_video" name="activity_video" accept="video/mp4,video/webm,video/ogg,.ogv">
-        <label for="youtube_url">Or paste a YouTube link</label>
-        <input type="url" id="youtube_url" name="youtube_url" value="{{ old('youtube_url') }}" placeholder="https://www.youtube.com/watch?v=…">
-    </fieldset>
 
     <input type="hidden" name="status" value="draft">
     <div class="btn-row">
@@ -82,6 +78,19 @@
             }
         });
     });
+    var category = form.querySelector('[data-category-select]');
+    var customCategory = form.querySelector('[data-category-name]');
+    var customCategoryLabel = form.querySelector('[data-category-label]');
+    if (category && customCategory) {
+        function updateCategoryField() {
+            var isOther = category.value === 'other';
+            customCategory.hidden = !isOther;
+            if (customCategoryLabel) customCategoryLabel.hidden = !isOther;
+            customCategory.required = isOther;
+        }
+        category.addEventListener('change', updateCategoryField);
+        updateCategoryField();
+    }
 })();
 </script>
 @endsection
