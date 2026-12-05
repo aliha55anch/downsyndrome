@@ -59,10 +59,7 @@ class AppointmentEmailDispatcher
                 ],
             ]);
 
-            $deliveryConfigured = config('mail.default') === 'resend'
-                ? filled(config('services.resend.api_key'))
-                : filled(config('services.google_apps_script.web_app_url')) && filled(config('services.google_apps_script.shared_secret'));
-            if ($deliveryConfigured) {
+            if (app(GoogleAppsScriptMailer::class)->isConfigured()) {
                 $claimed = AppointmentEmail::whereKey($message->id)->whereIn('status', ['pending', 'failed'])->update(['status' => 'queued', 'last_error' => null]);
                 if ($claimed) SendAppointmentEmail::dispatch($message->id)->afterCommit();
             } elseif ($message->wasRecentlyCreated) {

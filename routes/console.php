@@ -9,6 +9,7 @@ use App\Models\AppointmentSlotHold;
 use App\Models\DoctorAppointmentSlot;
 use App\Models\PaymentTransaction;
 use App\Services\AppointmentEmailDispatcher;
+use App\Services\GoogleAppsScriptMailer;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
@@ -62,9 +63,9 @@ Artisan::command('appointments:send-reminders', function (): void {
     $this->info('Appointment reminder scan complete.');
 })->purpose('Queue timezone-aware appointment reminders without duplicates');
 
-Artisan::command('appointments:dispatch-email-outbox', function (): void {
-    if (! config('services.google_apps_script.web_app_url') || ! config('services.google_apps_script.shared_secret')) {
-        $this->warn('Google Apps Script is not configured; email outboxes remain pending.');
+Artisan::command('appointments:dispatch-email-outbox', function (GoogleAppsScriptMailer $mailer): void {
+    if (! $mailer->isConfigured()) {
+        $this->warn('The selected email provider is not configured; email outboxes remain pending.');
 
         return;
     }

@@ -51,10 +51,7 @@ class ConsultationRequestEmailDispatcher
                 'snapshot' => $snapshot + ['recipient_role' => $user->id === $request->patient_user_id ? 'patient' : 'doctor'],
             ]);
 
-            $deliveryConfigured = config('mail.default') === 'resend'
-                ? filled(config('services.resend.api_key'))
-                : filled(config('services.google_apps_script.web_app_url')) && filled(config('services.google_apps_script.shared_secret'));
-            if ($deliveryConfigured) {
+            if (app(GoogleAppsScriptMailer::class)->isConfigured()) {
                 $claimed = ConsultationRequestEmail::whereKey($message->id)->whereIn('status', ['pending', 'failed'])->update(['status' => 'queued', 'last_error' => null]);
                 if ($claimed) SendConsultationRequestEmail::dispatch($message->id)->afterCommit();
             } elseif ($message->wasRecentlyCreated) {

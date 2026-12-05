@@ -13,6 +13,16 @@ use InvalidArgumentException;
 
 class GoogleAppsScriptMailer
 {
+    public function isConfigured(): bool
+    {
+        if (config('mail.default') === 'resend') {
+            return filled(config('services.resend.api_key'));
+        }
+
+        return filled(config('services.google_apps_script.web_app_url'))
+            && filled(config('services.google_apps_script.shared_secret'));
+    }
+
     public function sendAppointmentMessage(AppointmentEmail $message): bool
     {
         $message->loadMissing(['appointment.patient', 'appointment.doctorProfile.user', 'recipient']);

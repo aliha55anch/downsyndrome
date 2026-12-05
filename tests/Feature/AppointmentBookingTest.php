@@ -9,6 +9,7 @@ use App\Models\DoctorProfile;
 use App\Models\PaymentTransaction;
 use App\Models\PaymentWebhookEvent;
 use App\Models\User;
+use App\Jobs\SendAppointmentEmail;
 use App\Services\GoogleAppsScriptMailer;
 use App\Services\PaymentService;
 use App\Services\SafepayPaymentGateway;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -168,8 +170,9 @@ class AppointmentBookingTest extends TestCase
             'payer_user_id' => $this->patient->id, 'provider' => 'safepay', 'status' => PaymentTransaction::PAID,
             'amount_minor' => 250000, 'currency' => 'PKR', 'idempotency_key' => (string) Str::uuid(), 'provider_reference' => 'refund-tracker', 'paid_at' => now(),
         ]);
-        $send = function (string $eventId, int|float $amount) {
-            $body = json_encode(['token' => $eventId, 'type' => 'payment.refunded', 'data' => ['tracker' => 'refund-tracker', 'refund_amount' => $amount, 'currency' => 'PKR', 'refunded_at' => now()->toIso8601String()]], JSON_THROW_ON_ERROR);
+        $refundedAt = now()->toIso8601String();
+        $send = function (string $eventId, int|float $amount) use ($refundedAt) {
+            $body = json_encode(['token' => $eventId, 'type' => 'payment.refunded', 'data' => ['tracker' => 'refund-tracker', 'refund_amount' => $amount, 'currency' => 'PKR', 'refunded_at' => $refundedAt]], JSON_THROW_ON_ERROR);
 
             return $this->call('POST', route('webhooks.safepay'), [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SFPY_SIGNATURE' => hash_hmac('sha512', $body, 'test-webhook-secret')], $body);
         };
@@ -764,6 +767,35 @@ class AppointmentBookingTest extends TestCase
             'status' => 'pending',
         ]);
         Http::assertNothingSent();
+    }
+
+    public function test_scheduled_email_outbox_retries_pending_messages_when_resend_is_configured(): void
+    {
+        config([
+            'mail.default' => 'resend',
+            'services.resend.api_key' => 'local-test-api-key',
+            'services.google_apps_script.web_app_url' => null,
+            'services.google_apps_script.shared_secret' => null,
+        ]);
+        Queue::fake();
+        $start = CarbonImmutable::now('Asia/Karachi')->addDays(3)->setTime(10, 0);
+        $appointment = Appointment::create([
+            'patient_user_id' => $this->patient->id, 'doctor_profile_id' => $this->profile->id,
+            'consultation_type' => 'online', 'duration_minutes' => 30, 'starts_at' => $start->utc(),
+            'ends_at' => $start->addMinutes(30)->utc(), 'timezone' => 'Asia/Karachi', 'amount_minor' => 0,
+            'currency' => 'PKR', 'status' => Appointment::CONFIRMED, 'idempotency_key' => (string) Str::uuid(),
+        ]);
+        $outbox = $appointment->emailOutbox()->create([
+            'recipient_user_id' => $this->patient->id,
+            'event_key' => 'appointment:'.$appointment->id.':appointment_confirmed:user:'.$this->patient->id,
+            'email_type' => 'appointment_confirmed', 'status' => 'pending',
+            'snapshot' => ['appointment_reference' => 'LS-APT-'.$appointment->id],
+        ]);
+
+        Artisan::call('appointments:dispatch-email-outbox');
+
+        Queue::assertPushed(SendAppointmentEmail::class, fn (SendAppointmentEmail $job): bool => $job->outboxId === $outbox->id);
+        $this->assertSame('queued', $outbox->fresh()->status);
     }
 
     public function test_resend_mailer_sends_appointment_email_through_laravel_mail_transport(): void

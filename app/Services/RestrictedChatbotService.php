@@ -123,11 +123,11 @@ PROMPT;
     {
         return preg_match('/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i', $question) === 1
             || preg_match('/(?:\+?\d[\d\s().-]{7,}\d)/', $question) === 1
-            || preg_match('/\b(?:my|our)\s+(?:child|son|daughter|kid|baby)\b.{0,80}\b(?:name|named|called|age|aged|diagnos\w*|symptom\w*|appointment|progress|medical|health record)\b/i', $question) === 1
-            || preg_match('/\b(?:my|our)\s+(?:child|son|daughter|kid|baby)\b.{0,50}\b(?:has|with)\s+(?:down syndrome|trisomy 21|a medical|a health)\b/i', $question) === 1
-            || preg_match('/\b(?:my|our)\s+(?:child|son|daughter|kid|baby)\b.{0,35}\b\d{1,2}\s*(?:years?|months?)\b/i', $question) === 1
-            || preg_match('/\b(?:my|My|our|Our)\s+(?:child|son|daughter|kid|baby)\s+(?:is|named|called)\s+[A-Z][a-z]{2,}/', $question) === 1
-            || preg_match('/\b(?:my|our)\s+\d{1,2}\s*[- ]?year[- ]old\b/i', $question) === 1;
+            || preg_match('/\b(?:my|our|his|her|their)\s+(?:child|son|daughter|kid|baby|little one)\b/i', $question) === 1
+            || preg_match('/\b(?:my|our)\s+\d{1,2}\s*[- ]?year[- ]old\b/i', $question) === 1
+            || preg_match('/\b(?!(?:Down|Little|Steps|How|This|What|Where|When|Why|Can|Could|Would|Do|Does|Did|The|A|An|It|We|I|You|My|Our|Their|His|Her)\b)[A-Z][a-z]{2,}(?:[’\']s)?\s+(?:has|is|was|needs|will|can|should|uses?|takes?|attends?|age|appointment|progress|activities?)\b/', $question) === 1
+            || preg_match('/\b(?:Can|Could|Does|Did|Will|Would|Should)\s+[A-Z][a-z]{2,}(?:[’\']s)?\b/', $question) === 1
+            || preg_match('/\b\d{1,2}\s*[- ]?year[- ]old\s+[A-Z][a-z]{2,}\b/', $question) === 1;
     }
 
     private function containsUnsafeMedicalAdvice(string $answer): bool

@@ -84,6 +84,8 @@ class SupportChatbotTest extends TestCase
             ->assertOk()->assertJsonPath('message', "For privacy, please don't share a child's name, health details, appointment information, or other identifying details here. I can help with general questions about Little Steps and its published resources.");
         $this->postJson(route('chatbot.message'), ['message' => 'My son is Ahmed. What activities can he do?'])
             ->assertOk()->assertJsonPath('message', "For privacy, please don't share a child's name, health details, appointment information, or other identifying details here. I can help with general questions about Little Steps and its published resources.");
+        $this->postJson(route('chatbot.message'), ['message' => 'Ahmed has an appointment tomorrow. Which activities are helpful?'])
+            ->assertOk()->assertJsonPath('message', "For privacy, please don't share a child's name, health details, appointment information, or other identifying details here. I can help with general questions about Little Steps and its published resources.");
 
         Http::assertNothingSent();
     }
