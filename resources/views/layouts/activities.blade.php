@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/activities.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/support-chatbot.css') }}">
 </head>
 <body class="activity-page">
     <header class="navbar activity-navbar">
@@ -114,5 +115,7 @@
     </script>
     @stack('scripts')
 <script src="{{ asset('assets/js/ui.js') }}" defer></script>
+@include('partials.support-chatbot')
+<script src="{{ asset('assets/js/support-chatbot.js') }}" defer></script>
 </body>
 </html>

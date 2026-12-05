@@ -7,6 +7,7 @@
     <title>@yield('title', 'Little Steps') | Little Steps</title>
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/support-chatbot.css') }}">
     @stack('styles')
 </head>
 <body class="public-page @yield('body_class')">
@@ -108,5 +109,7 @@
     </script>
     @stack('scripts')
 <script src="{{ asset('assets/js/ui.js') }}" defer></script>
+@include('partials.support-chatbot')
+<script src="{{ asset('assets/js/support-chatbot.js') }}" defer></script>
 </body>
 </html>

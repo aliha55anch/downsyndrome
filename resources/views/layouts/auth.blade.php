@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/auth.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/support-chatbot.css') }}">
 </head>
 <body class="auth-page">
     <header class="navbar auth-navbar">
@@ -153,5 +154,7 @@
         });
     </script>
 <script src="{{ asset('assets/js/ui.js') }}" defer></script>
+@include('partials.support-chatbot')
+<script src="{{ asset('assets/js/support-chatbot.js') }}" defer></script>
 </body>
 </html>

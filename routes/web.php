@@ -41,6 +41,7 @@ use App\Http\Controllers\ParentDashboardController;
 use App\Http\Controllers\ParentProfileController;
 use App\Http\Controllers\PublicDoctorController;
 use App\Http\Controllers\SafepayWebhookController;
+use App\Http\Controllers\SupportChatbotController;
 use App\Http\Controllers\SettingsController;
 use App\Models\User;
 use Illuminate\Notifications\DatabaseNotification;
@@ -62,6 +63,10 @@ Route::get('/api/health', function () {
         'service' => config('app.name'),
     ]);
 }); 
+
+Route::post('/support-chatbot/message', SupportChatbotController::class)
+    ->middleware('throttle:6,1')
+    ->name('chatbot.message');
 
 Route::get('/api/session', function () {
     if (! Auth::check()) {
