@@ -19,6 +19,18 @@ return [
             'timeout' => null,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
+        // Resend's supported SMTP endpoint uses the API key as its password.
+        'resend' => [
+            'transport' => 'smtp',
+            'scheme' => 'smtps',
+            'url' => null,
+            'host' => env('RESEND_SMTP_HOST', 'smtp.resend.com'),
+            'port' => (int) env('RESEND_SMTP_PORT', 465),
+            'username' => env('RESEND_SMTP_USERNAME', 'resend'),
+            'password' => env('RESEND_API_KEY'),
+            'timeout' => 30,
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+        ],
         'array' => [
             'transport' => 'array',
         ],

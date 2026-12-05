@@ -130,7 +130,7 @@ class UserManagementController extends Controller
         $admin->sendEmailVerificationNotification();
 
         return redirect()->route('admin.users.show', $admin)
-            ->with('status', 'Administrator account created. A verification link has been sent to '.$admin->email.'.');
+            ->with('status', 'Administrator account created. A verification email request was submitted to '.$admin->email.'.');
     }
 
     public function updateAdminPassword(Request $request, User $user): RedirectResponse

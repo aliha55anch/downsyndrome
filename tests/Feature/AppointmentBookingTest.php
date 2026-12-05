@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -736,7 +737,98 @@ class AppointmentBookingTest extends TestCase
             && $request['signature'] === hash_hmac('sha256', $request['payload'], 'local-test-signing-secret')
             && json_decode($request['payload'], true)['to'] === $this->patient->email
             && str_contains(json_decode($request['payload'], true)['html'], 'LS-APT-'.$appointment->id));
-        $this->assertSame('sent', $outbox->fresh()->status);
+        $this->assertSame('accepted', $outbox->fresh()->status);
+    }
+
+    public function test_resend_outbox_stays_pending_when_api_key_is_missing(): void
+    {
+        config([
+            'mail.default' => 'resend',
+            'services.resend.api_key' => null,
+            'services.google_apps_script.web_app_url' => 'https://script.google.com/macros/s/test-deployment/exec',
+            'services.google_apps_script.shared_secret' => 'local-test-signing-secret',
+        ]);
+        $start = CarbonImmutable::now('Asia/Karachi')->addDays(3)->setTime(10, 0);
+        $appointment = Appointment::create([
+            'patient_user_id' => $this->patient->id, 'doctor_profile_id' => $this->profile->id,
+            'consultation_type' => 'online', 'duration_minutes' => 30, 'starts_at' => $start->utc(),
+            'ends_at' => $start->addMinutes(30)->utc(), 'timezone' => 'Asia/Karachi', 'amount_minor' => 0,
+            'currency' => 'PKR', 'status' => Appointment::CONFIRMED, 'idempotency_key' => (string) Str::uuid(),
+        ]);
+
+        app(\App\Services\AppointmentEmailDispatcher::class)->dispatch($appointment, 'appointment_confirmed', [$this->patient]);
+
+        $this->assertDatabaseHas('appointment_email_outbox', [
+            'appointment_id' => $appointment->id,
+            'recipient_user_id' => $this->patient->id,
+            'status' => 'pending',
+        ]);
+        Http::assertNothingSent();
+    }
+
+    public function test_resend_mailer_sends_appointment_email_through_laravel_mail_transport(): void
+    {
+        config([
+            'mail.default' => 'resend',
+            'mail.mailers.resend.transport' => 'array',
+            'services.resend.api_key' => 'local-test-api-key',
+            'services.google_apps_script.web_app_url' => null,
+            'services.google_apps_script.shared_secret' => null,
+        ]);
+        Mail::purge('resend');
+        $start = CarbonImmutable::now('Asia/Karachi')->addDays(3)->setTime(10, 0);
+        $appointment = Appointment::create([
+            'patient_user_id' => $this->patient->id, 'doctor_profile_id' => $this->profile->id,
+            'consultation_type' => 'online', 'duration_minutes' => 30, 'starts_at' => $start->utc(),
+            'ends_at' => $start->addMinutes(30)->utc(), 'timezone' => 'Asia/Karachi', 'amount_minor' => 0,
+            'currency' => 'PKR', 'status' => Appointment::CONFIRMED, 'idempotency_key' => (string) Str::uuid(),
+        ]);
+        $outbox = $appointment->emailOutbox()->create([
+            'recipient_user_id' => $this->patient->id,
+            'event_key' => 'appointment:'.$appointment->id.':appointment_confirmed:user:'.$this->patient->id,
+            'email_type' => 'appointment_confirmed', 'status' => 'queued',
+            'snapshot' => ['appointment_reference' => 'LS-APT-'.$appointment->id],
+        ]);
+
+        $this->assertTrue(app(GoogleAppsScriptMailer::class)->sendAppointmentMessage($outbox));
+
+        $sent = Mail::mailer('resend')->getSymfonyTransport()->messages();
+        $this->assertCount(1, $sent);
+        $this->assertContains($this->patient->email, array_map(fn ($address) => $address->getAddress(), $sent->first()->getOriginalMessage()->getTo()));
+        $this->assertSame('accepted', $outbox->fresh()->status);
+    }
+
+    public function test_appointment_email_relay_failure_is_logged_and_throws(): void
+    {
+        config([
+            'services.google_apps_script.web_app_url' => 'https://script.google.com/macros/s/test-deployment/exec',
+            'services.google_apps_script.shared_secret' => 'local-test-signing-secret',
+        ]);
+        Http::fake(['https://script.google.com/macros/s/test-deployment/exec' => Http::response(['ok' => false], 503)]);
+        Log::spy();
+        $start = CarbonImmutable::now('Asia/Karachi')->addDays(3)->setTime(10, 0);
+        $appointment = Appointment::create([
+            'patient_user_id' => $this->patient->id, 'doctor_profile_id' => $this->profile->id,
+            'consultation_type' => 'online', 'duration_minutes' => 30, 'starts_at' => $start->utc(),
+            'ends_at' => $start->addMinutes(30)->utc(), 'timezone' => 'Asia/Karachi', 'amount_minor' => 0,
+            'currency' => 'PKR', 'status' => Appointment::CONFIRMED, 'idempotency_key' => (string) Str::uuid(),
+        ]);
+        $outbox = $appointment->emailOutbox()->create([
+            'recipient_user_id' => $this->patient->id,
+            'event_key' => 'appointment:'.$appointment->id.':appointment_confirmed:user:'.$this->patient->id,
+            'email_type' => 'appointment_confirmed', 'status' => 'queued',
+            'snapshot' => ['appointment_reference' => 'LS-APT-'.$appointment->id],
+        ]);
+
+        try {
+            app(GoogleAppsScriptMailer::class)->sendAppointmentMessage($outbox);
+            $this->fail('Expected a provider error when the email relay rejects the request.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('did not accept', $exception->getMessage());
+        }
+
+        $this->assertSame('queued', $outbox->fresh()->status);
+        Log::shouldHaveReceived('warning')->once();
     }
 
     private function makeUser(string $prefix, string $role): User

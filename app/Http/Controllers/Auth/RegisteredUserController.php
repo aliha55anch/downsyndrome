@@ -40,7 +40,7 @@ class RegisteredUserController extends Controller
 
         return redirect()->route('verification.notice')->with(
             'status',
-            'Your account was created. Please check your email and verify your address before continuing.'
+            'Your account was created and a verification email request was submitted. Check your inbox, or request a new link if it does not arrive.'
         );
     }
 }

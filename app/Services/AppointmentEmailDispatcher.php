@@ -59,11 +59,14 @@ class AppointmentEmailDispatcher
                 ],
             ]);
 
-            if (filled(config('services.google_apps_script.web_app_url')) && filled(config('services.google_apps_script.shared_secret'))) {
+            $deliveryConfigured = config('mail.default') === 'resend'
+                ? filled(config('services.resend.api_key'))
+                : filled(config('services.google_apps_script.web_app_url')) && filled(config('services.google_apps_script.shared_secret'));
+            if ($deliveryConfigured) {
                 $claimed = AppointmentEmail::whereKey($message->id)->whereIn('status', ['pending', 'failed'])->update(['status' => 'queued', 'last_error' => null]);
                 if ($claimed) SendAppointmentEmail::dispatch($message->id)->afterCommit();
             } elseif ($message->wasRecentlyCreated) {
-                Log::notice('Appointment email saved to the outbox; Google Apps Script setup is still required.', ['outbox_id' => $message->id]);
+                Log::notice('Appointment email saved to the outbox; selected email provider is not fully configured.', ['outbox_id' => $message->id]);
             }
         }
     }

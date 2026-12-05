@@ -8,6 +8,7 @@ use App\Models\ActivitySection;
 use App\Models\ActivityLesson;
 use App\Models\ActivityTrackingPreference;
 use App\Models\User;
+use App\Notifications\DoctorVerificationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
@@ -24,6 +25,23 @@ class DoctorVerificationTest extends TestCase
         parent::setUp();
         Mail::fake();
         Storage::fake('local');
+    }
+
+    public function test_doctor_verification_notice_has_branded_mail_and_in_app_channels(): void
+    {
+        $doctor = $this->makeUser('verification-mail@example.test', User::ROLE_PENDING_DOCTOR);
+        $notification = new DoctorVerificationNotification(
+            'Doctor verification: Approved',
+            'Your verified profile is active.',
+            route('doctor.dashboard'),
+        );
+
+        $this->assertSame(['database', 'mail'], $notification->via($doctor));
+        $mail = $notification->toMail($doctor);
+        $this->assertSame('Doctor verification: Approved · Little Steps', $mail->subject);
+        $this->assertSame('emails.action', $mail->view);
+        $this->assertSame('Your verified profile is active.', $mail->viewData['intro']);
+        $this->assertSame(route('doctor.dashboard'), $mail->viewData['actionUrl']);
     }
 
     public function test_parent_registration_still_creates_a_parent_and_doctor_application_cannot_assign_approved_role(): void

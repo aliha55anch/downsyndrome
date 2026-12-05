@@ -109,7 +109,7 @@ class AppointmentController extends Controller
         app(\App\Services\AppointmentMeetingService::class)->provision($appointment->fresh());
         $emails->dispatch($appointment->fresh(), 'appointment_rescheduled');
         $notifier->notify($appointment->fresh(), 'appointment_rescheduled', 'Appointment rescheduled', 'Your doctor rescheduled appointment LS-APT-'.$appointment->id.'.');
-        return back()->with('status', 'Appointment rescheduled and confirmation sent. Add a new meeting link if needed.');
+        return back()->with('status', 'Appointment rescheduled. Add a new meeting link if needed.');
     }
     public function index(Request $request): View
     {

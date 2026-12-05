@@ -8,6 +8,9 @@ return [
         'web_app_url' => env('GOOGLE_APPS_SCRIPT_WEB_APP_URL'),
         'shared_secret' => env('GOOGLE_APPS_SCRIPT_SHARED_SECRET'),
     ],
+    'resend' => [
+        'api_key' => env('RESEND_API_KEY'),
+    ],
     'appointments' => [
         'selection_hold_minutes' => (int) env('APPOINTMENT_SELECTION_HOLD_MINUTES', 10),
     ],

@@ -22,7 +22,7 @@ class SendAppointmentEmail implements ShouldQueue
     public function handle(GoogleAppsScriptMailer $mailer): void
     {
         $message = AppointmentEmail::find($this->outboxId);
-        if (! $message || $message->status === 'sent') {
+        if (! $message || in_array($message->status, ['accepted', 'sent'], true)) {
             return;
         }
         $message->increment('attempts');
@@ -31,7 +31,12 @@ class SendAppointmentEmail implements ShouldQueue
 
     public function failed(?\Throwable $exception): void
     {
-        AppointmentEmail::whereKey($this->outboxId)->where('status', '!=', 'sent')->update([
+        \Illuminate\Support\Facades\Log::error('Appointment email delivery failed after retries.', [
+            'outbox_id' => $this->outboxId,
+            'exception' => $exception ? get_class($exception) : null,
+            'error' => mb_substr($exception?->getMessage() ?? 'Email delivery failed.', 0, 500),
+        ]);
+        AppointmentEmail::whereKey($this->outboxId)->whereNotIn('status', ['accepted', 'sent'])->update([
             'status' => 'failed', 'last_error' => mb_substr($exception?->getMessage() ?? 'Email delivery failed.', 0, 2000), 'updated_at' => now(),
         ]);
     }

@@ -6,19 +6,17 @@ use App\Models\AppointmentEmail;
 use App\Models\ConsultationRequestEmail;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Mail\Message;
 use RuntimeException;
+use InvalidArgumentException;
 
 class GoogleAppsScriptMailer
 {
     public function sendAppointmentMessage(AppointmentEmail $message): bool
     {
-        $url = (string) config('services.google_apps_script.web_app_url');
-        $secret = (string) config('services.google_apps_script.shared_secret');
-        if ($url === '' || $secret === '') {
-            Log::notice('Appointment email remains in the outbox because Google Apps Script is not configured.', ['outbox_id' => $message->id]);
-            return false;
-        }
         $message->loadMissing(['appointment.patient', 'appointment.doctorProfile.user', 'recipient']);
+        $this->validateRecipient($message->recipient?->email, $message->id, 'appointment');
         $appointment = $message->appointment;
         $snapshot = $message->snapshot ?? [];
         $logoUrl = config('mail.logo_url');
@@ -36,27 +34,15 @@ class GoogleAppsScriptMailer
             'html' => $html,
             'text' => trim(preg_replace('/\\s+/', ' ', strip_tags($html)) ?? ''),
         ];
-        $payloadJson = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $response = Http::acceptJson()->asJson()->connectTimeout(8)->timeout(30)->post($url, [
-            'payload' => $payloadJson, 'signature' => hash_hmac('sha256', $payloadJson, $secret),
-        ]);
-        if (! $response->successful() || $response->json('ok') !== true) {
-            throw new RuntimeException('Google Apps Script did not accept the appointment email (HTTP '.$response->status().').');
-        }
-        $message->update(['status' => 'sent', 'sent_at' => now(), 'last_error' => null]);
+        $this->deliver($payload, $message->id, 'appointment');
+        $message->update(['status' => 'accepted', 'sent_at' => now(), 'last_error' => null]);
         return true;
     }
 
     public function sendConsultationRequestMessage(ConsultationRequestEmail $message): bool
     {
-        $url = (string) config('services.google_apps_script.web_app_url');
-        $secret = (string) config('services.google_apps_script.shared_secret');
-        if ($url === '' || $secret === '') {
-            Log::notice('Consultation request email remains in the outbox because Google Apps Script is not configured.', ['outbox_id' => $message->id]);
-            return false;
-        }
-
         $message->loadMissing(['consultationRequest.patient', 'consultationRequest.doctorProfile.user', 'recipient']);
+        $this->validateRecipient($message->recipient?->email, $message->id, 'consultation request');
         $snapshot = $message->snapshot ?? [];
         $logoUrl = config('mail.logo_url');
         if ($logoUrl && ! str_starts_with(strtolower((string) $logoUrl), 'https://')) $logoUrl = null;
@@ -75,15 +61,8 @@ class GoogleAppsScriptMailer
             'html' => $html,
             'text' => trim(preg_replace('/\\s+/', ' ', strip_tags($html)) ?? ''),
         ];
-        $payloadJson = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $response = Http::acceptJson()->asJson()->connectTimeout(8)->timeout(30)->post($url, [
-            'payload' => $payloadJson,
-            'signature' => hash_hmac('sha256', $payloadJson, $secret),
-        ]);
-        if (! $response->successful() || $response->json('ok') !== true) {
-            throw new RuntimeException('Google Apps Script did not accept the consultation request email (HTTP '.$response->status().').');
-        }
-        $message->update(['status' => 'sent', 'sent_at' => now(), 'last_error' => null]);
+        $this->deliver($payload, $message->id, 'consultation request');
+        $message->update(['status' => 'accepted', 'sent_at' => now(), 'last_error' => null]);
         return true;
     }
 
@@ -110,5 +89,62 @@ class GoogleAppsScriptMailer
             $type === 'meeting_link_added' => 'Your consultation link is ready',
             default => 'Little Steps appointment update',
         };
+    }
+
+    private function validateRecipient(?string $email, int $outboxId, string $messageType): void
+    {
+        if ($email !== null && filter_var($email, FILTER_VALIDATE_EMAIL)) return;
+
+        Log::warning('Email outbox recipient is missing or invalid.', ['outbox_id' => $outboxId, 'message_type' => $messageType]);
+        throw new InvalidArgumentException('The email recipient address is invalid.');
+    }
+
+    private function deliver(array $payload, int $outboxId, string $messageType): void
+    {
+        if (config('mail.default') === 'resend') {
+            if (! filled(config('services.resend.api_key'))) {
+                Log::error('Resend email is selected but its API key is missing.', ['outbox_id' => $outboxId]);
+                throw new RuntimeException('Resend email delivery is selected but RESEND_API_KEY is not configured.');
+            }
+
+            try {
+                Mail::send([], [], function (Message $message) use ($payload): void {
+                    $message->to($payload['to'])
+                        ->from(config('mail.from.address'), $payload['sender_name'])
+                        ->subject($payload['subject']);
+                    if (filled($payload['reply_to'] ?? null)) $message->replyTo($payload['reply_to']);
+                    $message->getSymfonyMessage()->html($payload['html'])->text($payload['text']);
+                });
+            } catch (\Throwable $exception) {
+                Log::warning('Resend SMTP rejected or failed an email request.', [
+                    'outbox_id' => $outboxId,
+                    'message_type' => $messageType,
+                    'exception' => get_class($exception),
+                ]);
+                throw $exception;
+            }
+
+            return;
+        }
+
+        $url = (string) config('services.google_apps_script.web_app_url');
+        $secret = (string) config('services.google_apps_script.shared_secret');
+        if ($url === '' || $secret === '') {
+            Log::error('Email delivery is not configured for the selected mailer.', ['outbox_id' => $outboxId, 'message_type' => $messageType]);
+            throw new RuntimeException('Configure Resend or Google Apps Script email delivery before sending outbox messages.');
+        }
+
+        $payloadJson = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $response = Http::acceptJson()->asJson()->connectTimeout(8)->timeout(30)->post($url, [
+            'payload' => $payloadJson,
+            'signature' => hash_hmac('sha256', $payloadJson, $secret),
+        ]);
+        if (! $response->successful() || $response->json('ok') !== true) {
+            Log::warning('Google Apps Script email relay did not accept a message.', [
+                'outbox_id' => $outboxId,
+                'http_status' => $response->status(),
+            ]);
+            throw new RuntimeException('The configured email relay did not accept the message (HTTP '.$response->status().').');
+        }
     }
 }

@@ -51,11 +51,14 @@ class ConsultationRequestEmailDispatcher
                 'snapshot' => $snapshot + ['recipient_role' => $user->id === $request->patient_user_id ? 'patient' : 'doctor'],
             ]);
 
-            if (filled(config('services.google_apps_script.web_app_url')) && filled(config('services.google_apps_script.shared_secret'))) {
+            $deliveryConfigured = config('mail.default') === 'resend'
+                ? filled(config('services.resend.api_key'))
+                : filled(config('services.google_apps_script.web_app_url')) && filled(config('services.google_apps_script.shared_secret'));
+            if ($deliveryConfigured) {
                 $claimed = ConsultationRequestEmail::whereKey($message->id)->whereIn('status', ['pending', 'failed'])->update(['status' => 'queued', 'last_error' => null]);
                 if ($claimed) SendConsultationRequestEmail::dispatch($message->id)->afterCommit();
             } elseif ($message->wasRecentlyCreated) {
-                Log::notice('Consultation request email saved to the outbox; Google Apps Script setup is still required.', ['outbox_id' => $message->id]);
+                Log::notice('Consultation request email saved to the outbox; selected email provider is not fully configured.', ['outbox_id' => $message->id]);
             }
         }
     }
