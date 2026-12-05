@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Appointment;
 use App\Models\AppointmentSlotHold;
+use App\Models\ConsultationRequest;
 use App\Models\DoctorProfile;
 use App\Models\PaymentTransaction;
+use App\Models\PaymentWebhookEvent;
 use App\Models\User;
 use App\Services\GoogleAppsScriptMailer;
 use App\Services\PaymentService;
@@ -15,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -111,6 +114,45 @@ class AppointmentBookingTest extends TestCase
         $this->assertDatabaseCount('payment_webhook_events', 0);
     }
 
+    public function test_safepay_retries_an_event_left_received_after_an_interrupted_attempt(): void
+    {
+        config(['services.safepay.webhook_secret' => 'test-webhook-secret']);
+        $start = CarbonImmutable::now('Asia/Karachi')->addDays(2)->setTime(11, 0);
+        $appointment = Appointment::create([
+            'patient_user_id' => $this->patient->id, 'doctor_profile_id' => $this->profile->id,
+            'consultation_type' => 'online', 'duration_minutes' => 30,
+            'starts_at' => $start->utc(), 'ends_at' => $start->addMinutes(30)->utc(),
+            'timezone' => 'Asia/Karachi', 'amount_minor' => 250000, 'currency' => 'PKR',
+            'status' => Appointment::PENDING_PAYMENT, 'hold_expires_at' => now('UTC')->addMinutes(50),
+            'slot_lock_key' => 'doctor:'.$this->profile->id.':'.$start->utc()->format('YmdHis'),
+            'idempotency_key' => (string) Str::uuid(),
+        ]);
+        $payment = $appointment->payments()->create([
+            'payer_user_id' => $this->patient->id, 'provider' => 'safepay', 'status' => PaymentTransaction::PENDING,
+            'amount_minor' => 250000, 'currency' => 'PKR', 'idempotency_key' => (string) Str::uuid(),
+            'provider_reference' => 'retry-tracker',
+        ]);
+        $payload = ['token' => 'retry-event-1', 'type' => 'payment.succeeded', 'data' => [
+            'tracker' => 'retry-tracker', 'amount' => 250000, 'currency' => 'PKR', 'success' => true,
+        ]];
+        $body = json_encode($payload, JSON_THROW_ON_ERROR);
+        PaymentWebhookEvent::create([
+            'provider' => 'safepay', 'event_id' => 'retry-event-1', 'event_type' => 'payment.succeeded',
+            'provider_reference' => 'retry-tracker', 'body_sha256' => hash('sha256', $body),
+            'processing_status' => 'received',
+        ]);
+        $headers = ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SFPY_SIGNATURE' => hash_hmac('sha512', $body, 'test-webhook-secret')];
+
+        $this->call('POST', route('webhooks.safepay'), [], [], [], $headers, $body)->assertOk();
+        $this->assertSame(PaymentTransaction::PAID, $payment->fresh()->status);
+        $this->assertSame(Appointment::CONFIRMED, $appointment->fresh()->status);
+        $this->assertDatabaseHas('payment_webhook_events', ['event_id' => 'retry-event-1', 'processing_status' => 'processed']);
+        $this->assertDatabaseCount('appointment_email_outbox', 2);
+
+        $this->call('POST', route('webhooks.safepay'), [], [], [], $headers, $body)->assertOk();
+        $this->assertDatabaseCount('appointment_email_outbox', 2);
+    }
+
     public function test_verified_safepay_refunds_are_recorded_once_and_full_refund_releases_booking(): void
     {
         config(['services.safepay.webhook_secret' => 'test-webhook-secret']);
@@ -125,11 +167,15 @@ class AppointmentBookingTest extends TestCase
             'payer_user_id' => $this->patient->id, 'provider' => 'safepay', 'status' => PaymentTransaction::PAID,
             'amount_minor' => 250000, 'currency' => 'PKR', 'idempotency_key' => (string) Str::uuid(), 'provider_reference' => 'refund-tracker', 'paid_at' => now(),
         ]);
-        $send = function (string $eventId, int $amount) {
+        $send = function (string $eventId, int|float $amount) {
             $body = json_encode(['token' => $eventId, 'type' => 'payment.refunded', 'data' => ['tracker' => 'refund-tracker', 'refund_amount' => $amount, 'currency' => 'PKR', 'refunded_at' => now()->toIso8601String()]], JSON_THROW_ON_ERROR);
 
             return $this->call('POST', route('webhooks.safepay'), [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SFPY_SIGNATURE' => hash_hmac('sha512', $body, 'test-webhook-secret')], $body);
         };
+        $send('refund-fractional', 100000.5)->assertOk();
+        $this->assertSame(PaymentTransaction::PAID, $payment->fresh()->status);
+        $this->assertDatabaseCount('payment_refunds', 0);
+        $this->assertDatabaseHas('payment_webhook_events', ['event_id' => 'refund-fractional', 'processing_status' => 'rejected']);
         $send('refund-partial-1', 100000)->assertOk();
         $send('refund-partial-1', 100000)->assertOk();
         $this->assertSame('partially_refunded', $payment->fresh()->status);
@@ -171,6 +217,127 @@ class AppointmentBookingTest extends TestCase
         $this->assertLessThanOrEqual(now('UTC')->timestamp, $appointment->fresh()->holdExpiresAtUtc()->timestamp);
         $this->assertDatabaseHas('appointment_events', ['appointment_id' => $appointment->id, 'event_type' => 'verified_payment_failed_slot_released']);
         $this->assertDatabaseHas('appointment_email_outbox', ['appointment_id' => $appointment->id, 'email_type' => 'payment_failed']);
+    }
+
+    public function test_signed_webhook_amount_or_currency_mismatch_cannot_confirm_an_appointment(): void
+    {
+        config(['services.safepay.webhook_secret' => 'test-webhook-secret']);
+        $start = CarbonImmutable::now('Asia/Karachi')->addDays(2)->setTime(11, 0);
+        $appointment = Appointment::create([
+            'patient_user_id' => $this->patient->id, 'doctor_profile_id' => $this->profile->id,
+            'consultation_type' => 'online', 'duration_minutes' => 30,
+            'starts_at' => $start->utc(), 'ends_at' => $start->addMinutes(30)->utc(),
+            'timezone' => 'Asia/Karachi', 'amount_minor' => 250000, 'currency' => 'PKR',
+            'status' => Appointment::PENDING_PAYMENT, 'hold_expires_at' => now('UTC')->addMinutes(50),
+            'slot_lock_key' => 'doctor:'.$this->profile->id.':'.$start->utc()->format('YmdHis'),
+            'idempotency_key' => (string) Str::uuid(),
+        ]);
+        $payment = $appointment->payments()->create([
+            'payer_user_id' => $this->patient->id, 'provider' => 'safepay', 'status' => PaymentTransaction::PENDING,
+            'amount_minor' => 250000, 'currency' => 'PKR', 'idempotency_key' => (string) Str::uuid(),
+            'provider_reference' => 'mismatch-tracker',
+        ]);
+        $send = function (string $eventId, int|float $amount, string $currency) {
+            $body = json_encode(['token' => $eventId, 'type' => 'payment.succeeded', 'data' => [
+                'tracker' => 'mismatch-tracker', 'amount' => $amount, 'currency' => $currency, 'success' => true,
+            ]], JSON_THROW_ON_ERROR);
+
+            return $this->call('POST', route('webhooks.safepay'), [], [], [], [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_SFPY_SIGNATURE' => hash_hmac('sha512', $body, 'test-webhook-secret'),
+            ], $body);
+        };
+
+        $send('mismatch-amount', 249999, 'PKR')->assertOk();
+        $send('mismatch-currency', 250000, 'USD')->assertOk();
+        $send('mismatch-fractional-amount', 250000.5, 'PKR')->assertOk();
+        $this->assertSame(PaymentTransaction::PENDING, $payment->fresh()->status);
+        $this->assertSame(Appointment::PENDING_PAYMENT, $appointment->fresh()->status);
+        $this->assertDatabaseHas('payment_webhook_events', ['event_id' => 'mismatch-amount', 'processing_status' => 'rejected', 'rejection_reason' => 'amount_or_currency_mismatch']);
+        $this->assertDatabaseHas('payment_webhook_events', ['event_id' => 'mismatch-currency', 'processing_status' => 'rejected', 'rejection_reason' => 'amount_or_currency_mismatch']);
+        $this->assertDatabaseHas('payment_webhook_events', ['event_id' => 'mismatch-fractional-amount', 'processing_status' => 'rejected', 'rejection_reason' => 'amount_or_currency_mismatch']);
+        $this->assertDatabaseCount('appointment_email_outbox', 0);
+    }
+
+    public function test_expiry_command_expires_pending_payment_records(): void
+    {
+        $start = CarbonImmutable::now('Asia/Karachi')->addDays(2)->setTime(11, 0);
+        $appointment = Appointment::create([
+            'patient_user_id' => $this->patient->id, 'doctor_profile_id' => $this->profile->id,
+            'consultation_type' => 'online', 'duration_minutes' => 30,
+            'starts_at' => $start->utc(), 'ends_at' => $start->addMinutes(30)->utc(),
+            'timezone' => 'Asia/Karachi', 'amount_minor' => 250000, 'currency' => 'PKR',
+            'status' => Appointment::PENDING_PAYMENT, 'hold_expires_at' => now('UTC')->subMinute(),
+            'slot_lock_key' => 'doctor:'.$this->profile->id.':'.$start->utc()->format('YmdHis'),
+            'idempotency_key' => (string) Str::uuid(),
+        ]);
+        $payment = $appointment->payments()->create([
+            'payer_user_id' => $this->patient->id, 'provider' => 'safepay', 'status' => PaymentTransaction::PENDING,
+            'amount_minor' => 250000, 'currency' => 'PKR', 'idempotency_key' => (string) Str::uuid(),
+            'expires_at' => now('UTC')->subMinute(),
+        ]);
+
+        Artisan::call('appointments:expire-pending');
+
+        $this->assertSame(Appointment::EXPIRED, $appointment->fresh()->status);
+        $this->assertSame(PaymentTransaction::EXPIRED, $payment->fresh()->status);
+        $this->assertNull($appointment->fresh()->slot_lock_key);
+        $this->assertDatabaseHas('appointment_events', ['appointment_id' => $appointment->id, 'event_type' => 'payment_hold_expired']);
+    }
+
+    public function test_shared_payment_service_settles_a_consultation_request_only_from_a_verified_webhook(): void
+    {
+        config([
+            'services.safepay.environment' => 'sandbox',
+            'services.safepay.production_enabled' => false,
+            'services.safepay.api_key' => 'sandbox-key',
+            'services.safepay.secret_key' => 'sandbox-secret',
+            'services.safepay.webhook_secret' => 'test-webhook-secret',
+        ]);
+        Http::fakeSequence()
+            ->push(['data' => ['tracker' => ['token' => 'track_consultation']]])
+            ->push(['data' => 'tbt-consultation']);
+        $this->profile->forceFill(['consultation_fee' => 2500])->save();
+
+        $this->actingAs($this->patient)->post(route('consultations.store', $this->profile), [
+            'consultation_type' => 'online',
+            'payment_choice' => 'pay_now',
+            'request_date' => now()->addDays(3)->toDateString(),
+            'patient_notes' => 'Please discuss speech therapy.',
+        ])->assertRedirect();
+
+        $request = ConsultationRequest::firstOrFail();
+        $payment = $request->payments()->firstOrFail();
+        $this->assertSame(250000, $payment->amount_minor);
+        $this->assertSame('PKR', $payment->currency);
+        $this->assertSame(PaymentTransaction::PENDING, $payment->status);
+        $this->assertSame(ConsultationRequest::PAYMENT_PENDING, $request->payment_status);
+        $this->assertSame('track_consultation', $payment->provider_reference);
+        $this->assertStringContainsString('/embedded?', $payment->checkout_url);
+
+        $this->actingAs($this->patient)->get(route('consultations.payment.return', $request))
+            ->assertRedirect(route('consultations.mine'))
+            ->assertSessionHas('status', 'Your consultation request is saved. We are waiting for Safepay to verify the payment.');
+        $this->assertSame(PaymentTransaction::PENDING, $payment->fresh()->status);
+        $this->assertSame(ConsultationRequest::PAYMENT_PENDING, $request->fresh()->payment_status);
+
+        $payload = ['token' => 'consultation-paid-event', 'type' => 'payment.succeeded', 'data' => [
+            'tracker' => 'track_consultation', 'amount' => 250000, 'currency' => 'PKR', 'success' => true,
+        ]];
+        $body = json_encode($payload, JSON_THROW_ON_ERROR);
+        $headers = [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_SFPY_SIGNATURE' => hash_hmac('sha512', $body, 'test-webhook-secret'),
+        ];
+        $this->call('POST', route('webhooks.safepay'), [], [], [], $headers, $body)->assertOk();
+        $this->assertSame(PaymentTransaction::PAID, $payment->fresh()->status);
+        $this->assertSame(ConsultationRequest::PAYMENT_PAID, $request->fresh()->payment_status);
+        $this->assertDatabaseHas('consultation_request_email_outbox', [
+            'consultation_request_id' => $request->id, 'email_type' => 'consultation_payment_succeeded',
+        ]);
+
+        $this->call('POST', route('webhooks.safepay'), [], [], [], $headers, $body)->assertOk();
+        $this->assertDatabaseCount('consultation_request_email_outbox', 4);
     }
 
     public function test_paid_booking_creates_one_pending_payment_and_redirects_to_hosted_checkout(): void

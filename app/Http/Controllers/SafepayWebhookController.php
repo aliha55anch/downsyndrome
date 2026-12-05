@@ -44,12 +44,21 @@ class SafepayWebhookController extends Controller
         } catch (\Illuminate\Database\UniqueConstraintViolationException) {
             return response('Already received', 200);
         }
-        if (! $event->wasRecentlyCreated) return response('Already received', 200);
+        if (! $event->wasRecentlyCreated) {
+            if (! hash_equals((string) $event->body_sha256, hash('sha256', $raw))) {
+                Log::warning('Safepay reused an event id with a different payload.', ['event_id' => $eventId]);
+                return response('Event payload mismatch', 400);
+            }
+            if ($event->processing_status !== 'received') return response('Already received', 200);
+        }
 
         $notice = null;
         $changedAppointment = null;
         $paidConsultationRequest = null;
         $result = DB::transaction(function () use ($event, $eventType, $tracker, $payload, &$notice, &$changedAppointment, &$paidConsultationRequest): string {
+            $event = PaymentWebhookEvent::whereKey($event->id)->lockForUpdate()->firstOrFail();
+            if ($event->processing_status !== 'received') return 'duplicate';
+
             if ($tracker === '') {
                 $event->update(['processing_status' => 'ignored', 'rejection_reason' => 'missing_tracker', 'processed_at' => now()]);
                 return 'ignored';
@@ -61,9 +70,11 @@ class SafepayWebhookController extends Controller
             }
             $amount = data_get($payload, 'data.amount');
             $currency = strtoupper((string) data_get($payload, 'data.currency', ''));
-            $success = $eventType === 'payment.succeeded' && (bool) data_get($payload, 'data.success', true);
+            $success = $eventType === 'payment.succeeded' && data_get($payload, 'data.success', true) === true;
             $hasAmountOrCurrency = $eventType !== 'payment.refunded' && ($amount !== null || $currency !== '');
-            if (($success || $hasAmountOrCurrency) && ((int) $amount !== $payment->amount_minor || $currency !== strtoupper($payment->currency))) {
+            $amountIsMinorInteger = is_int($amount) || (is_string($amount) && ctype_digit($amount));
+            if (($success || $hasAmountOrCurrency)
+                && (! $amountIsMinorInteger || (int) $amount !== $payment->amount_minor || $currency !== strtoupper($payment->currency))) {
                 $event->update(['processing_status' => 'rejected', 'rejection_reason' => 'amount_or_currency_mismatch', 'processed_at' => now()]);
                 Log::warning('Safepay webhook amount/currency mismatch.', ['event_id' => $event->event_id, 'payment_id' => $payment->id]);
                 return 'rejected';
@@ -98,10 +109,13 @@ class SafepayWebhookController extends Controller
             $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             $changedAppointment = $appointment;
             if ($eventType === 'payment.refunded') {
-                $refundAmount = (int) data_get($payload, 'data.refund_amount', 0);
+                $refundAmountValue = data_get($payload, 'data.refund_amount');
+                $refundAmountIsMinorInteger = is_int($refundAmountValue) || (is_string($refundAmountValue) && ctype_digit($refundAmountValue));
+                $refundAmount = $refundAmountIsMinorInteger ? (int) $refundAmountValue : 0;
                 $refundCurrency = strtoupper((string) data_get($payload, 'data.currency', ''));
                 $alreadyRefunded = (int) PaymentRefund::where('payment_transaction_id', $payment->id)->where('status', 'succeeded')->sum('amount_minor');
-                if ($payment->paid_at === null || $refundAmount < 1 || $refundCurrency !== strtoupper($payment->currency) || $alreadyRefunded + $refundAmount > $payment->amount_minor) {
+                if ($payment->paid_at === null || ! $refundAmountIsMinorInteger || $refundAmount < 1
+                    || $refundCurrency !== strtoupper($payment->currency) || $alreadyRefunded + $refundAmount > $payment->amount_minor) {
                     $event->update(['processing_status' => 'rejected', 'rejection_reason' => 'invalid_refund_amount_or_currency', 'processed_at' => now()]);
                     return 'rejected';
                 }
@@ -188,7 +202,7 @@ class SafepayWebhookController extends Controller
             }
             if (str_starts_with($notice, 'payment_refunded_')) $notifier->notify($changedAppointment, 'payment_refunded', 'Refund verified', 'Safepay confirmed a refund for appointment LS-APT-'.$changedAppointment->id.'.', true);
         }
-        return response($result, 200);
+        return response($result === 'duplicate' ? 'Already received' : $result, 200);
     }
 }
 
