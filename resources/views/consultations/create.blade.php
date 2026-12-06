@@ -58,7 +58,6 @@
                 <div class="pc-field">
                     <label for="consultation_type">Consultation type</label>
                     <select id="consultation_type" name="consultation_type" required>
-                        <option value="general" @selected(old('consultation_type')==='general')>General</option>
                         <option value="online" @selected(old('consultation_type')==='online')>Online</option>
                         <option value="in_person" @selected(old('consultation_type')==='in_person')>In person</option>
                     </select>

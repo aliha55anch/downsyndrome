@@ -154,17 +154,17 @@ class ActivitySectionManagementTest extends TestCase
             'content' => ['media_path' => 'activity-content/videos/practice.mp4'],
         ]);
 
-        $response = $this->get(route('activities.show', $activity))->assertOk()
-            ->assertSee('Getting started')->assertSee('Picture guide')->assertSee('Watch a demonstration')->assertSee('Practice video')
+        // One section per page, in order, with Previous / Next links between them.
+        $page = fn (int $number) => $this->get(route('activities.show', [$activity, 'section' => $number]))->assertOk();
+        $page(1)->assertSee('Getting started')->assertSee('Section 1 of 4')
             ->assertSee('<strong>Use bold</strong>', false)->assertSee('<em>gentle</em>', false)->assertSee('<u>underline</u>', false)
-            ->assertSee('https://example.test/guide.png')->assertSee('youtube-nocookie.com/embed/example-video')
-            ->assertSee('allowfullscreen', false)->assertSee(route('activities.section-media', [$activity, $activity->sections()->where('content_type', 'video')->first()]), false)
-            ->assertSee('controls', false)->assertDontSee('alert(1)', false)->assertDontSee('onerror', false);
-
-        $html = $response->getContent();
-        $this->assertTrue(strpos($html, 'Getting started') < strpos($html, 'Picture guide'));
-        $this->assertTrue(strpos($html, 'Picture guide') < strpos($html, 'Watch a demonstration'));
-        $this->assertTrue(strpos($html, 'Watch a demonstration') < strpos($html, 'Practice video'));
+            ->assertSee('rel="next"', false)->assertSee(route('activities.show', [$activity, 'section' => 2]), false)
+            ->assertDontSee('Picture guide')->assertDontSee('alert(1)', false)->assertDontSee('onerror', false);
+        $page(2)->assertSee('Picture guide')->assertSee('https://example.test/guide.png')->assertSee('rel="prev"', false);
+        $page(3)->assertSee('Watch a demonstration')->assertSee('youtube-nocookie.com/embed/example-video')->assertSee('allowfullscreen', false);
+        $page(4)->assertSee('Practice video')->assertSee('Section 4 of 4')
+            ->assertSee(route('activities.section-media', [$activity, $activity->sections()->where('content_type', 'video')->first()]), false)
+            ->assertSee('controls', false)->assertDontSee('rel="next"', false);
         $this->assertDatabaseHas('activity_sections', ['id' => $first->id, 'activity_id' => $activity->id, 'position' => 1]);
     }
 

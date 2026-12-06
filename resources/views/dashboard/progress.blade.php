@@ -42,14 +42,23 @@
                 <div class="panel-heading"><div><h3>{{ $card['activity']->title }}</h3><small>{{ $card['activity']->development_area }} · {{ ucfirst(str_replace('_', ' ', $card['status'])) }}</small></div><b>{{ $card['percent'] }}%</b></div>
                 <div class="progress-track" role="progressbar" aria-label="Progress for {{ $card['activity']->title }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $card['percent'] }}"><span style="width:{{ $card['percent'] }}%"></span></div>
                 <p class="hint">{{ $card['total'] ? $card['completed'].' of '.$card['total'].' tracked sections completed.' : 'Activity-level progress' }} @if ($card['total_lessons']) · {{ $card['completed_lessons'] }} of {{ $card['total_lessons'] }} lessons complete @endif · {{ $card['videos_completed'] }} video(s) reached the 75% completion point @if($card['video_progress_percent'] > 0) · Activity video {{ $card['video_progress_percent'] }}% watched @endif</p>
+                @if ($card['status'] !== 'completed' && $card['total'] > $card['completed'])
+                    <p class="hint">{{ $card['total'] - $card['completed'] }} section(s) left before this activity can be marked complete.</p>
+                @endif
+                @if ($card['last_practiced'])<p class="hint">Last practiced {{ $card['last_practiced']->format('d M Y') }}</p>@endif
                 @if ($card['lessons']->isNotEmpty())
-                    <details class="lesson-progress-details">
-                        <summary>View lesson progress</summary>
-                        <ul>
-                            @foreach ($card['lessons'] as $lessonProgress)
-                                <li><span>{{ $lessonProgress['lesson']->title }}</span><strong>{{ ucfirst(str_replace('_', ' ', $lessonProgress['status'])) }} · {{ $lessonProgress['percent'] }}%</strong></li>
-                            @endforeach
-                        </ul>
+                    <details class="lesson-progress-details" @if ($card['status'] !== 'completed') open @endif>
+                        <summary>Lessons and sections</summary>
+                        @foreach ($card['lessons'] as $lessonProgress)
+                            <div class="lesson-progress-block">
+                                <p><strong>{{ $loop->iteration }}. {{ $lessonProgress['lesson']->title }}</strong> <span class="muted">· {{ ucfirst(str_replace('_', ' ', $lessonProgress['status'])) }} · {{ $lessonProgress['completed'] }} of {{ $lessonProgress['total'] }} sections</span></p>
+                                <ul>
+                                    @foreach ($lessonProgress['sections'] as $row)
+                                        <li><span>{{ $row['status'] === 'completed' ? '✓' : '○' }} {{ $row['title'] }}</span><strong>@if ($row['status'] === 'completed'){{ $row['completed_at']?->format('d M Y, H:i') }}@else Not done yet @endif</strong></li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endforeach
                     </details>
                 @endif
                 <a class="btn btn-outline btn-small" href="{{ route('activities.show', [$card['activity'], 'child_id' => $selectedChild->id]) }}">Open activity</a>

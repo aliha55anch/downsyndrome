@@ -46,16 +46,19 @@
                     <div class="doctor-document-info"><div class="doctor-document-title"><strong>{{ ucfirst($document->document_type) }} · version {{ $document->version }}{{ $document->is_current ? '' : ' (replaced)' }}</strong><span class="doctor-status status-{{ $document->status }}">{{ ucfirst($document->status) }}</span></div><p>{{ $document->original_name }} · {{ number_format($document->size_bytes / 1024, 0) }} KB · {{ $document->created_at->format('M j, Y') }}</p>@if($document->rejection_reason)<p class="field-error">{{ $document->rejection_reason }}</p>@endif</div>
                     <div class="doctor-admin-document-actions">
                         <a class="btn btn-outline btn-small" href="{{ route('doctor.documents.download', $document) }}">Download privately</a>
-                        @if($document->is_current)
-                            <form method="POST" action="{{ route('admin.doctors.documents.review', [$profile, $document]) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="approved"><button class="btn btn-blue btn-small" type="submit" onclick="return confirm('Approve this current document?')">Approve document</button></form>
-                            <form method="POST" action="{{ route('admin.doctors.documents.review', [$profile, $document]) }}" class="doctor-reject-document">@csrf @method('PATCH')<input type="hidden" name="status" value="rejected"><label class="sr-only" for="reason-{{ $document->id }}">Reason for replacement</label><input id="reason-{{ $document->id }}" name="reason" placeholder="Reason required to request replacement" required><button class="btn btn-outline btn-small" type="submit" onclick="return confirm('Reject this document and request a replacement?')">Request replacement</button></form>
-                        @endif
                     </div>
                 </article>
             @empty
                 <div class="empty-state"><h3>No verification documents</h3><p>The applicant has not uploaded any documents yet.</p></div>
             @endforelse
         </div>
+        @php $waitingDocuments = $profile->documents->where('is_current', true)->whereIn('status', ['pending', 'rejected'])->count(); @endphp
+        @if($profile->documents->isNotEmpty())
+            <form method="POST" action="{{ route('admin.doctors.documents.approve-all', $profile) }}" class="doctor-approve-documents">@csrf @method('PATCH')
+                <button class="btn btn-blue" type="submit" @disabled(! $waitingDocuments) onclick="return confirm('Approve all current documents?')">Approve documents</button>
+                <span class="hint">{{ $waitingDocuments ? $waitingDocuments.' waiting for approval.' : 'All current documents are approved.' }}</span>
+            </form>
+        @endif
     </section>
 </div>
 
@@ -64,6 +67,9 @@
         <div class="doctor-review-panel-heading"><div><span class="eyebrow">Public access</span><h2>Profile visibility</h2></div><span class="doctor-visibility-status {{ $profile->is_public ? 'is-public' : 'is-hidden' }}">{{ $profile->is_public ? 'Published' : 'Hidden' }}</span></div>
         <p>Publishing is separate from verification. Only an approved, active doctor can be published. Pending, rejected, and suspended doctors are not shown publicly.</p>
         <div class="doctor-visibility-actions"><form method="POST" action="{{ route('admin.doctors.visibility', $profile) }}">@csrf @method('PATCH')<input type="hidden" name="is_public" value="{{ $profile->is_public ? 0 : 1 }}"><button class="btn {{ $profile->is_public ? 'btn-outline' : 'btn-blue' }}" @disabled(!$profile->is_public && ($profile->status !== 'approved' || $profile->user->role !== 'approved_doctor'))>{{ $profile->is_public ? 'Hide public profile' : 'Publish profile' }}</button></form>@if($profile->is_public && $profile->status === 'approved')<a class="btn btn-outline" href="{{ route('doctors.show', $profile) }}" target="_blank" rel="noopener">Open public profile</a>@endif</div>
+        @if(! $profile->is_public && ($profile->status !== 'approved' || $profile->user->role !== 'approved_doctor'))
+            <p class="hint doctor-publish-reason" role="status">Publish is locked because this doctor is <strong>{{ $profile->verificationLabel() }}</strong>. Approve the doctor in <a href="#application-decision">Application decision</a> below. Approving publishes the profile automatically.</p>
+        @endif
     </section>
 
     <section class="doctor-panel doctor-review-availability-panel">
@@ -85,25 +91,61 @@
     </section>
 </div>
 
-<section class="doctor-panel doctor-review-actions doctor-admin-decision-panel">
-    <div class="doctor-review-panel-heading"><div><span class="eyebrow">Review decision</span><h2>Application decision</h2><p>Every status change is recorded with the administrator and timestamp. Approval requires current documents and a verified email.</p></div></div>
+<section class="doctor-panel doctor-review-actions doctor-admin-decision-panel" id="application-decision">
+    <div class="doctor-review-panel-heading"><div><span class="eyebrow">Review decision</span><h2>Application decision</h2><p>Every status change is recorded with the administrator and timestamp.</p></div></div>
     @if($profile->verificationState() === 'not_submitted')
         <p class="doctor-admin-not-submitted">This doctor has registered but has not submitted the application yet. Decisions become available after they submit their profile and documents.</p>
     @else
-    <div class="doctor-admin-decision-grid">
-        @if(in_array($profile->status, ['pending', 'under_review'], true))
-            <form method="POST" action="{{ route('admin.doctors.status', $profile) }}" class="doctor-decision-card">@csrf @method('PATCH')<input type="hidden" name="status" value="under_review"><strong>Review in progress</strong><p>Keep this application open while you check the submitted details.</p><button class="btn btn-outline" type="submit">Mark under review</button></form>
-        @endif
+        @php
+            $currentDocs = $profile->documents->where('is_current', true);
+            $hasRequiredDocs = $currentDocs->whereIn('document_type', ['license', 'qualification'])->pluck('document_type')->unique()->count() === 2;
+            $emailOk = $profile->user->hasVerifiedEmail();
+            $licenseOk = ! $profile->license_expires_at?->isPast();
+            $canApprove = $hasRequiredDocs && $emailOk && $licenseOk;
+        @endphp
+        <ul class="doctor-checklist" aria-label="Approval requirements">
+            <li class="{{ $hasRequiredDocs ? 'is-ok' : 'is-missing' }}"><span aria-hidden="true">{{ $hasRequiredDocs ? '✓' : '✕' }}</span> License and qualification documents uploaded</li>
+            <li class="{{ $emailOk ? 'is-ok' : 'is-missing' }}"><span aria-hidden="true">{{ $emailOk ? '✓' : '✕' }}</span> Email address verified</li>
+            <li class="{{ $licenseOk ? 'is-ok' : 'is-missing' }}"><span aria-hidden="true">{{ $licenseOk ? '✓' : '✕' }}</span> License has not expired</li>
+        </ul>
+
+        <div class="doctor-decision-bar">
+            @if(in_array($profile->status, ['pending', 'under_review', 'rejected', 'suspended'], true))
+                <form method="POST" action="{{ route('admin.doctors.status', $profile) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="approved">
+                    <button class="btn btn-blue" type="submit" @disabled(! $canApprove) onclick="return confirm('Approve this doctor and all of their submitted documents?')">{{ $profile->status === 'suspended' ? 'Reinstate doctor' : 'Approve doctor' }}</button>
+                </form>
+            @endif
+            @if(in_array($profile->status, ['pending', 'under_review'], true))
+                <form method="POST" action="{{ route('admin.doctors.status', $profile) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="under_review"><button class="btn btn-outline" type="submit">Mark under review</button></form>
+            @endif
+            @if($profile->status === 'approved')
+                <span class="doctor-status status-approved">Approved</span>
+            @endif
+        </div>
         @if(in_array($profile->status, ['pending', 'under_review', 'rejected', 'suspended'], true))
-            <form method="POST" action="{{ route('admin.doctors.status', $profile) }}" class="doctor-decision-card">@csrf @method('PATCH')<input type="hidden" name="status" value="approved"><strong>Approve professional access</strong><p>{{ $requiredDocumentsApproved && $profile->user->hasVerifiedEmail() ? 'Required checks are complete.' : 'Approval is unavailable until required documents and email verification are complete.' }}</p><button class="btn btn-blue" type="submit" onclick="return confirm('Approve this doctor after checking the information and documents?')" @disabled(!$requiredDocumentsApproved || !$profile->user->hasVerifiedEmail())>Approve doctor</button></form>
+            <p class="hint">One click approves the submitted documents and gives the doctor professional access.{{ $canApprove ? '' : ' Complete the checklist above first.' }}</p>
         @endif
+
         @if(in_array($profile->status, ['pending', 'under_review'], true))
-            <form method="POST" action="{{ route('admin.doctors.status', $profile) }}" class="doctor-decision-card doctor-decision-form" onsubmit="return confirm('Reject this doctor application?')">@csrf @method('PATCH')<input type="hidden" name="status" value="rejected"><strong>Reject application</strong><label for="rejection-reason">Reason for rejection</label><textarea id="rejection-reason" name="reason" required maxlength="2000">{{ old('reason') }}</textarea><button class="btn btn-outline" type="submit">Reject application</button></form>
+            <details class="doctor-decision-more">
+                <summary>Reject application</summary>
+                <form method="POST" action="{{ route('admin.doctors.status', $profile) }}" onsubmit="return confirm('Reject this doctor application?')">@csrf @method('PATCH')<input type="hidden" name="status" value="rejected">
+                    <label for="rejection-reason">Reason for rejection <span class="hint">Shown to the doctor so they can fix it and resubmit.</span></label>
+                    <textarea id="rejection-reason" name="reason" required maxlength="2000"></textarea>
+                    <button class="btn btn-outline" type="submit">Reject application</button>
+                </form>
+            </details>
         @endif
         @if($profile->status === 'approved')
-            <form method="POST" action="{{ route('admin.doctors.status', $profile) }}" class="doctor-decision-card doctor-decision-form" onsubmit="return confirm('Suspend verified doctor access?')">@csrf @method('PATCH')<input type="hidden" name="status" value="suspended"><strong>Suspend verified access</strong><label for="suspension-reason">Reason for suspension</label><textarea id="suspension-reason" name="reason" required maxlength="2000"></textarea><button class="btn btn-outline" type="submit">Suspend doctor</button></form>
+            <details class="doctor-decision-more">
+                <summary>Suspend verified access</summary>
+                <form method="POST" action="{{ route('admin.doctors.status', $profile) }}" onsubmit="return confirm('Suspend verified doctor access?')">@csrf @method('PATCH')<input type="hidden" name="status" value="suspended">
+                    <label for="suspension-reason">Reason for suspension</label>
+                    <textarea id="suspension-reason" name="reason" required maxlength="2000"></textarea>
+                    <button class="btn btn-outline" type="submit">Suspend doctor</button>
+                </form>
+            </details>
         @endif
-    </div>
     @endif
 </section>
 

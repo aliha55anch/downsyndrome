@@ -1,5 +1,8 @@
 @php
+    $toDoctor = $message->recipient->hasRole(\App\Models\User::ROLE_APPROVED_DOCTOR);
+    $newBooking = in_array($message->email_type, ['appointment_confirmed', 'payment_succeeded'], true);
     $heading = match (true) {
+        $toDoctor && $newBooking => 'New booking from '.($snapshot['patient_name'] ?? 'a patient'),
         $message->email_type === 'booking_initiated' => 'Finish your appointment booking',
         $message->email_type === 'appointment_confirmed' => 'Your appointment is confirmed',
         $message->email_type === 'payment_succeeded' => 'Your payment is confirmed',
@@ -15,6 +18,9 @@
         default => 'Appointment update',
     };
     $intro = match (true) {
+        $toDoctor && $newBooking => ($snapshot['consultation_type'] ?? '') === 'in_person'
+            ? 'A patient booked and paid for an in-person visit. Match the check-in code below when they arrive at your clinic.'
+            : 'A patient booked and paid for an online consultation. The meeting link and details are below.',
         $message->email_type === 'booking_initiated' => 'Complete secure payment to continue your appointment booking.',
         $message->email_type === 'appointment_confirmed' => 'Your appointment has been confirmed. Keep this receipt for your records.',
         $message->email_type === 'payment_succeeded' => 'Safepay verified your payment. Your appointment details are below.',
@@ -54,12 +60,22 @@
                         <tr><td style="padding:5px 0;color:#627780">Consultation</td><td style="padding:5px 0;text-align:right;font-weight:700">{{ ucwords(str_replace('_', ' ', $snapshot['consultation_type'] ?? '')) }}</td></tr>
                         <tr><td style="padding:5px 0;color:#627780">Appointment status</td><td style="padding:5px 0;text-align:right;font-weight:700">{{ ucwords(str_replace('_', ' ', $snapshot['appointment_status'] ?? '')) }}</td></tr>
                         <tr><td style="padding:5px 0;color:#627780">Payment status</td><td style="padding:5px 0;text-align:right;font-weight:700">{{ ucwords(str_replace('_', ' ', $snapshot['payment_status'] ?? 'not_required')) }}</td></tr>
+                        @if(!empty($snapshot['paid_at']))<tr><td style="padding:5px 0;color:#627780">Paid on</td><td style="padding:5px 0;text-align:right;font-weight:700">{{ $snapshot['paid_at'] }}</td></tr>@endif
+                        @if(!empty($snapshot['clinic_address']))<tr><td style="padding:5px 0;color:#627780">Clinic address</td><td style="padding:5px 0;text-align:right;font-weight:700">{{ $snapshot['clinic_address'] }}</td></tr>@endif
                         @if(($snapshot['amount'] ?? '0.00') !== '0.00')<tr><td style="padding:5px 0;color:#627780">Amount</td><td style="padding:5px 0;text-align:right;font-weight:700">{{ $snapshot['currency'] ?? '' }} {{ $snapshot['amount'] }}</td></tr>@endif
                         @if(($snapshot['refunded_amount'] ?? '0.00') !== '0.00')<tr><td style="padding:5px 0;color:#627780">Verified refund</td><td style="padding:5px 0;text-align:right;font-weight:700">{{ $snapshot['currency'] ?? '' }} {{ $snapshot['refunded_amount'] }}</td></tr>@endif
                     </table>
                 </td></tr>
             </table>
 
+            @if(!empty($snapshot['check_in_code']))
+                <div style="margin:0 0 18px;padding:16px;border:2px dashed #d9a441;border-radius:12px;background:#fffaf0;text-align:center">
+                    <p style="margin:0 0 6px;color:#8a5a00;font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase">{{ $toDoctor ? 'Patient check-in code' : 'Your check-in code' }}</p>
+                    <p style="margin:0;color:#17374b;font-size:30px;font-weight:800;letter-spacing:4px">{{ $snapshot['check_in_code'] }}</p>
+                    <p style="margin:8px 0 0;color:#6b5a33;font-size:13px;line-height:1.5">{{ $toDoctor ? 'Booked by '.($snapshot['patient_name'] ?? 'the patient').'. Match this code when they arrive.' : 'Show this code at the clinic so the doctor can match your booking.' }}</p>
+                </div>
+            @endif
+            @if(!empty($snapshot['meeting_link']))<p style="margin:0 0 16px;color:#627780;font-size:13px;word-break:break-all">Meeting link: <a href="{{ $snapshot['meeting_link'] }}" style="color:#176a78">{{ $snapshot['meeting_link'] }}</a></p>@endif
             @if(!empty($snapshot['payment_reference']))<p style="margin:0 0 16px;color:#627780;font-size:12px">Safepay reference: <strong>{{ $snapshot['payment_reference'] }}</strong></p>@endif
             @if($message->recipient->hasRole(\App\Models\User::ROLE_APPROVED_DOCTOR) && !empty($snapshot['patient_email']))<p style="margin:0 0 16px;color:#627780;font-size:13px">Patient contact: {{ $snapshot['patient_email'] }}</p>@endif
             @if(in_array($message->email_type, ['appointment_cancelled','cancellation_requested','cancellation_approved','cancellation_rejected'], true) && !empty($snapshot['cancellation_reason']))<p style="margin:0 0 16px;padding:12px 14px;border-radius:10px;background:#fff7ed;color:#7c4a19;font-size:13px;line-height:1.55"><strong>Cancellation note:</strong> {{ $snapshot['cancellation_reason'] }}</p>@endif

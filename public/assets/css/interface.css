@@ -203,7 +203,7 @@ td { font-variant-numeric: tabular-nums; }
 .parent-workspace .profile-form > .dashboard-panel > .panel-heading { margin-bottom: 18px; }
 .parent-workspace .profile-form .child-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; gap: 14px; margin: 0; }
 .parent-workspace .profile-form .child-row + .child-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-solid); }
-.parent-workspace .profile-form .child-row input { min-width: 0; width: 100%; min-height: 48px; }
+.parent-workspace .profile-form .child-row input, .parent-workspace .profile-form .child-row select { min-width: 0; width: 100%; min-height: 48px; }
 .parent-workspace .profile-form > .dashboard-panel > .hint { display: block; margin: 12px 0 0; line-height: 1.55; }
 .parent-workspace .profile-form > .btn { justify-self: start; min-height: 44px; }
 .parent-workspace .dashboard-main > .danger-zone { border-color: #f0d4d0; background: #fffafa; }
@@ -1550,3 +1550,144 @@ button[aria-busy="true"] { cursor: progress; opacity: .7; }
   .site-hero__media { height: 180px; }
   .site-hero__actions .site-hero__btn { flex: 1 1 auto; }
 }
+
+/* Add / edit child: every field is a labelled block in the same two-column grid */
+.child-profile-form .child-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 16px; }
+.child-profile-form .child-form-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.child-profile-form .child-form-field label { margin: 0; }
+.child-profile-form .child-form-field .hint { font-size: .8125rem; }
+.child-profile-form .field-error { color: #8a3027; font-size: .8125rem; }
+.child-profile-form > .btn { margin-top: 4px; }
+@media (max-width: 640px) { .child-profile-form .child-form-grid { grid-template-columns: minmax(0,1fr); } }
+
+/* Parent progress: lesson and section breakdown */
+.lesson-progress-block { margin-top: 12px; }
+.lesson-progress-block p { margin: 0 0 6px; }
+.lesson-progress-block ul { margin: 0; padding: 0; list-style: none; }
+.lesson-progress-block li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: .9rem; }
+.lesson-progress-block li strong { font-weight: 500; color: var(--text-2); text-align: right; }
+
+/* Admin doctor review: one approval button, aligned decision panel */
+.doctor-checklist { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.doctor-checklist li { display: flex; align-items: center; gap: 10px; font-size: .9375rem; }
+.doctor-checklist li span { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 22px; height: 22px; border-radius: 50%; font-size: .75rem; font-weight: 700; }
+.doctor-checklist .is-ok span { background: #dff3e8; color: #1d6b49; }
+.doctor-checklist .is-missing span { background: #fdecec; color: #a1332d; }
+.doctor-decision-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.doctor-decision-bar form { margin: 0; }
+.doctor-decision-bar .btn { min-height: 42px; }
+.doctor-admin-decision-panel .hint { margin: 10px 0 0; }
+.doctor-decision-more { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-solid, #e3e8ee); }
+.doctor-decision-more > summary { cursor: pointer; font-weight: 600; color: var(--text-2, #52606d); }
+.doctor-decision-more form { display: grid; gap: 8px; margin-top: 12px; max-width: 560px; }
+.doctor-decision-more textarea { min-height: 96px; resize: vertical; }
+.doctor-decision-more .btn { justify-self: start; }
+.admin-workspace-main .doctor-review-document-list .doctor-admin-document-actions { justify-items: start; }
+.admin-workspace-main .doctor-review-document-list .doctor-admin-document-actions .btn { width: auto; }
+@media (max-width: 640px) { .doctor-decision-bar .btn, .doctor-decision-more .btn { width: 100%; justify-content: center; } }
+.doctor-approve-documents { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--line-solid, #e3e8ee); }
+.doctor-approve-documents .btn { min-height: 42px; }
+.doctor-approve-documents .hint { margin: 0; }
+@media (max-width: 640px) { .doctor-approve-documents .btn { width: 100%; justify-content: center; } }
+
+/* Doctor consultations: add-slot form and slot cards */
+.slot-add-form { margin-bottom: 22px; padding: clamp(16px, 2.4vw, 22px); border: 1px solid var(--ui-line); border-radius: 14px; background: var(--surface-2); }
+.slot-add-form h3 { margin: 0 0 14px; font-size: 1.0625rem; }
+.slot-add-form__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
+.slot-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.slot-field label { margin: 0; font-size: .875rem; font-weight: 500; }
+.slot-field input { width: 100%; }
+.slot-field .hint { margin: 0; font-size: .8125rem; }
+.slot-field--wide { grid-column: 1 / -1; }
+.slot-add-form__actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+.slot-list { display: grid; gap: 10px; }
+.slot-day { margin: 18px 0 2px; font-size: .8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
+.slot-day:first-child { margin-top: 0; }
+.slot-card { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 12px 20px; padding: 14px 16px; border: 1px solid var(--ui-line); border-radius: 12px; background: #fff; }
+.slot-card__time strong { display: block; font-size: 1.05rem; color: var(--text-1); }
+.slot-card__time span { font-size: .8125rem; color: var(--text-2); }
+.slot-card__seats { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.slot-card__count { font-size: .875rem; color: var(--text-2); }
+.slot-card__count strong { color: #1d6b49; }
+.slot-dots { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+.slot-dot { width: 16px; height: 16px; border-radius: 5px; border: 2px solid #2f9e6b; background: #e7f6ee; }
+.slot-dot.is-taken { border-color: #c4cbd3; background: #c4cbd3; }
+.slot-card__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; padding-top: 12px; border-top: 1px solid var(--ui-line); }
+.slot-card .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.slot-card__actions form { margin: 0; }
+.slot-seat-form { display: inline-flex; align-items: center; gap: 6px; }
+.slot-seat-form input { width: 4.5rem; min-height: 36px; padding: 4px 8px; }
+.slot-edit > summary { list-style: none; cursor: pointer; }
+.slot-edit > summary::-webkit-details-marker { display: none; }
+.slot-edit[open] { flex-basis: 100%; order: 9; }
+.slot-edit__form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; margin-top: 10px; padding: 14px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--surface-2); min-width: min(100%, 420px); }
+@media (max-width: 760px) {
+  .slot-add-form__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .slot-card { grid-template-columns: minmax(0, 1fr); }
+  .slot-card__actions { justify-content: flex-start; }
+}
+@media (max-width: 480px) {
+  .slot-add-form__grid, .slot-edit__form { grid-template-columns: minmax(0, 1fr); }
+  .slot-add-form__actions .btn { width: 100%; justify-content: center; }
+}
+
+.slot-day-list { display: grid; gap: 10px; }
+.slot-card--reserved { background: var(--surface-2); }
+.slot-card__date { font-size: .8125rem; font-weight: 600; color: var(--text-2); }
+.slot-bookings { grid-column: 1 / -1; list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--ui-line); display: grid; gap: 8px; }
+.slot-bookings li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.slot-bookings__name { font-weight: 600; color: var(--text-1); margin-right: auto; }
+
+/* Doctor slot card: single compact row on wide screens */
+.slot-card:not(.slot-card--reserved) { grid-template-columns: 110px minmax(0, 1fr) auto; align-items: center; }
+.slot-card:not(.slot-card--reserved) .slot-card__actions { grid-column: auto; padding-top: 0; border-top: 0; justify-content: flex-end; flex-wrap: nowrap; }
+.slot-card__seats { align-items: flex-start; }
+.slot-dot { width: 18px; height: 18px; }
+.slot-seat-form { gap: 8px; padding-right: 10px; margin-right: 2px; border-right: 1px solid var(--ui-line); }
+.slot-seat-form input { width: 3.75rem; min-height: 36px; text-align: center; padding: 4px 6px; }
+.slot-card__actions .btn { white-space: nowrap; min-height: 36px; }
+.slot-card__actions .slot-remove { color: #b4233c; border-color: #efc9d1; }
+.slot-card__actions .slot-remove:hover { background: #fff3f5; }
+.slot-card:not(.slot-card--reserved):has(.slot-edit[open]) { grid-template-columns: 110px minmax(0, 1fr); }
+.slot-card:not(.slot-card--reserved):has(.slot-edit[open]) .slot-card__actions { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-start; padding-top: 12px; border-top: 1px solid var(--ui-line); }
+@media (max-width: 860px) {
+  .slot-card:not(.slot-card--reserved) { grid-template-columns: 100px minmax(0, 1fr); }
+  .slot-card:not(.slot-card--reserved) .slot-card__actions { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-start; padding-top: 12px; border-top: 1px solid var(--ui-line); }
+}
+@media (max-width: 640px) {
+  .slot-card:not(.slot-card--reserved) { grid-template-columns: minmax(0, 1fr); }
+}
+.slot-seat-form__label { font-size: .8125rem; font-weight: 600; color: var(--text-2); }
+
+/* Doctor profile: booking card */
+.doctor-consultation-options { display: grid; gap: 10px; margin: 14px 0; }
+.doctor-consultation-option { display: grid !important; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #d7e6e7; border-radius: 14px; background: #f6fbfb; }
+.dco-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #fff; color: #176a78; border: 1px solid #d7e6e7; }
+.dco-text { display: grid; gap: 2px; min-width: 0; }
+.dco-text strong { font-size: .95rem; }
+.dco-text span { font-size: .8rem; color: #5b7a86; }
+.dco-fee { font-size: .95rem; color: #176a78; white-space: nowrap; }
+.dco-steps, .dco-steps li { margin: 0; }
+.dco-steps { list-style: none; padding: 0; display: grid; gap: 8px; margin: 4px 0 16px; }
+.dco-steps li { display: flex; align-items: center; gap: 10px; font-size: .85rem; color: #4a5d66; }
+.dco-steps li span { flex: 0 0 auto; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e3f1f2; color: #176a78; font-size: .72rem; font-weight: 700; }
+.doctor-consultation-card .doctor-booking-button { width: 100%; justify-content: center; }
+
+.slot-card__place { font-size: .8125rem; color: var(--text-2); }
+
+/* Visit details card (receipt, appointment pages, doctor view) */
+.visit-card { margin: 18px 0; padding: 18px; border: 1px solid #d7e6e7; border-radius: 14px; background: #f6fbfb; display: grid; gap: 14px; }
+.visit-card--clinic { background: #fffaf0; border-color: #f0dfb8; }
+.visit-card__code { display: grid; gap: 4px; padding: 14px 16px; border: 2px dashed #d9a441; border-radius: 12px; background: #fff; text-align: center; }
+.visit-card__label { font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5a00; }
+.visit-card__code strong { font-size: clamp(1.7rem, 5vw, 2.3rem); letter-spacing: .14em; font-variant-numeric: tabular-nums; color: #17374b; }
+.visit-card__code small { color: #6b5a33; font-size: .82rem; }
+.visit-card__rows, .receipt-rows { display: grid; gap: 0; margin: 0; }
+.visit-card__rows > div, .receipt-rows > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid #e3ecec; }
+.visit-card__rows > div:last-child, .receipt-rows > div:last-child { border-bottom: 0; }
+.visit-card__rows dt, .receipt-rows dt { color: #627780; font-size: .85rem; flex: 0 0 auto; }
+.visit-card__rows dd, .receipt-rows dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.receipt-brand { margin: 0 0 4px; color: #176a78; font-weight: 700; }
+@media (max-width: 520px) { .visit-card__rows > div, .receipt-rows > div { flex-direction: column; gap: 2px; } .visit-card__rows dd, .receipt-rows dd { text-align: left; } }
+
+.appointment-code { font-weight: 700; letter-spacing: .08em; color: #8a5a00 !important; background: #fdf1dc !important; }

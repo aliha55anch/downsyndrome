@@ -13,7 +13,7 @@ class DoctorAppointmentSlot extends Model
     public const BOOKED = 'booked';
     public const CLOSED = 'closed';
 
-    protected $fillable = ['doctor_profile_id', 'consultation_option_id', 'starts_at', 'ends_at', 'timezone', 'meeting_url', 'clinic_location', 'status'];
+    protected $fillable = ['doctor_profile_id', 'consultation_option_id', 'starts_at', 'ends_at', 'timezone', 'seats', 'meeting_url', 'clinic_location', 'status'];
 
     protected function casts(): array
     {
@@ -23,6 +23,31 @@ class DoctorAppointmentSlot extends Model
     public function doctorProfile(): BelongsTo { return $this->belongsTo(DoctorProfile::class); }
     public function consultationOption(): BelongsTo { return $this->belongsTo(DoctorConsultationOption::class); }
     public function appointment(): \Illuminate\Database\Eloquent\Relations\HasOne { return $this->hasOne(Appointment::class, 'doctor_appointment_slot_id'); }
+    public function appointments(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(Appointment::class, 'doctor_appointment_slot_id'); }
+
+    /** Seats taken by confirmed bookings and by payments still inside their reservation window. */
+    public function seatsTaken(?int $ignoreAppointmentId = null, ?int $ignoreHoldId = null): int
+    {
+        $appointments = $this->appointments()->holdingSeat()
+            ->when($ignoreAppointmentId, fn ($q) => $q->where('id', '!=', $ignoreAppointmentId))->count();
+        $holds = AppointmentSlotHold::where('doctor_appointment_slot_id', $this->id)
+            ->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', now('UTC'))
+            ->when($ignoreHoldId, fn ($q) => $q->where('id', '!=', $ignoreHoldId))->count();
+
+        return $appointments + $holds;
+    }
+
+    public function seatsLeft(?int $ignoreAppointmentId = null, ?int $ignoreHoldId = null): int
+    {
+        return max(0, (int) $this->seats - $this->seatsTaken($ignoreAppointmentId, $ignoreHoldId));
+    }
+
+    /** SQL fragment for "seats still free", usable in WHERE clauses on this table. */
+    public static function seatsLeftSql(): string
+    {
+        return "(doctor_appointment_slots.seats - (select count(*) from appointments where appointments.doctor_appointment_slot_id = doctor_appointment_slots.id and (appointments.status in ('pending_confirmation','pending_cancellation','confirmed','rescheduled') or (appointments.status = 'pending_payment' and appointments.hold_expires_at > ?))))";
+    }
+
     public function localStartsAt(): CarbonImmutable { return CarbonImmutable::parse($this->getRawOriginal('starts_at'), 'UTC')->setTimezone($this->timezone); }
     public function localEndsAt(): CarbonImmutable { return CarbonImmutable::parse($this->getRawOriginal('ends_at'), 'UTC')->setTimezone($this->timezone); }
 }

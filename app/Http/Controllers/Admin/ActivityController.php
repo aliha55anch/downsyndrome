@@ -62,9 +62,12 @@ class ActivityController extends Controller
 
     public function preview(Activity $activity): View
     {
-        $activity->load(['sections' => fn ($query) => $query->whereNull('lesson_id'), 'lessons.sections']);
-        $allSections = $activity->sections->concat($activity->lessons->flatMap->sections);
-        return view('activities.show', ['activity' => $activity, 'children' => collect(), 'selectedChild' => null, 'isTracking' => false, 'sectionStates' => collect(), 'lessonStates' => collect(), 'allSections' => $allSections, 'selectedLesson' => $activity->lessons->first(), 'selectedSection' => null, 'enrollment' => null, 'isPreview' => true]);
+        return app(\App\Http\Controllers\ActivityController::class)->overview($activity, true);
+    }
+
+    public function previewLesson(Activity $activity, \App\Models\ActivityLesson $lesson): View
+    {
+        return app(\App\Http\Controllers\ActivityController::class)->lessonPage($activity, $lesson, true);
     }
 
     public function update(Request $request, Activity $activity): RedirectResponse

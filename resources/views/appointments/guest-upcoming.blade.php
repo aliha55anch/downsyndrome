@@ -12,29 +12,46 @@
     <div class="container page-header__inner">
         <div>
             <h1>Your appointments</h1>
-            <p>Log in to see your upcoming consultations, payment updates and meeting details.</p>
-        </div>
-        <div class="page-header__actions">
-            <a class="btn btn-blue" href="{{ route('appointments.login') }}">Log in to view appointments</a>
-            <a class="btn btn-outline" href="{{ route('doctors.index') }}">Find a professional</a>
+            <p>Upcoming consultations, payment updates and meeting details, all in one place.</p>
         </div>
     </div>
 </section>
 
 <section class="care-body care-lift">
     <div class="container">
-        <div class="appt-guest-card">
-            <span class="appt-guest-card__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/></svg>
-            </span>
-            <span class="care-kicker">A private space</span>
-            <h2>Your appointment list is private.</h2>
-            <p>Log in to see bookings, payment updates, and appointment details.</p>
-            <div class="appt-guest-card__actions">
-                <a class="care-btn care-btn--primary" href="{{ route('appointments.login') }}">Log in to view appointments</a>
-                <a class="care-btn care-btn--outline" href="{{ route('doctors.index') }}">Find a professional</a>
+        <div class="appt-guest">
+            <div class="appt-guest__copy">
+                <span class="appt-guest__lock" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/></svg>
+                    A private space
+                </span>
+                <h2>Log in to see your appointments</h2>
+                <p>Your bookings, payment updates and consultation details are visible only to you.</p>
+                <div class="appt-guest__actions">
+                    <a class="care-btn care-btn--primary" href="{{ route('appointments.login') }}">Log in to view appointments</a>
+                    <a class="care-btn care-btn--outline" href="{{ route('doctors.index') }}">Find a professional</a>
+                </div>
+                <p class="appt-guest__note">New to Little Steps? <a href="{{ route('register') }}">Create a parent account</a> to book and manage appointments.</p>
             </div>
-            <p class="appt-guest-card__note">New to Little Steps? <a href="{{ route('register') }}">Create a parent account</a> to book and manage appointments.</p>
+
+            <div class="appt-guest__preview" aria-hidden="true">
+                <span class="appt-guest__tag">Example of what you will see</span>
+                <div class="appt-sample">
+                    <span class="appt-sample__date"><b>12</b><small>Dec</small></span>
+                    <span class="appt-sample__text"><strong>Online consultation</strong><small>10:00 AM · 30 min · Meeting link ready</small></span>
+                    <span class="appt-sample__badge">Confirmed</span>
+                </div>
+                <div class="appt-sample">
+                    <span class="appt-sample__date"><b>15</b><small>Dec</small></span>
+                    <span class="appt-sample__text"><strong>In-person visit</strong><small>4:30 PM · Clinic address and check-in code</small></span>
+                    <span class="appt-sample__badge appt-sample__badge--amber">Awaiting payment</span>
+                </div>
+                <div class="appt-sample appt-sample--faded">
+                    <span class="appt-sample__date"><b>20</b><small>Dec</small></span>
+                    <span class="appt-sample__text"><strong>Follow-up</strong><small>Receipt and prescription available</small></span>
+                    <span class="appt-sample__badge">Completed</span>
+                </div>
+            </div>
         </div>
 
         <div class="care-trust-grid">

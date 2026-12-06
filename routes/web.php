@@ -119,6 +119,7 @@ Route::redirect('/parent_dashboard.html', '/dashboard');
 Route::redirect('/parent_child.html', '/dashboard/children');
 Route::redirect('/doctors.html', '/doctors');
 Route::get('/doctors', [PublicDoctorController::class, 'index'])->name('doctors.index');
+Route::get('/doctors/seats', [AppointmentBookingController::class, 'browse'])->name('appointments.browse');
 Route::get('/doctors/{doctorProfile}', [PublicDoctorController::class, 'show'])->name('doctors.show');
 Route::get('/doctors/{doctorProfile}/photo', [PublicDoctorController::class, 'photo'])->name('doctors.photo');
 Route::get('/doctors/{doctorProfile}/availability/slots', [AppointmentBookingController::class, 'slots'])->name('doctors.slots');
@@ -138,6 +139,7 @@ Route::post('/contact', [ContactController::class, 'store'])
 Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index');
 Route::get('/activities/{activity}/slideshow', [ActivityController::class, 'slideshow'])->name('activities.slideshow');
 Route::get('/activities/{activity}', [ActivityController::class, 'show'])->name('activities.show');
+Route::get('/activities/{activity}/lessons/{lesson}', [ActivityController::class, 'lesson'])->name('activities.lessons.show');
 Route::get('/activities/{activity}/image', [ActivityController::class, 'image'])->name('activities.image');
 Route::get('/activities/{activity}/icon', [ActivityController::class, 'icon'])->name('activities.icon');
 Route::get('/activities/{activity}/video', [ActivityController::class, 'video'])->name('activities.video');
@@ -200,6 +202,7 @@ Route::middleware(['auth', 'role:pending_doctor,approved_doctor'])->prefix('doct
     Route::post('/availability/publish', [DoctorAvailabilityController::class, 'publishWeekly'])->name('availability.publish');
     Route::post('/availability/slots', [DoctorAvailabilityController::class, 'storeAppointmentSlot'])->name('availability.slots.store');
     Route::put('/availability/slots/{slot}', [DoctorAvailabilityController::class, 'updateAppointmentSlot'])->name('availability.slots.update');
+    Route::put('/availability/slots/{slot}/seats', [DoctorAvailabilityController::class, 'updateSlotSeats'])->name('availability.slots.seats');
     Route::delete('/availability/slots/{slot}', [DoctorAvailabilityController::class, 'closeAppointmentSlot'])->name('availability.slots.close');
     Route::post('/availability/unavailable', [DoctorAvailabilityController::class, 'storeUnavailable'])->name('availability.unavailable.store');
     Route::delete('/availability/unavailable/{period}', [DoctorAvailabilityController::class, 'destroyUnavailable'])->name('availability.unavailable.destroy');
@@ -241,6 +244,9 @@ Route::get('/settings/delete/{id}/{token}', [SettingsController::class, 'confirm
 Route::middleware(['auth', 'verified', 'role:parent'])->group(function (): void {
     Route::post('/doctors/{doctorProfile}/book/review', [AppointmentBookingController::class, 'review'])->middleware('throttle:10,1')->name('appointments.review');
     Route::post('/doctors/{doctorProfile}/book', [AppointmentBookingController::class, 'store'])->middleware('throttle:10,1')->name('appointments.store');
+    Route::get('/appointments/{appointment}/pay', [AppointmentBookingController::class, 'pay'])->name('appointments.pay');
+    Route::get('/appointments/{appointment}/pay/status', [AppointmentBookingController::class, 'payStatus'])->name('appointments.pay.status');
+    Route::post('/appointments/{appointment}/pay/release', [AppointmentBookingController::class, 'releasePayment'])->name('appointments.pay.release');
     Route::post('/appointments/slot-holds/{hold}/release', [AppointmentBookingController::class, 'releaseSlot'])->name('appointments.slot-holds.release');
     Route::get('/appointment-history', [ParentAppointmentController::class, 'history'])->name('appointments.history');
     Route::get('/doctors-consulted', [ParentAppointmentController::class, 'doctorsConsulted'])->name('appointments.doctors-consulted');
@@ -318,6 +324,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
         Route::put('/doctor-specialties/{specialty}', [DoctorProfileVisibilityController::class, 'updateSpecialty'])->name('doctors.specialties.update');
         Route::patch('/doctors/{doctorProfile}/consultation-fee', [AdminConsultationRequestController::class, 'updateDoctorFee'])->name('doctors.consultation-fee');
         Route::patch('/doctors/{doctorProfile}/status', [DoctorManagementController::class, 'updateStatus'])->name('doctors.status');
+        Route::patch('/doctors/{doctorProfile}/documents/approve-all', [DoctorManagementController::class, 'approveDocuments'])->name('doctors.documents.approve-all');
         Route::patch('/doctors/{doctorProfile}/documents/{document}', [DoctorManagementController::class, 'reviewDocument'])->name('doctors.documents.review');
     });
 
@@ -329,6 +336,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
         Route::put('/activity-categories/{activityCategory}', [ActivityCategoryController::class, 'update'])->name('activity-categories.update');
         Route::delete('/activity-categories/{activityCategory}', [ActivityCategoryController::class, 'destroy'])->name('activity-categories.destroy');
         Route::get('/activities/{activity}/preview', [AdminActivityController::class, 'preview'])->name('activities.preview');
+        Route::get('/activities/{activity}/lessons/{lesson}/preview', [AdminActivityController::class, 'previewLesson'])->name('activities.lessons.preview');
         Route::post('/activities/{activity}/publication', [AdminActivityController::class, 'publication'])->name('activities.publication');
         Route::get('/activities/{activity}/icon', [AdminActivityController::class, 'icon'])->name('activities.icon');
         Route::get('/activities/{activity}/lessons', [ActivityLessonController::class, 'index'])->name('activities.lessons.index');

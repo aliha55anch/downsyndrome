@@ -41,8 +41,10 @@ class AppointmentAvailabilityService
                 ->map(function (DoctorAppointmentSlot $slot) use ($profile, $option, $ignoreAppointmentId, $ignoreHoldId, $timezone): ?array {
                     $start = CarbonImmutable::parse($slot->getRawOriginal('starts_at'), 'UTC')->setTimezone($timezone);
                     $end = CarbonImmutable::parse($slot->getRawOriginal('ends_at'), 'UTC')->setTimezone($timezone);
-                    if ($start->lessThanOrEqualTo(CarbonImmutable::now($timezone)) || $this->hasBlockingAppointment($profile, $start, $end, $ignoreAppointmentId, $ignoreHoldId)) return null;
+                    $seatsLeft = $slot->seatsLeft($ignoreAppointmentId, $ignoreHoldId);
+                    if ($start->lessThanOrEqualTo(CarbonImmutable::now($timezone)) || $seatsLeft < 1) return null;
                     return [
+                        'seats_left' => $seatsLeft, 'seats_total' => (int) $slot->seats,
                         'value' => $start->format('Y-m-d\\TH:i'), 'label' => $start->format('g:i A'),
                         'starts_at' => $start, 'ends_at' => $end, 'doctor_appointment_slot_id' => $slot->id,
                         'meeting_link' => $slot->meeting_url, 'clinic_location' => $slot->clinic_location,

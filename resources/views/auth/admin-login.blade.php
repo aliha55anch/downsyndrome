@@ -3,24 +3,6 @@
 @section('title', 'Administrator login')
 @section('shell_class', 'auth-shell--simple')
 
-@section('story_eyebrow', 'Administration')
-@section('story_heading', 'Clear oversight. Secure access.')
-@section('story_text', 'Sign in to manage the Little Steps platform, review professional applications, and keep the community running smoothly.')
-@section('story_points')
-    <li>
-        <span class="auth-point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-        <span><strong>Protected workspace</strong><small>Administrator-only access with clear audit trails.</small></span>
-    </li>
-    <li>
-        <span class="auth-point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-        <span><strong>Professional review</strong><small>Verify doctors and manage platform quality.</small></span>
-    </li>
-    <li>
-        <span class="auth-point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-        <span><strong>Community care</strong><small>Support families with a safe, reliable service.</small></span>
-    </li>
-@endsection
-
 @section('role_label', 'Administrator')
 @section('form_heading', 'Administrator sign in')
 @section('form_subheading', 'Use your Little Steps administrator account to manage operations, people, and platform content.')

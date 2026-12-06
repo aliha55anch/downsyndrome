@@ -63,50 +63,69 @@
         @if ($tab === 'all')
             <form method="GET" action="{{ route('activities.index') }}" class="al-filters" role="search">
                 <input type="hidden" name="tab" value="all">
+                <div class="al-filters__head">
+                    <span class="al-filters__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+                    </span>
+                    <div>
+                        <h2>Find the right activity</h2>
+                        <p>Search by topic, age group or development area to narrow the library.</p>
+                    </div>
+                </div>
+
                 <div class="al-filters__grid">
                     <div class="al-field al-field--search">
                         <label for="search">Search activities</label>
                         <div class="al-input-wrap">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                            <input type="text" id="search" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Try “sensory play” or “language”">
+                            <input type="text" id="search" name="search" value="{{ $filters['search'] ?? '' }}" placeholder="Try “sensory play” or “language”" autocomplete="off">
                         </div>
                     </div>
 
                     @if ($children->isNotEmpty())
                         <div class="al-field">
                             <label for="child_id">Recommendations for</label>
-                            <select id="child_id" name="child_id" data-auto-submit>
-                                @foreach ($children as $child)
-                                    <option value="{{ $child->id }}" @selected($selectedChild?->id === $child->id)>{{ $child->name }} ({{ $child->date_of_birth->age }} years)</option>
-                                @endforeach
-                            </select>
+                            <div class="al-input-wrap">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+                                <select id="child_id" name="child_id" data-auto-submit>
+                                    @foreach ($children as $child)
+                                        <option value="{{ $child->id }}" @selected($selectedChild?->id === $child->id)>{{ $child->name }} ({{ $child->date_of_birth->age }} years)</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
                     @endif
 
                     <div class="al-field">
                         <label for="age_group">Age group</label>
-                        <select id="age_group" name="age_group" data-auto-submit>
-                            <option value="">All ages</option>
-                            @foreach ($ageGroups as $ageGroup)
-                                <option value="{{ $ageGroup }}" @selected(($filters['age_group'] ?? '') === $ageGroup)>{{ $ageGroup }}</option>
-                            @endforeach
-                        </select>
+                        <div class="al-input-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+                            <select id="age_group" name="age_group" data-auto-submit>
+                                <option value="">All ages</option>
+                                @foreach ($ageGroups as $ageGroup)
+                                    <option value="{{ $ageGroup }}" @selected(($filters['age_group'] ?? '') === $ageGroup)>{{ $ageGroup }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
 
                     <div class="al-field">
                         <label for="development_area">Development area</label>
-                        <select id="development_area" name="development_area" data-auto-submit>
-                            <option value="">All areas</option>
-                            @foreach ($developmentAreas as $area)
-                                <option value="{{ $area }}" @selected(($filters['development_area'] ?? '') === $area)>{{ $area }}</option>
-                            @endforeach
-                        </select>
+                        <div class="al-input-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+                            <select id="development_area" name="development_area" data-auto-submit>
+                                <option value="">All areas</option>
+                                @foreach ($developmentAreas as $area)
+                                    <option value="{{ $area }}" @selected(($filters['development_area'] ?? '') === $area)>{{ $area }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
 
                     <div class="al-filters__actions">
-                        <button class="al-cta al-cta--teal" type="submit">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        <button class="al-cta al-cta--primary" type="submit">
                             Find activities
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
                         </button>
                         @if ($hasFilters)
                             <a class="al-clear" href="{{ route('activities.index', ['tab' => 'all']) }}">Clear filters</a>
@@ -207,8 +226,8 @@
                                 {{ $activity->estimated_minutes ? $activity->estimated_minutes.' min' : 'Self-paced' }}
                             </span>
                             <span class="al-card__fact al-card__fact--muted">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9Z"/><path d="M9 21v-8h6v8"/></svg>
-                                Home activity
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M9 7h7M9 11h5"/></svg>
+                                {{ $activity->lessons_count ? $activity->lessons_count.' '.\Illuminate\Support\Str::plural('lesson', $activity->lessons_count) : 'Home activity' }}
                             </span>
                         </div>
 

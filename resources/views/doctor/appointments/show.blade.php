@@ -7,7 +7,7 @@
     <h2>{{ $appointment->localStartsAt()->format('l, F j, Y · g:i A') }} ({{ $appointment->timezone }})</h2>
     <p>Patient: {{ $appointment->patient->name }}</p>
     <p>{{ ucfirst(str_replace('_',' ',$appointment->consultation_type)) }} · {{ $appointment->duration_minutes }} minutes</p>
-    @if($appointment->consultation_type === 'in_person' && $appointment->doctorSlot?->clinic_location)<p><strong>Clinic:</strong> {{ $appointment->doctorSlot->clinic_location }}</p>@endif
+    @if(!$payment || $payment->status === \App\Models\PaymentTransaction::PAID)@include('appointments._visit-card', ['appointment' => $appointment, 'audience' => 'doctor'])@endif
     <p>Status: {{ ucfirst(str_replace('_',' ',$appointment->status)) }} · Payment: {{ $payment?->status ?? 'not required' }}</p>
     @if($appointment->cancellationRequest?->status === \App\Models\AppointmentCancellationRequest::PENDING)<div class="notice"><strong>Patient cancellation request</strong><p>{{ $appointment->cancellationRequest->reason }}</p><p>Estimated refund: {{ $payment?->currency ?? config('app.currency', 'PKR') }} {{ number_format($appointment->cancellationRequest->refund_amount_minor / 100, 2) }}</p><form method="POST" action="{{ route('doctor.appointments.cancellation-review',$appointment) }}">@csrf @method('PATCH')<label for="response">Response</label><textarea id="response" name="response" maxlength="1000"></textarea><button class="btn btn-blue" name="decision" value="approve">Approve</button><button class="btn btn-outline" name="decision" value="reject">Decline</button></form></div>@endif
     @if(in_array($appointment->status,[\App\Models\Appointment::CONFIRMED,\App\Models\Appointment::RESCHEDULED],true))

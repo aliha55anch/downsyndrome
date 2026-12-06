@@ -7,7 +7,6 @@
     <h2>{{ $appointment->doctorProfile->professional_title }} {{ $appointment->doctorProfile->user->name }}</h2>
     <p>{{ $appointment->localStartsAt()->format('l, F j, Y · g:i A') }}–{{ $appointment->localEndsAt()->format('g:i A') }} ({{ $appointment->timezone }})</p>
     <p>{{ ucfirst(str_replace('_',' ',$appointment->consultation_type)) }} · {{ $appointment->duration_minutes }} minutes</p>
-    @if($appointment->consultation_type === 'in_person' && $appointment->doctorSlot?->clinic_location)<p><strong>Clinic:</strong> {{ $appointment->doctorSlot->clinic_location }}</p>@endif
     <p>Appointment: <strong>{{ ucfirst(str_replace('_',' ',$appointment->status)) }}</strong> · Payment: <strong>{{ $payment?->status ?? 'not required' }}</strong></p>
     @if($payment?->failure_code === 'checkout_initialization_failed')
         <p role="alert">Safepay could not start checkout, so no payment was taken and this appointment slot was released. You can choose another available time and try again.</p>
@@ -30,13 +29,9 @@
     @if($appointment->status === \App\Models\Appointment::COMPLETED && $appointment->prescription?->status === \App\Models\AppointmentPrescription::PUBLISHED)
         <h3>Digital prescription</h3><a class="btn btn-blue" href="{{ route('prescriptions.show',$appointment) }}">View prescription</a> <a class="btn btn-outline" href="{{ route('prescriptions.download',$appointment) }}">Download PDF</a>
     @endif
-    @if($appointment->consultation_type === 'online' && in_array($appointment->status,[\App\Models\Appointment::CONFIRMED,\App\Models\Appointment::RESCHEDULED],true) && (!$payment || $payment->status === \App\Models\PaymentTransaction::PAID))
-        <h3>Consultation link</h3>
-        @if($appointment->meeting_link)
-            <p><a class="btn btn-blue" href="{{ $appointment->meeting_link }}" target="_blank" rel="noopener noreferrer">Join consultation</a></p>
-        @else
-            <p>Your doctor has not added the meeting link yet. Please check again before the appointment.</p>
-        @endif
+    @if(!$payment || $payment->status === \App\Models\PaymentTransaction::PAID)
+        @include('appointments._visit-card', ['appointment' => $appointment, 'audience' => 'patient'])
+        @if($payment && $payment->status === \App\Models\PaymentTransaction::PAID)<p><a class="btn btn-outline btn-small" href="{{ route('payments.receipt', $payment) }}">View payment receipt</a></p>@endif
     @endif
     @if(in_array($appointment->status,[\App\Models\Appointment::CONFIRMED,\App\Models\Appointment::RESCHEDULED],true) && $appointment->startsAtUtc()->greaterThan(now('UTC')->addHours(24)))
         <form method="POST" action="{{ route('appointments.cancel',$appointment) }}">@csrf

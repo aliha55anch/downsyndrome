@@ -28,7 +28,7 @@ class ParentProfileController extends Controller
             'children' => ['nullable', 'array', 'max:10'],
             'children.*.id' => ['nullable', 'integer'],
             'children.*.name' => ['required', 'string', 'max:255'],
-            'children.*.date_of_birth' => ['required', 'date', 'before_or_equal:today'],
+            'children.*.age' => ['required', 'integer', 'between:0,17'],
         ]);
 
         $user = $request->user();
@@ -56,17 +56,18 @@ class ParentProfileController extends Controller
             $profile->save();
 
             foreach ($validated['children'] ?? [] as $childData) {
+                $dateOfBirth = now()->subYears((int) $childData['age'])->subMonths(6)->toDateString();
+
                 if (! empty($childData['id'])) {
                     $child = $user->children()->findOrFail($childData['id']);
-                    $child->update([
-                        'name' => $childData['name'],
-                        'date_of_birth' => $childData['date_of_birth'],
-                    ]);
+                    $attributes = ['name' => $childData['name']];
+                    // Only change the date of birth when a different age was chosen.
+                    if ((int) $child->date_of_birth->diffInYears(now()) !== (int) $childData['age']) {
+                        $attributes['date_of_birth'] = $dateOfBirth;
+                    }
+                    $child->update($attributes);
                 } else {
-                    $user->children()->create([
-                        'name' => $childData['name'],
-                        'date_of_birth' => $childData['date_of_birth'],
-                    ]);
+                    $user->children()->create(['name' => $childData['name'], 'date_of_birth' => $dateOfBirth]);
                 }
             }
         });

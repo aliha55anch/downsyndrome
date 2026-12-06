@@ -32,6 +32,17 @@
             </span>
         </div>
 
+        <a class="pc-seat-banner" href="{{ route('appointments.browse') }}">
+            <span class="pc-seat-banner__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
+            </span>
+            <span class="pc-seat-banner__text">
+                <strong>Prefer to pick a time first?</strong>
+                <span>See every open seat and filter by doctor, date, seats and consultation type.</span>
+            </span>
+            <span class="pc-seat-banner__go">See available seats <span aria-hidden="true">→</span></span>
+        </a>
+
         <form class="pc-filters" method="GET" action="{{ route('doctors.index') }}" role="search">
             <div class="pc-filters__head">
                 <span class="pc-filters__icon" aria-hidden="true">
@@ -194,9 +205,9 @@
                             @else
                                 <div class="pc-options__empty-wrap">
                                     @if (auth()->guest() || auth()->user()->hasRole(\App\Models\User::ROLE_PARENT))
-                                        <p class="pc-options__empty">No specific options listed. You can still request a consultation below.</p>
+                                        <p class="pc-options__empty">No appointment options are open yet. Please check back soon.</p>
                                     @else
-                                        <p class="pc-options__empty">Consultation requests available to patient accounts.</p>
+                                        <p class="pc-options__empty">Appointments are available to patient accounts.</p>
                                     @endif
                                 </div>
                             @endif
@@ -209,9 +220,8 @@
                             @if ($activeOptions->isNotEmpty())
                                 <a class="pc-btn pc-btn--primary" href="{{ route('appointments.create', $doctor) }}">Book appointment</a>
                             @endif
-                            <a class="pc-btn {{ $activeOptions->isNotEmpty() ? 'pc-btn--outline' : 'pc-btn--primary' }}" href="{{ route('consultations.create', $doctor) }}">Request consultation</a>
                         @else
-                            <span class="pc-doctor-card__hint">Patient accounts can book or request consultations.</span>
+                            <span class="pc-doctor-card__hint">Patient accounts can book appointments.</span>
                         @endif
                     </div>
                 </article>

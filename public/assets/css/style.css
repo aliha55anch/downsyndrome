@@ -1558,7 +1558,7 @@ td .btn {
 }
 
 /* Bold text on dark surfaces keeps its container's colour */
-:is(.care-hero, .al-hero, .pc-hero, .doctor-profile-hero, .site-footer, .auth-story, .bk-steps) strong { color: inherit; }
+:is(.care-hero, .al-hero, .pc-hero, .doctor-profile-hero, .site-footer, .bk-steps) strong { color: inherit; }
 
 /* Mobile menu button never wraps its label; brand shrinks on the narrowest phones */
 .menu-btn { width: auto; height: auto; min-height: 40px; padding: 8px 12px; border-radius: var(--r-control); font-family: var(--font-body); font-size: .9375rem; font-weight: 500; white-space: nowrap; box-shadow: none; }

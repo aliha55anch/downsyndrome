@@ -5,24 +5,6 @@
 @section('shell_class', 'auth-shell--simple auth-shell--signup')
 @section('card_class', 'auth-card--wide')
 
-@section('story_eyebrow', 'Join the professional network')
-@section('story_heading', 'Bring your expertise to families who need it.')
-@section('story_text', 'Create a secure professional account and submit your credentials. Our team reviews every application before your profile becomes visible to families.')
-@section('story_points')
-    <li>
-        <span class="auth-point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-        <span><strong>Verified professional profile</strong><small>Show families your qualifications and experience.</small></span>
-    </li>
-    <li>
-        <span class="auth-point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-        <span><strong>Private document review</strong><small>Your credentials are visible only to administrators.</small></span>
-    </li>
-    <li>
-        <span class="auth-point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-        <span><strong>Purpose-built workspace</strong><small>Manage appointments, availability, and your profile.</small></span>
-    </li>
-@endsection
-
 @section('role_label', 'Professional verification')
 @section('form_heading', 'Create your doctor account')
 @section('form_subheading', 'Start with your account details. You will complete your professional profile and verification documents inside the doctor portal.')

@@ -22,12 +22,12 @@
                     Book appointment
                 </span>
                 <h1>Choose a time. <span>We&rsquo;ll take care of the rest.</span></h1>
-                <p>Select a consultation type and an available time with {{ $profile->professional_title }} {{ $profile->user->name }}. Your chosen slot is held for 10 minutes while you review the details.</p>
+                <p>Select a consultation type and an available time with {{ $profile->professional_title }} {{ $profile->user->name }}. Your seat is held for {{ config('services.appointments.payment_window_minutes', 3) }} minutes while you pay.</p>
 
                 <ol class="bk-steps" aria-label="Booking steps">
-                    <li class="is-current"><span>1</span><strong>Choose a time</strong></li>
-                    <li><span>2</span><strong>Review</strong></li>
-                    <li><span>3</span><strong>Confirm</strong></li>
+                    <li class="is-current"><span>1</span><strong>Choose a seat</strong></li>
+                    <li><span>2</span><strong>Pay</strong></li>
+                    <li><span>3</span><strong>Confirmed</strong></li>
                 </ol>
             </div>
 
@@ -89,50 +89,70 @@
                         <div>
                             <span class="care-kicker">Appointment scheduling</span>
                             <h2>Choose a consultation and time</h2>
-                            <p>Online and in-person times are loaded from this doctor&rsquo;s published schedule. Click a time to reserve it for 10 minutes while you review your appointment.</p>
+                            <p>Three quick steps. Tapping a time holds your seat and takes you to payment ({{ config('services.appointments.payment_window_minutes', 3) }} minutes to pay).</p>
                         </div>
                     </div>
 
-                    <form method="POST" action="{{ route('appointments.review', $profile) }}" id="booking-form" class="bk-form">
+                    <form method="POST" action="{{ route('appointments.store', $profile) }}" id="booking-form" class="bk-form">
                         @csrf
                         <input type="hidden" name="idempotency_key" value="{{ $idempotencyKey }}">
                         <input type="hidden" name="starts_at" id="selected-start-at" value="">
                         <input type="hidden" name="doctor_appointment_slot_id" id="doctor-appointment-slot-id" value="">
 
-                        <div class="booking-controls bk-controls">
-                            <div class="booking-field bk-field">
-                                <label for="consultation_option_id">Consultation type</label>
-                                <select required id="consultation_option_id" name="consultation_option_id">
-                                    <option value="">Choose a consultation</option>
-                                    @foreach($profile->consultationOptions as $option)
-                                        <option value="{{ $option->id }}" data-duration="{{ $option->duration_minutes }}">{{ $option->type === 'online' ? 'Online consultation' : 'In-person consultation' }} · {{ $option->duration_minutes }} min · {{ $option->fee > 0 ? config('app.currency', 'PKR').' '.number_format((float)$option->fee, 2) : 'Free' }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="booking-field bk-field bk-field--date">
-                                <label for="booking-date">Choose another date</label>
-                                <div class="bk-date-row">
-                                    <input id="booking-date" type="date" min="{{ now($profile->timezone)->toDateString() }}" value="{{ now($profile->timezone)->toDateString() }}">
-                                    <button type="button" class="care-btn care-btn--outline care-btn--small" id="check-availability">Check availability</button>
-                                </div>
-                            </div>
-                        </div>
+                        @php
+                            $bookable = $profile->consultationOptions->where('is_active', true)->values();
+                            $currency = config('app.currency', 'PKR');
+                        @endphp
 
-                        <div class="bk-slot-section">
+                        <fieldset class="bk-step">
+                            <legend><span class="bk-step__num">1</span> How would you like to meet?</legend>
+                            <select required id="consultation_option_id" name="consultation_option_id" class="bk-type-select">
+                                <option value="">Choose a consultation</option>
+                                @foreach($bookable as $option)
+                                    <option value="{{ $option->id }}" data-duration="{{ $option->duration_minutes }}" @selected($bookable->count() === 1)>{{ $option->type === 'online' ? 'Online consultation' : 'In-person consultation' }} · {{ $option->duration_minutes }} min · {{ $option->fee > 0 ? $currency.' '.number_format((float)$option->fee, 2) : 'Free' }}</option>
+                                @endforeach
+                            </select>
+                            <div class="bk-type-cards" role="radiogroup" aria-label="Consultation type">
+                                @foreach($bookable as $option)
+                                    <button type="button" class="bk-type-card" role="radio" aria-checked="false" data-option="{{ $option->id }}">
+                                        <span class="bk-type-card__icon" aria-hidden="true">
+                                            @if($option->type === 'online')
+                                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
+                                            @else
+                                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                                            @endif
+                                        </span>
+                                        <span class="bk-type-card__text"><strong>{{ $option->type === 'online' ? 'Online' : 'In-person' }}</strong><small>{{ $option->duration_minutes }} min · {{ $option->type === 'online' ? 'video, from home' : 'at the clinic' }}</small></span>
+                                        <b class="bk-type-card__fee">{{ $option->fee > 0 ? $currency.' '.number_format((float)$option->fee, 0) : 'Free' }}</b>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="bk-step">
+                            <legend><span class="bk-step__num">2</span> Pick a day</legend>
+                            <div class="bk-field bk-field--date">
+                                <label class="sr-only" for="booking-date">Choose a date</label>
+                                <input id="booking-date" type="date" min="{{ now($profile->timezone)->toDateString() }}" value="{{ now($profile->timezone)->toDateString() }}">
+                            </div>
+                            <div class="bk-slot-section bk-slot-section--flat">
+                                <div class="bk-slot-head">
+                                    <div>
+                                        <h3 class="sr-only">Next few days</h3>
+                                        <p id="preview-status" aria-live="polite">Choose a consultation to preview available dates and times.</p>
+                                    </div>
+                                </div>
+                                <div id="availability-preview" class="availability-preview"></div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="bk-step">
+                            <legend><span class="bk-step__num">3</span> Pick a time</legend>
                             <div class="bk-slot-head">
                                 <div>
-                                    <h3>Next few days</h3>
-                                    <p id="preview-status" aria-live="polite">Choose a consultation to preview available dates and times.</p>
-                                </div>
-                            </div>
-                            <div id="availability-preview" class="availability-preview"></div>
-                        </div>
-
-                        <div class="bk-slot-section">
-                            <div class="bk-slot-head">
-                                <div>
-                                    <h3>Selected date availability</h3>
-                                    <p id="slot-status" aria-live="polite">Use Check Availability to load times for your selected date.</p>
+                                    <h3 class="sr-only">Selected date</h3>
+                                    <p class="bk-date-chip" id="selected-date-label"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span></span></p>
+                                    <p id="slot-status" aria-live="polite">Pick a consultation, then choose a date to see its times.</p>
                                 </div>
                                 <span class="slot-duration" id="slot-duration"></span>
                             </div>
@@ -140,7 +160,7 @@
                                 <p class="booking-slot-placeholder">Times will appear here after you choose a date.</p>
                             </div>
                             <p id="slot-detail" class="bk-slot-detail" aria-live="polite"></p>
-                        </div>
+                        </fieldset>
                     </form>
                 </section>
             @endif
@@ -148,37 +168,49 @@
 
         <aside class="bk-aside">
             <section class="bk-aside-card">
-                <span class="bk-aside-card__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.7 3.2 8.1 7.5 9.6 4.3-1.5 7.5-4.9 7.5-9.6V6L12 3Z"/><path d="m8.7 12.2 2.1 2.1 4.5-4.5"/></svg>
-                </span>
-                <h3>What happens next</h3>
-                <ol class="bk-next-list">
-                    <li><span>1</span><div><strong>Choose a time</strong><p>Pick a consultation and an available slot.</p></div></li>
-                    <li><span>2</span><div><strong>Review the details</strong><p>Check the date, fee, and consultation type.</p></div></li>
-                    <li><span>3</span><div><strong>Confirm</strong><p>Your appointment is booked once confirmed.</p></div></li>
+                <header class="bk-aside-head">
+                    <span class="bk-aside-card__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.4c0 4.7 3.2 8.1 7.5 9.6 4.3-1.5 7.5-4.9 7.5-9.6V6L12 3Z"/><path d="m8.7 12.2 2.1 2.1 4.5-4.5"/></svg>
+                    </span>
+                    <h3>What happens next</h3>
+                </header>
+                <ol class="bk-next-list bk-timeline">
+                    <li><span>1</span><div><strong>Choose a seat</strong><p>Pick a consultation and an available time.</p></div></li>
+                    <li><span>2</span><div><strong>Pay within {{ config('services.appointments.payment_window_minutes', 3) }} minutes</strong><p>The seat is held for you while you pay.</p></div></li>
+                    <li><span>3</span><div><strong>Booking confirmed</strong><p>Your appointment is booked once payment succeeds.</p></div></li>
                 </ol>
             </section>
 
             @if($profile->consultationOptions->where('is_active', true)->contains('type', 'in_person'))
                 <section class="bk-aside-card bk-aside-card--clinic">
-                    <span class="care-kicker">In-person consultation</span>
-                    <h3>Clinic information</h3>
-                    <p>{{ $profile->workplace ?: 'Clinic' }}{{ $profile->workplace_address ? ', '.$profile->workplace_address : '' }}{{ $profile->city ? ', '.$profile->city : '' }}</p>
-                    @if($profile->phone)
-                        <p class="bk-clinic-links">
-                            <a href="tel:{{ $profile->phone }}">Call {{ $profile->phone }}</a>
-                            <a href="https://wa.me/{{ preg_replace('/\\D+/', '', $profile->phone) }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                        </p>
-                    @endif
-                    <p class="bk-clinic-links"><a href="mailto:{{ $profile->user->email }}">{{ $profile->user->email }}</a></p>
+                    <header class="bk-aside-head">
+                        <span class="bk-aside-card__icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                        </span>
+                        <div><span class="care-kicker">In-person consultation</span><h3>Clinic information</h3></div>
+                    </header>
+                    <p class="bk-clinic-address">
+                        @if($profile->workplace)<strong>{{ $profile->workplace }}</strong>@endif
+                        {{ collect([$profile->workplace_address, $profile->city])->filter()->join(', ') ?: ($profile->workplace ? '' : 'Clinic') }}
+                    </p>
+                    <div class="bk-clinic-actions">
+                        @if($profile->phone)
+                            <a class="bk-pill" href="tel:{{ $profile->phone }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.4-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg>Call</a>
+                            <a class="bk-pill" href="https://wa.me/{{ preg_replace('/\\D+/', '', $profile->phone) }}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.4 7.8L3 21l1.3-4.4A9 9 0 1 1 21 12Z"/></svg>WhatsApp</a>
+                        @endif
+                        <a class="bk-pill" href="mailto:{{ $profile->user->email }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email</a>
+                    </div>
+                    @if($profile->phone)<p class="bk-clinic-phone">{{ $profile->phone }}</p>@endif
                 </section>
             @endif
 
             <section class="bk-aside-card bk-aside-card--help">
-                <span class="bk-aside-card__icon is-amber" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg>
-                </span>
-                <h3>Questions before booking?</h3>
+                <header class="bk-aside-head">
+                    <span class="bk-aside-card__icon is-amber" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg>
+                    </span>
+                    <h3>Questions before booking?</h3>
+                </header>
                 <p>Our team can help with appointment types, payments, or finding the right professional.</p>
                 <a class="care-btn care-btn--outline care-btn--small" href="{{ route('contact.create') }}">Contact support</a>
             </section>
@@ -200,7 +232,7 @@
     const slotDetail = document.getElementById('slot-detail');
     const preview = document.getElementById('availability-preview');
     const previewStatus = document.getElementById('preview-status');
-    const checkAvailability = document.getElementById('check-availability');
+    const cards = document.querySelectorAll('.bk-type-card');
     let requestNumber = 0;
 
     async function fetchSlots(dateValue) {
@@ -216,8 +248,15 @@
         const button = document.createElement('button');
         button.type = 'submit'; button.dataset.startsAt = slot.value;
         button.dataset.slotId = slot.slot_id ?? ''; button.dataset.clinicLocation = slot.clinic_location ?? '';
-        button.className = 'booking-slot-button'; button.textContent = slot.label;
-        button.setAttribute('aria-label', `Reserve ${slot.label}`);
+        button.className = 'booking-slot-button';
+        const time = document.createElement('strong'); time.textContent = slot.label; button.appendChild(time);
+        if (slot.seats_left) {
+            const left = document.createElement('small');
+            left.className = slot.seats_left === 1 ? 'is-last' : '';
+            left.textContent = slot.seats_left === 1 ? 'Last seat' : `${slot.seats_left} seats left`;
+            button.appendChild(left);
+        }
+        button.setAttribute('aria-label', `Reserve a seat at ${slot.label}`);
         button.addEventListener('focus', () => {
             slotDetail.textContent = type.selectedOptions[0]?.textContent.startsWith('Online')
                 ? 'Meeting link will be shared after the appointment is confirmed.'
@@ -226,8 +265,16 @@
         target.appendChild(button);
     }
 
+    function showDateLabel() {
+        const label = document.querySelector('#selected-date-label span');
+        label.textContent = date.value
+            ? new Date(`${date.value}T12:00:00`).toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})
+            : 'No date chosen';
+    }
+
     async function loadSlots() {
         const request = ++requestNumber;
+        showDateLabel();
         grid.replaceChildren();
         duration.textContent = type.selectedOptions[0]?.dataset.duration ? `${type.selectedOptions[0].dataset.duration} minutes` : '';
         if (!type.value || !date.value) {
@@ -247,7 +294,7 @@
                 return;
             }
             slots.forEach(slot => addSlotButton(grid, slot));
-            status.textContent = `${slots.length} available ${slots.length === 1 ? 'time' : 'times'}. Click one to hold it.`;
+            status.textContent = `${slots.length} available ${slots.length === 1 ? 'time' : 'times'}. Click one to reserve a seat.`;
         } catch (error) {
             if (request !== requestNumber) return;
             grid.innerHTML = '<p class="booking-slot-placeholder is-error">We could not load times. Please try again.</p>';
@@ -277,10 +324,14 @@
         } catch (error) { previewStatus.textContent = 'Availability preview could not load. Choose a date and check again.'; }
     }
 
-    type.addEventListener('change', () => { loadPreview(); loadSlots(); });
-    checkAvailability.addEventListener('click', loadSlots);
-    date.addEventListener('change', () => { status.textContent = 'Select Check Availability to load the chosen date.'; });
+    function syncCards() { cards.forEach(c => { const on = c.dataset.option === type.value; c.classList.toggle('is-selected', on); c.setAttribute('aria-checked', on ? 'true' : 'false'); }); }
+    cards.forEach(c => c.addEventListener('click', () => { type.value = c.dataset.option; type.dispatchEvent(new Event('change')); }));
+    type.addEventListener('change', () => { syncCards(); loadPreview(); loadSlots(); });
+    syncCards();
+    date.addEventListener('change', loadSlots);
+    showDateLabel();
     loadPreview();
+    if (type.value) loadSlots();
     form.addEventListener('submit', (event) => {
         const submitter = event.submitter;
         if (!submitter?.dataset.startsAt) {
@@ -291,7 +342,7 @@
         selectedStart.value = submitter.dataset.startsAt;
         selectedSlot.value = submitter?.dataset.slotId || '';
         grid.querySelectorAll('button').forEach(button => { button.disabled = true; });
-        status.textContent = 'Reserving your selected time…';
+        status.textContent = 'Reserving your seat…';
     });
 })();
 </script>

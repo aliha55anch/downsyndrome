@@ -21,6 +21,8 @@ class AppointmentEmailDispatcher
         }
 
         $start = $appointment->localStartsAt();
+        $paidAt = $appointment->payments->first(fn ($payment) => $payment->paid_at !== null)?->paid_at;
+        $live = in_array($appointment->status, [Appointment::CONFIRMED, Appointment::RESCHEDULED], true);
         $snapshot = [
             'doctor_name' => $appointment->doctorProfile->user->name,
             'professional_title' => $appointment->doctorProfile->professional_title,
@@ -41,6 +43,9 @@ class AppointmentEmailDispatcher
             'payment_reference' => $appointment->payments->first()?->provider_reference,
             'doctor_specialty' => $appointment->doctorProfile->specialty,
             'cancellation_reason' => $appointment->cancellation_reason,
+            'paid_at' => $paidAt?->setTimezone($appointment->timezone)->format('F j, Y g:i A'),
+            'clinic_address' => $appointment->consultation_type === 'in_person' ? $appointment->clinicAddress() : null,
+            'check_in_code' => $live && $appointment->consultation_type === 'in_person' ? $appointment->check_in_code : null,
         ];
 
         foreach ($users as $user) {

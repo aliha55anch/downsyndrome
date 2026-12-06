@@ -118,10 +118,14 @@ class PaymentService
             if ($locked->status !== PaymentTransaction::PENDING) {
                 return $locked;
             }
+            // The payment window is fixed when the seat is reserved; starting checkout never extends it.
+            $payable = $locked->payable;
+            $window = $payable instanceof \App\Models\Appointment && $payable->status === \App\Models\Appointment::PENDING_PAYMENT
+                ? $payable->holdExpiresAtUtc() : null;
             $locked->update([
                 'provider_reference' => $checkout['reference'],
                 'checkout_url' => $checkout['checkout_url'],
-                'expires_at' => CarbonImmutable::now('UTC')->addMinutes((int) config('services.safepay.hold_minutes', 55)),
+                'expires_at' => $window ?? CarbonImmutable::now('UTC')->addMinutes((int) config('services.safepay.hold_minutes', 55)),
             ]);
             if ($locked->payable instanceof \App\Models\Appointment && $locked->payable->status === \App\Models\Appointment::PENDING_PAYMENT) {
                 $locked->payable->update(['hold_expires_at' => $locked->expires_at]);

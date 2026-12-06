@@ -3,24 +3,6 @@
 @section('title', 'Doctor login')
 @section('shell_class', 'auth-shell--simple')
 
-@section('story_eyebrow', 'Professional network')
-@section('story_heading', 'Care that families can trust.')
-@section('story_text', 'Sign in to manage your verification, availability, appointments, and the professional profile families see.')
-@section('story_points')
-    <li>
-        <span class="auth-point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-        <span><strong>Verified identity</strong><small>Your credentials are reviewed by our team.</small></span>
-    </li>
-    <li>
-        <span class="auth-point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-        <span><strong>Simple scheduling</strong><small>Keep appointments and availability in one place.</small></span>
-    </li>
-    <li>
-        <span class="auth-point-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-        <span><strong>Family-focused care</strong><small>Help parents take confident next steps.</small></span>
-    </li>
-@endsection
-
 @section('role_label', 'Healthcare professional')
 @section('form_heading', 'Professional sign in')
 @section('form_subheading', 'Access your doctor workspace to manage verification, appointments, availability, and your public profile.')

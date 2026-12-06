@@ -8,6 +8,7 @@ use App\Models\ConsultationRequestEmail;
 use App\Models\AppointmentSlotHold;
 use App\Models\DoctorAppointmentSlot;
 use App\Models\PaymentTransaction;
+use App\Services\AppointmentBookingService;
 use App\Services\AppointmentEmailDispatcher;
 use App\Services\GoogleAppsScriptMailer;
 use Illuminate\Support\Facades\Artisan;
@@ -18,31 +19,10 @@ Artisan::command('app:info', function () {
     $this->comment(config('app.name'));
 })->purpose('Display the application name');
 
-Artisan::command('appointments:expire-pending', function (): void {
-    $expired = 0;
-    $expiredSlotHolds = AppointmentSlotHold::where('status', AppointmentSlotHold::HELD)
-        ->where('expires_at', '<=', now('UTC'))
-        ->update(['status' => AppointmentSlotHold::EXPIRED, 'slot_lock_key' => null, 'updated_at' => now('UTC')]);
-    Appointment::where('status', Appointment::PENDING_PAYMENT)->where('hold_expires_at', '<=', now('UTC'))->orderBy('id')->chunkById(100, function ($items) use (&$expired): void {
-        foreach ($items as $item) {
-            DB::transaction(function () use ($item, &$expired): void {
-                $appointment = Appointment::whereKey($item->id)->lockForUpdate()->first();
-                if (! $appointment || $appointment->status !== Appointment::PENDING_PAYMENT || $appointment->holdExpiresAtUtc()?->greaterThan(now('UTC'))) {
-                    return;
-                }
-                $from = $appointment->status;
-                $appointment->update(['status' => Appointment::EXPIRED, 'slot_lock_key' => null]);
-                if ($appointment->doctor_appointment_slot_id) {
-                    DoctorAppointmentSlot::whereKey($appointment->doctor_appointment_slot_id)->where('status', DoctorAppointmentSlot::BOOKED)->update(['status' => DoctorAppointmentSlot::OPEN]);
-                }
-                $appointment->payments()->where('status', PaymentTransaction::PENDING)->update(['status' => PaymentTransaction::EXPIRED, 'updated_at' => now()]);
-                $appointment->events()->create(['event_type' => 'payment_hold_expired', 'from_status' => $from, 'to_status' => Appointment::EXPIRED, 'created_at' => now()]);
-                $expired++;
-            });
-        }
-    });
-    $this->info("Expired {$expiredSlotHolds} slot-selection holds and {$expired} appointment payment holds.");
-})->purpose('Release appointment slots whose Safepay checkout holds expired');
+Artisan::command('appointments:expire-pending', function (AppointmentBookingService $booking): void {
+    $expired = $booking->expireOverdue();
+    $this->info("Released {$expired} unpaid seat reservations whose payment time ran out.");
+})->purpose('Release seats whose 3-minute payment window has expired');
 
 Artisan::command('appointments:send-reminders', function (): void {
     $dispatcher = app(AppointmentEmailDispatcher::class);

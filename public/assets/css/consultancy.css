@@ -1364,3 +1364,27 @@ body.consultancy-page {
   .pc-hero__stat { padding: 0; border: 0; }
   .pc-hero__stat + .pc-hero__stat { padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, .14); }
 }
+
+/* Directory: seat banner and aligned filters */
+.pc-seat-banner { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 14px 18px; border: 1px solid #cfe3e5; border-radius: 16px; background: linear-gradient(100deg, #e9f5f5, #fff7e6); color: inherit; text-decoration: none; transition: box-shadow .2s ease, transform .2s ease, border-color .2s ease; }
+.pc-seat-banner:hover { border-color: #9cc6cb; box-shadow: 0 8px 22px rgba(16, 32, 48, .08); transform: translateY(-1px); }
+.pc-seat-banner:focus-visible { outline: 3px solid rgba(23, 106, 120, .3); outline-offset: 2px; }
+.pc-seat-banner__icon { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #fff; border: 1px solid #d6e5e6; color: var(--pc-teal-dark); }
+.pc-seat-banner__icon svg { width: 22px; height: 22px; }
+.pc-seat-banner__text { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; }
+.pc-seat-banner__text strong { color: var(--pc-navy); font-size: .98rem; }
+.pc-seat-banner__text span { color: var(--pc-muted); font-size: .84rem; line-height: 1.45; }
+.pc-seat-banner__go { flex: 0 0 auto; padding: 10px 16px; border-radius: 999px; background: var(--pc-teal-dark); color: #fff; font-size: .85rem; font-weight: 700; white-space: nowrap; }
+.pc-seat-banner:hover .pc-seat-banner__go { background: var(--pc-teal); }
+
+.pc-filters .pc-field label { font-size: .75rem; margin-bottom: 6px; }
+.pc-filters .pc-field input,
+.pc-filters .pc-field select { height: 48px; min-height: 48px; padding: 0 14px 0 42px; line-height: 48px; box-sizing: border-box; }
+.pc-filters .pc-field select { padding-right: 38px; line-height: normal; }
+.pc-filters .pc-field input { line-height: normal; }
+.pc-filters .pc-input-wrap > svg { left: 15px; }
+.pc-filters__actions .pc-cta { height: 48px; min-height: 48px; padding-top: 0; padding-bottom: 0; }
+@media (max-width: 720px) { .pc-seat-banner { flex-wrap: wrap; } .pc-seat-banner__go { width: 100%; text-align: center; } }
+.pc-filters .pc-input-wrap input, .pc-filters .pc-input-wrap select { padding-left: 42px !important; padding-right: 14px; }
+.pc-filters .pc-input-wrap select { padding-right: 38px !important; }
+@media (min-width: 721px) and (max-width: 1100px) { .pc-filters .pc-filters__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pc-filters .pc-filters__actions { grid-column: 1 / -1; justify-content: flex-end; } }

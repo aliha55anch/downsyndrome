@@ -64,6 +64,8 @@ class DoctorManagementController extends Controller
             }
             if ($target === DoctorProfile::STATUS_APPROVED) {
                 abort_unless(in_array($from, [DoctorProfile::STATUS_PENDING, DoctorProfile::STATUS_UNDER_REVIEW, DoctorProfile::STATUS_REJECTED, DoctorProfile::STATUS_SUSPENDED], true), 409);
+                // One approval covers the submitted documents: every current file that is still waiting is approved with the doctor.
+                $this->approveCurrentDocuments($request, $profile, 'doctor_approval');
                 abort_unless($this->requiredDocumentsApproved($profile), 422, 'Approve the current license and qualification documents before approving this doctor.');
                 abort_if($profile->license_expires_at?->isPast(), 422, 'This professional license has expired.');
                 abort_unless($profile->user()->first()?->hasVerifiedEmail(), 422, 'The doctor must verify their email before approval.');
@@ -113,6 +115,38 @@ class DoctorManagementController extends Controller
         ));
 
         return back()->with('status', 'Doctor application status updated to '.str_replace('_', ' ', $target).'.');
+    }
+
+    /** The single "Approve documents" button: approves every current file that is still waiting. */
+    public function approveDocuments(Request $request, DoctorProfile $doctorProfile): RedirectResponse
+    {
+        $count = DB::transaction(function () use ($request, $doctorProfile): int {
+            $profile = DoctorProfile::whereKey($doctorProfile->id)->lockForUpdate()->firstOrFail();
+
+            return $this->approveCurrentDocuments($request, $profile, 'approve_all_documents');
+        });
+
+        return back()->with('status', $count ? $count.' '.($count === 1 ? 'document was' : 'documents were').' approved.' : 'There are no documents waiting for approval.');
+    }
+
+    private function approveCurrentDocuments(Request $request, DoctorProfile $profile, string $via): int
+    {
+        $approved = 0;
+        $profile->documents()->where('is_current', true)->whereIn('status', ['pending', 'rejected'])->get()->each(function ($document) use ($request, $profile, $via, &$approved): void {
+            if (! Storage::disk('local')->exists($document->storage_path)) {
+                return;
+            }
+            $document->update(['status' => 'approved', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'rejection_reason' => null]);
+            $profile->history()->create([
+                'actor_id' => $request->user()->id, 'event_type' => 'document_approved',
+                'from_status' => $profile->status, 'to_status' => $profile->status,
+                'details' => ['document_id' => $document->id, 'document_type' => $document->document_type, 'version' => $document->version, 'via' => $via],
+                'created_at' => now(),
+            ]);
+            $approved++;
+        });
+
+        return $approved;
     }
 
     public function reviewDocument(Request $request, DoctorProfile $doctorProfile, DoctorVerificationDocument $document): RedirectResponse

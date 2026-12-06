@@ -24,9 +24,7 @@ class ConsultationRequestController extends Controller
         $profile = $doctorProfile->load(['user', 'specialties', 'consultationOptions']);
         $active = $profile->consultationOptions->where('is_active', true);
         $baseFee = $profile->consultation_fee;
-        $generalFee = $baseFee;
-        if ($generalFee === null && $active->count() === 1) $generalFee = $active->first()->fee;
-        $fees = ['general' => $generalFee === null ? 0 : (float) $generalFee];
+        $fees = [];
         foreach (['online', 'in_person'] as $type) {
             $optionFee = $active->firstWhere('type', $type)?->fee;
             $fees[$type] = $baseFee !== null ? (float) $baseFee : ($optionFee === null ? 0 : (float) $optionFee);
@@ -35,7 +33,7 @@ class ConsultationRequestController extends Controller
         return view('consultations.create', [
             'profile' => $profile,
             'fees' => $fees,
-            'fee' => $fees['general'],
+            'fee' => $fees['online'],
         ]);
     }
 
@@ -46,7 +44,7 @@ class ConsultationRequestController extends Controller
         abort_unless($user && $user->hasRole(\App\Models\User::ROLE_PARENT), 403);
 
         $data = $request->validate([
-            'consultation_type' => ['required', Rule::in(['online', 'in_person', 'general'])],
+            'consultation_type' => ['required', Rule::in(['online', 'in_person'])],
             'payment_choice' => ['required', Rule::in($request->input('consultation_type') === 'in_person' ? ['pay_now', 'pay_later'] : ['pay_now'])],
             'request_date' => ['required', 'date', 'after_or_equal:today'],
             'patient_notes' => ['nullable', 'string', 'max:2000'],
@@ -54,7 +52,7 @@ class ConsultationRequestController extends Controller
 
         $active = $doctorProfile->consultationOptions()->where('is_active', true)->get();
         $fee = $doctorProfile->consultation_fee;
-        if ($fee === null && $data['consultation_type'] !== 'general') {
+        if ($fee === null) {
             $fee = $active->firstWhere('type', $data['consultation_type'])?->fee;
         }
         if ($fee === null && $active->count() === 1) $fee = $active->first()->fee;

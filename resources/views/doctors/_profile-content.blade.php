@@ -15,7 +15,7 @@
     <div class="doctor-profile-hero-actions">
         @if(auth()->guest() || auth()->user()->hasRole(\App\Models\User::ROLE_PARENT))
             @if($profile->consultationOptions->where('is_active', true)->isNotEmpty())
-                <a class="pc-cta pc-cta--primary" href="{{ route('appointments.create', $profile) }}">Book a consultation <span aria-hidden="true">→</span></a>
+                <a class="pc-cta pc-cta--primary" href="{{ route('appointments.create', $profile) }}">Book appointment <span aria-hidden="true">→</span></a>
             @endif
         @else
             <span class="doctor-booking-unavailable">Available to patient accounts</span>
@@ -48,24 +48,40 @@
     <aside class="doctor-profile-sidebar">
         <section class="doctor-profile-card doctor-consultation-card">
             <span class="doctor-profile-kicker">Appointments</span>
-            <h2>Consultation options</h2>
-            @php($activeOptions = $profile->consultationOptions->where('is_active', true))
-            <div class="doctor-consultation-options">
-                @forelse($activeOptions as $option)
-                    <article class="doctor-consultation-option"><div><strong>{{ $option->type === 'online' ? 'Online consultation' : 'In-person consultation' }}</strong><span>{{ $option->duration_minutes }} minutes</span></div><b>@if($option->fee !== null){{ config('app.currency', 'PKR') }} {{ number_format((float)$option->fee, 2) }}@else Fee not specified @endif</b></article>
-                @empty
-                    <p class="doctor-profile-muted">Consultation options have not been published.</p>
-                @endforelse
-            </div>
-            <p><strong>Consultation fee:</strong> @if($profile->consultation_fee !== null){{ config('app.currency', 'PKR') }} {{ number_format((float)$profile->consultation_fee, 2) }}@else Not set @endif</p>
-            @if(auth()->guest() || auth()->user()->hasRole(\App\Models\User::ROLE_PARENT))
-                @if($activeOptions->isNotEmpty())
+            <h2>Appointment options</h2>
+            @php
+                $activeOptions = $profile->consultationOptions->where('is_active', true);
+                $canBook = auth()->guest() || auth()->user()->hasRole(\App\Models\User::ROLE_PARENT);
+            @endphp
+            @if($activeOptions->isNotEmpty())
+                <div class="doctor-consultation-options">
+                    @foreach($activeOptions as $option)
+                        <article class="doctor-consultation-option">
+                            <span class="dco-icon" aria-hidden="true">
+                                @if($option->type === 'online')
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
+                                @else
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                                @endif
+                            </span>
+                            <div class="dco-text"><strong>{{ $option->type === 'online' ? 'Online consultation' : 'In-person visit' }}</strong><span>{{ $option->duration_minutes }} minutes · {{ $option->type === 'online' ? 'from home' : 'at the clinic' }}</span></div>
+                            <b class="dco-fee">@if($option->fee !== null && (float) $option->fee > 0){{ config('app.currency', 'PKR') }} {{ number_format((float)$option->fee, 0) }}@elseif($option->fee !== null)Free @else On request @endif</b>
+                        </article>
+                    @endforeach
+                </div>
+                @if($canBook)
+                    <ol class="dco-steps">
+                        <li><span>1</span> Pick a type and an open time</li>
+                        <li><span>2</span> Pay within {{ config('services.appointments.payment_window_minutes', 3) }} minutes to keep your seat</li>
+                        <li><span>3</span> Get your confirmation</li>
+                    </ol>
                     @if(!$profile->hasPublishedAvailability())<p class="doctor-profile-muted" role="status">Appointment times are not currently published. Booking will show the latest availability.</p>@endif
-                    <a class="pc-cta pc-cta--primary doctor-booking-button" href="{{ route('appointments.create', $profile) }}">Choose an appointment time <span aria-hidden="true">→</span></a>
+                    <a class="pc-cta pc-cta--primary doctor-booking-button" href="{{ route('appointments.create', $profile) }}">Book appointment <span aria-hidden="true">→</span></a>
+                @else
+                    <p class="doctor-profile-muted">Appointment booking is available to patient accounts.</p>
                 @endif
-                <a class="pc-cta {{ $activeOptions->isEmpty() ? 'pc-cta--primary' : 'pc-cta--ghost' }} doctor-booking-button" href="{{ route('consultations.create', $profile) }}">Request Consultation <span aria-hidden="true">→</span></a>
             @else
-                <p class="doctor-profile-muted">Appointment booking and consultation requests are available to patient accounts.</p>
+                <p class="doctor-profile-muted">This doctor has not published consultation options yet. Please check back soon.</p>
             @endif
         </section>
 
@@ -85,7 +101,7 @@
             <span class="doctor-profile-kicker">Usual schedule</span>
             <h2>Regular availability</h2>
             <ul class="doctor-availability-list">@forelse($profile->availabilityPeriods as $period)<li><strong>{{ ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][$period->day_of_week] }}</strong><span>{{ \Carbon\CarbonImmutable::parse($period->starts_at)->format('g:i A') }} – {{ \Carbon\CarbonImmutable::parse($period->ends_at)->format('g:i A') }}</span></li>@empty<li>Availability not configured</li>@endforelse</ul>
-            <p class="doctor-profile-muted">Specific dates may be unavailable. Choose a consultation option to see current times.</p>
+            <p class="doctor-profile-muted">Specific dates may be unavailable. Choose an appointment type to see current times.</p>
         </section>
     </aside>
 </div>

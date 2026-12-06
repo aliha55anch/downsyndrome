@@ -26,7 +26,7 @@ class ModuleTenPatientExperienceTest extends TestCase
     {
         $this->get(route('appointments.index'))
             ->assertOk()
-            ->assertSee('Your appointment list is private.')
+            ->assertSee('Log in to see your appointments')
             ->assertSee(route('appointments.login'));
 
         $this->get(route('appointments.login'))->assertRedirect(route('login'));

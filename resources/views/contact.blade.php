@@ -26,23 +26,23 @@
                 <p>Tell us what you need and we will point you in the right direction. For appointment or account questions, include the email address linked to your Little Steps account.</p>
 
                 <div class="contact-details">
-                    <a class="contact-detail" href="mailto:hello@example.com">
+                    <a class="contact-detail" href="mailto:{{ config('site.contact.email') }}">
                         <span class="contact-detail__icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
                         </span>
-                        <span><small>Email us</small><strong>hello@example.com</strong></span>
+                        <span><small>Email us</small><strong>{{ config('site.contact.email') }}</strong></span>
                     </a>
-                    <a class="contact-detail" href="tel:+923000000000">
+                    <a class="contact-detail" href="tel:{{ config('site.contact.phones.0.tel') }}">
                         <span class="contact-detail__icon is-amber" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.4 2.1L8.1 9.7a16 16 0 0 0 6.2 6.2l1.2-1.2a2 2 0 0 1 2.1-.4c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2Z"/></svg>
                         </span>
-                        <span><small>Call us</small><strong>+92 300 000 0000</strong></span>
+                        <span><small>Call us</small><strong>{{ collect(config('site.contact.phones'))->pluck('label')->join(' · ') }}</strong></span>
                     </a>
                     <div class="contact-detail">
                         <span class="contact-detail__icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>
                         </span>
-                        <span><small>Visit us</small><strong>Placeholder, Karachi, Pakistan</strong></span>
+                        <span><small>Visit us</small><strong>{{ config('site.contact.address') }}</strong></span>
                     </div>
                     <div class="contact-detail">
                         <span class="contact-detail__icon is-amber" aria-hidden="true">

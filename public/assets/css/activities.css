@@ -1472,3 +1472,166 @@ body.activity-page {
   .al-hero__stat { padding: 0; border: 0; }
   .al-hero__stat + .al-hero__stat { padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, .14); }
 }
+
+
+/* ==========================================================================
+   Activity → Lessons → Sections
+   Activity overview (show.blade.php) and lesson page (lesson.blade.php).
+   ========================================================================== */
+
+.container.ap-wrap { max-width: 960px; padding-top: 22px; padding-bottom: 56px; }
+.ap-wrap > * + * { margin-top: 18px; }
+.ap-wrap h1, .ap-wrap h2, .ap-wrap h3 { color: var(--text-1); }
+
+/* Where am I: breadcrumb */
+.ap-breadcrumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 0; list-style: none; font-size: .875rem; color: var(--text-3); }
+.ap-breadcrumb li { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ap-breadcrumb li + li::before { content: "›"; color: var(--text-3); }
+.ap-breadcrumb a { color: var(--teal-ink); text-decoration: none; }
+.ap-breadcrumb a:hover { text-decoration: underline; }
+.ap-breadcrumb [aria-current="page"] { color: var(--text-1); font-weight: 600; overflow-wrap: anywhere; }
+
+/* Activity header */
+.ap-hero { display: flex; align-items: flex-start; gap: 18px; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.ap-hero-icon { flex: 0 0 64px; width: 64px; height: 64px; object-fit: contain; }
+.ap-hero h1 { margin: 8px 0 6px; font-size: clamp(1.6rem, 3.4vw, 2.2rem); line-height: 1.2; overflow-wrap: anywhere; }
+.ap-lead { margin: 0; color: var(--text-2); font-size: 1.02rem; line-height: 1.6; }
+.ap-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.ap-tag { padding: 4px 10px; border-radius: 999px; background: var(--teal-soft); color: var(--teal-ink); font-size: .78rem; font-weight: 600; }
+.ap-tag--age { background: var(--amber-soft); color: var(--amber-ink); }
+.ap-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; padding: 0; list-style: none; color: var(--text-2); font-size: .9rem; }
+.ap-facts span { margin-right: 4px; color: var(--text-3); font-size: .78rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+.ap-eyebrow { display: block; margin: 0 0 2px; color: var(--teal-ink); font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+
+/* Cards */
+.ap-panel { padding: clamp(16px, 2.6vw, 26px); border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.ap-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
+.ap-panel-head h2 { margin: 0; font-size: 1.3rem; }
+.ap-count { color: var(--text-3); font-size: .9rem; font-weight: 600; }
+
+/* Enrollment + tracking */
+.ap-account { display: grid; gap: 14px; }
+.ap-account-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.ap-account-row > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.ap-account-row + .ap-account-row { padding-top: 14px; border-top: 1px solid var(--line-solid); }
+.ap-account .progress-track { flex: 1 1 200px; max-width: 320px; height: 8px; overflow: hidden; border-radius: 999px; }
+.ap-account .progress-track span { display: block; height: 100%; border-radius: inherit; }
+.ap-account .activity-complete-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line-solid); }
+.ap-account .activity-complete-form p { margin: 0; color: var(--text-2); }
+.ap-account .child-switcher { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.ap-wrap .child-switcher label { margin: 0; font-weight: 600; }
+.ap-wrap button:disabled { cursor: not-allowed; opacity: .52; }
+
+/* Lesson list */
+.ap-lessons { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ap-lesson { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--line-solid); border-radius: 14px; background: var(--surface-2); }
+.ap-lesson:hover { border-color: rgba(23, 106, 120, .35); }
+.ap-lesson.is-done { background: var(--positive-soft); border-color: #cfe5d8; }
+.ap-lesson-num { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border-radius: 50%; background: var(--teal); color: #fff; font-weight: 700; }
+.ap-lesson.is-done .ap-lesson-num { background: var(--positive); }
+.ap-lesson-body { flex: 1 1 auto; min-width: 0; }
+.ap-lesson-body h3 { margin: 0 0 2px; font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
+.ap-lesson-body h3 a { color: var(--text-1); text-decoration: none; }
+.ap-lesson-body h3 a:hover { color: var(--teal-ink); text-decoration: underline; }
+.ap-lesson-body p { margin: 0; color: var(--text-2); font-size: .92rem; line-height: 1.5; }
+.ap-lesson-body .ap-meta { margin-top: 4px; color: var(--text-3); font-size: .84rem; }
+.ap-lesson-track { height: 6px; margin-top: 8px; overflow: hidden; border-radius: 999px; }
+.ap-lesson-track span { display: block; height: 100%; border-radius: inherit; }
+.ap-lesson-open { flex: 0 0 auto; }
+.ap-status { font-weight: 600; }
+.ap-status--completed { color: var(--positive); }
+.ap-status--in_progress { color: var(--amber-ink); }
+
+/* About this activity (collapsible) */
+.ap-details > summary { cursor: pointer; color: var(--text-1); font-size: 1.1rem; font-weight: 600; list-style: none; }
+.ap-details > summary::-webkit-details-marker { display: none; }
+.ap-details > summary::after { content: "+"; float: right; color: var(--teal); font-size: 1.4rem; line-height: 1; }
+.ap-details[open] > summary::after { content: "−"; }
+.ap-details-body { margin-top: 14px; color: #435e68; line-height: 1.7; }
+.ap-details-body h3 { margin: 22px 0 6px; font-size: 1.05rem; }
+.ap-details-body > :first-child { margin-top: 0; }
+.ap-details-body ul, .ap-details-body ol { padding-left: 1.3rem; }
+.ap-cover { display: block; width: 100%; max-height: 300px; margin-bottom: 16px; object-fit: cover; border-radius: 12px; }
+
+/* Lesson page */
+.ap-lesson-head h1 { margin: 0 0 6px; font-size: clamp(1.5rem, 3.2vw, 2.1rem); line-height: 1.2; overflow-wrap: anywhere; }
+.ap-lesson-head .child-switcher { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+.ap-position { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.ap-position-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 8px; }
+.ap-position-track { height: 8px; overflow: hidden; border-radius: 999px; }
+.ap-position-track span { display: block; height: 100%; border-radius: inherit; transition: width .25s ease; }
+.ap-steps { margin-top: 12px; overflow-x: auto; }
+.ap-steps ol { display: flex; gap: 8px; margin: 0; padding: 2px 0 4px; list-style: none; }
+.ap-steps a { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; background: #fff; color: var(--text-2); font-weight: 600; text-decoration: none; }
+.ap-steps a:hover { border-color: var(--teal); color: var(--teal-ink); }
+.ap-steps a.is-done { border-color: #cfe5d8; background: var(--positive-soft); color: var(--positive); }
+.ap-steps a.is-current { border-color: var(--teal); background: var(--teal); color: #fff; }
+
+/* One section */
+.ap-section { padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line-solid); border-left: 4px solid var(--section-color, #2a8c84); border-radius: 14px; background: #fff; box-shadow: var(--shadow-sm); }
+.ap-panel .ap-section { box-shadow: none; background: var(--surface-2); }
+.ap-section .activity-section-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.ap-section .activity-section-bar img { flex: 0 0 36px; width: 36px; height: 36px; object-fit: contain; }
+.ap-section-title { min-width: 0; margin: 0; font-size: 1.3rem; line-height: 1.35; overflow-wrap: anywhere; }
+.ap-section .activity-section-body { min-width: 0; color: #435e68; font-size: 1.02rem; line-height: 1.75; overflow-wrap: anywhere; }
+.ap-section .activity-section-body > :first-child, .ap-section .rich-content > :first-child { margin-top: 0; }
+.ap-section .activity-section-body > :last-child, .ap-section .rich-content > :last-child { margin-bottom: 0; }
+.ap-section .rich-content { max-width: 78ch; }
+.ap-section .rich-content p { margin: 0 0 1em; white-space: normal; }
+.ap-section .rich-content h1, .ap-section .rich-content h2, .ap-section .rich-content h3, .ap-section .rich-content h4 { margin: 1.25em 0 .55em; line-height: 1.3; }
+.ap-section .rich-content h1 { font-size: 1.7rem; }
+.ap-section .rich-content h2 { font-size: 1.45rem; }
+.ap-section .rich-content h3 { font-size: 1.2rem; }
+.ap-section .rich-content ul, .ap-section .rich-content ol { margin: .6em 0 1em; padding-left: 1.6em; }
+.ap-section .rich-content li, .ap-section ol li { padding: .16em 0 .16em .18em; }
+.ap-section .activity-section-image { display: block; max-width: 100%; height: auto; margin: 8px auto; border-radius: 12px; }
+.ap-section .video-frame, .ap-wrap .activity-video-block { display: block; width: min(100%, 820px); max-width: 100%; aspect-ratio: 16 / 9; margin: 8px 0; overflow: hidden; border: 1px solid var(--line-solid); border-radius: 14px; background: #102e37; }
+.ap-section .activity-section-video, .ap-section .video-frame iframe, .ap-wrap .activity-video-block video, .ap-wrap .activity-video-block iframe { display: block; width: 100%; height: 100%; border: 0; object-fit: contain; }
+.ap-section .activity-section-document iframe { display: block; width: 100%; min-height: min(70vh, 640px); margin-bottom: 10px; border: 1px solid var(--line-solid); border-radius: 12px; }
+.ap-section .section-completion-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line-solid); }
+.ap-section .section-video-progress-track, .ap-wrap .activity-video-progress-track { height: 8px; overflow: hidden; border-radius: 999px; background: var(--line-solid); }
+.ap-section .section-video-progress-track { flex: 0 0 150px; width: 150px; }
+.ap-wrap .activity-video-progress-track { width: min(100%, 820px); margin: 0 0 8px; }
+.ap-section .section-video-progress-track span, .ap-wrap .activity-video-progress-track span { display: block; height: 100%; border-radius: inherit; background: #2a8c84; transition: width .25s ease; }
+.ap-section .section-progress-status { color: var(--text-2); font-size: .9rem; }
+.ap-wrap .activity-video-progress { margin: 0 0 10px; color: var(--text-2); font-size: .88rem; }
+.ap-wrap .activity-parent-tips { margin: 20px 0 6px; padding: 18px; border: 1px solid #d9e9e4; border-radius: 14px; background: #f2f8f5; }
+.ap-wrap .activity-parent-tips h3 { margin-top: 0; }
+
+/* Previous / Next */
+.ap-pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.ap-pager-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 20px; text-decoration: none; }
+.ap-pager > :first-child { justify-self: start; }
+.ap-pager > :last-child { justify-self: end; }
+.ap-pager-count { color: var(--text-3); font-size: .9rem; font-weight: 600; text-align: center; }
+.ap-pager-btn.is-disabled { opacity: .45; pointer-events: none; }
+
+.ap-complete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 18px; border: 1px solid #cfe5d8; border-radius: 14px; background: var(--positive-soft); }
+.ap-back { margin: 0; text-align: center; }
+.ap-back a { color: var(--teal-ink); font-weight: 600; text-decoration: none; }
+.ap-back a:hover { text-decoration: underline; }
+
+@media (max-width: 640px) {
+  .ap-hero { flex-direction: column; gap: 10px; }
+  .ap-lesson { flex-wrap: wrap; }
+  .ap-lesson-open { margin-left: 52px; }
+  .ap-pager { grid-template-columns: 1fr 1fr; }
+  .ap-pager-count { grid-column: 1 / -1; grid-row: 1; }
+  .ap-pager > .ap-pager-btn { width: 100%; justify-self: stretch; }
+  .ap-section .section-completion-panel { align-items: flex-start; flex-direction: column; }
+  .ap-section .section-video-progress-track { flex: none; width: 100%; }
+}
+
+/* Filters: match the professional consultancy directory */
+.al-filters__head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 17px; padding-bottom: 15px; border-bottom: 1px solid #edf2f3; }
+.al-filters__icon { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border: 1px solid #d6e5e6; border-radius: 12px; background: #e9f5f5; color: var(--al-teal-dark, #176a78); }
+.al-filters__icon svg { width: 20px; height: 20px; }
+.al-filters__head h2 { margin: 0 0 2px; color: var(--navy, #0f2540); font-size: 1.03rem; line-height: 1.3; }
+.al-filters__head p { margin: 0; color: #5b7a86; font-size: .83rem; line-height: 1.45; }
+.al-filters .al-field label { font-size: .75rem; margin-bottom: 6px; }
+.al-filters .al-input-wrap > svg { left: 15px; width: 17px; height: 17px; }
+.al-filters .al-field input,
+.al-filters .al-field select { height: 48px; min-height: 48px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.al-filters .al-input-wrap input, .al-filters .al-input-wrap select { padding-left: 42px !important; }
+.al-filters .al-input-wrap select { padding-right: 38px !important; }
+.al-filters__actions .al-cta { height: 48px; min-height: 48px; padding-top: 0; padding-bottom: 0; }

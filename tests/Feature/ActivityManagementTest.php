@@ -135,8 +135,10 @@ class ActivityManagementTest extends TestCase
         $this->assertSame(2, (int) $first->fresh()->position);
         $this->assertStringContainsString('<strong>favorite toy</strong>', $first->fresh()->content['html']);
 
-        $this->get(route('admin.activities.preview', $activity))->assertOk()
-            ->assertSee('Take turns reaching')->assertSee('<h2>Set up together</h2>', false);
+        // Sections are shown one at a time, so each page is checked on its own.
+        $this->get(route('admin.activities.preview', $activity))->assertOk()->assertSee('Take turns reaching');
+        $this->get(route('admin.activities.preview', [$activity, 'section' => 2]))->assertOk()
+            ->assertSee('<h2>Set up together</h2>', false);
         $this->get(route('activities.show', $activity))->assertNotFound();
         $this->from(route('admin.activities.sections.index', $activity))
             ->post(route('admin.activities.publication', $activity), ['status' => Activity::STATUS_PUBLISHED])
@@ -146,8 +148,9 @@ class ActivityManagementTest extends TestCase
         $this->assertTrue($activity->isPublished());
         $this->assertDatabaseHas('activity_sections', ['id' => $first->id, 'activity_id' => $activity->id, 'position' => 2]);
         $this->assertDatabaseHas('activity_sections', ['id' => $second->id, 'activity_id' => $activity->id, 'position' => 1]);
-        $this->get(route('activities.show', $activity))->assertOk()
-            ->assertSee('Take turns reaching')->assertSee('<h2>Set up together</h2>', false)
+        $this->get(route('activities.show', $activity))->assertOk()->assertSee('Take turns reaching');
+        $this->get(route('activities.show', [$activity, 'section' => 2]))->assertOk()
+            ->assertSee('<h2>Set up together</h2>', false)
             ->assertSee('<strong>favorite toy</strong>', false);
         $this->assertTrue($lesson->fresh()->activity_id === $activity->id);
     }

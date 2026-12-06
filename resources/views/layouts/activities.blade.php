@@ -67,22 +67,21 @@
                 </nav>
                 <section class="site-footer-contact">
                     <h2>Contact</h2>
-                    <p><span>Address</span> Placeholder, Karachi, Pakistan</p>
-                    <p><span>Email</span> <a href="mailto:hello@example.com">hello@example.com</a></p>
-                    <p><span>Phone</span> <a href="tel:+923000000000">+92 300 000 0000</a></p>
-                    <small>Sample contact details — replace before launch.</small>
+                    <p><span>Address</span> {{ config('site.contact.address') }}</p>
+                    <p><span>Email</span> <a href="mailto:{{ config('site.contact.email') }}">{{ config('site.contact.email') }}</a></p>
+                    <p><span>Phone</span> @foreach(config('site.contact.phones') as $phone)<a href="tel:{{ $phone['tel'] }}">{{ $phone['label'] }}</a>@unless($loop->last) · @endunless @endforeach</p>
                 </section>
                 <section class="site-footer-social">
                     <h2>Follow</h2>
-                    <p>Placeholder links — replace with official accounts.</p>
+                    <p>Follow KDSP for news, events and stories.</p>
                     <div class="site-social-links">
-                        <a href="https://example.com/replace-with-instagram" target="_blank" rel="noopener noreferrer" aria-label="Instagram (placeholder link)" title="Instagram placeholder">
+                        <a href="{{ config('site.social.instagram') }}" target="_blank" rel="noopener noreferrer" aria-label="KDSP on Instagram" title="Instagram">
                             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" class="site-social-fill"/></svg>
                         </a>
-                        <a href="https://example.com/replace-with-whatsapp" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp (placeholder link)" title="WhatsApp placeholder">
-                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.2 11.8a8.2 8.2 0 0 1-12.1 7.1L3.5 20l1.2-4.4a8.2 8.2 0 1 1 15.5-3.8Z"/><path d="M9 8.2c.3-.6.6-.6.9-.6l.6.1.8 1.8-.1.6-.7.8c.7 1.4 1.8 2.4 3.3 3l.7-.8.5-.3 1.9.9.1.5c-.1.7-.8 1.5-1.6 1.6-1.3.2-3.4-.7-5-2.2-1.5-1.4-2.6-3.5-2.4-4.8.1-.3.4-.5.8-.6Z"/></svg>
+                        <a href="{{ config('site.social.facebook') }}" target="_blank" rel="noopener noreferrer" aria-label="KDSP on Facebook" title="Facebook">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M15.5 8.5h-1.7c-1 0-1.8.8-1.8 1.8V21M9.5 13h5"/></svg>
                         </a>
-                        <a href="https://example.com/replace-with-linkedin" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn (placeholder link)" title="LinkedIn placeholder">
+                        <a href="{{ config('site.social.linkedin') }}" target="_blank" rel="noopener noreferrer" aria-label="KDSP on LinkedIn" title="LinkedIn">
                             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.5 10v7M7.5 7.3v.1M11 17v-7h3v1.1a2.5 2.5 0 0 1 2.5-1.2c1.8 0 2.5 1.2 2.5 3.2V17M11 13c0-1.8 1-3.1 2.7-3.1"/></svg>
                         </a>
                     </div>

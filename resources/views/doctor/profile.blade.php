@@ -39,18 +39,18 @@
 .doctor-profile-edit .site-feedback ul { padding-left: 1.1rem; }
 .doctor-profile-edit .specialty-options .inline-check { margin-top: 0; font-weight: 500; }
 .doctor-profile-edit .qualification-block { display: grid; gap: .75rem; margin-top: .25rem; }
-.doctor-profile-edit .qualification-row { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1.2fr) minmax(110px,.7fr); gap: .75rem; }
+.doctor-profile-edit .qualification-row { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1.2fr) minmax(110px,.7fr) auto; gap: .75rem; align-items: center; }
 .doctor-profile-edit .qualification-row input { min-width: 0; margin: 0; }
 .doctor-profile-edit .form-actions { display: flex; justify-content: flex-end; gap: .75rem; padding: 1rem 1.25rem; background: #fff; border: 1px solid var(--ui-line, #e5e7eb); border-radius: 16px; box-shadow: var(--ui-shadow, 0 10px 22px rgba(33,55,64,.08)); }
 .doctor-profile-edit .form-actions .btn { min-height: 46px; }
 @media (max-width: 900px) {
   .doctor-profile-edit .form-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .doctor-profile-edit .qualification-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .doctor-profile-edit .qualification-row input:last-child { grid-column: 1 / -1; }
+  .doctor-profile-edit .qualification-row input:nth-child(3) { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
   .doctor-profile-edit .form-grid.cols-2, .doctor-profile-edit .qualification-row { grid-template-columns: minmax(0, 1fr); }
-  .doctor-profile-edit .field-span-2, .doctor-profile-edit .qualification-row input:last-child { grid-column: auto; }
+  .doctor-profile-edit .field-span-2, .doctor-profile-edit .qualification-row input:nth-child(3) { grid-column: auto; }
   .doctor-profile-edit .doctor-photo-editor { grid-template-columns: 1fr; }
   .doctor-profile-edit .form-actions { justify-content: stretch; }
   .doctor-profile-edit .form-actions .btn { width: 100%; }
@@ -186,8 +186,17 @@
                 </div>
             </div>
 
+            @if($specialtyOptions->isEmpty())
+                <div class="field field-span-2" style="margin-top:.5rem;">
+                    <label for="specialty">Specialty</label>
+                    <input id="specialty" name="specialty" value="{{ old('specialty', $profile->specialty) }}" maxlength="120" required placeholder="For example, Pediatrics" @class(['is-invalid' => $errors->has('specialty')])>
+                    @error('specialty')<p class="field-error">{{ $message }}</p>@enderror
+                </div>
+            @else
             <input type="hidden" name="specialty" id="specialty" value="{{ old('specialty', $profile->specialty) }}">
+            @endif
             <input type="hidden" name="specialty_ids_present" value="1">
+            @if($specialtyOptions->isNotEmpty())
             <div class="field field-span-2" style="margin-top:.5rem;">
                 <label id="specialties-label">Specialties <span class="hint">Select the specialties shown on your public profile.</span></label>
                 <div class="specialty-options @if($errors->has('specialty') || $errors->has('specialty_ids') || $errors->has('specialty_ids.*')) is-invalid-block @endif" role="group" aria-labelledby="specialties-label" aria-describedby="specialty-error">
@@ -201,6 +210,7 @@
                 @error('specialty_ids')<p class="field-error">{{ $message }}</p>@enderror
                 @error('specialty_ids.*')<p class="field-error">{{ $message }}</p>@enderror
             </div>
+            @endif
 
             <div class="form-grid cols-2" style="margin-top:.5rem;">
                 <div class="field">
@@ -216,13 +226,15 @@
             </div>
 
             <div class="field field-span-2" style="margin-top:.5rem;">
-                <label>Additional qualifications for your profile</label>
+                <label>Additional qualifications for your profile <span class="hint">Optional. Empty rows are ignored.</span></label>
+                <input type="hidden" name="qualifications_present" value="1">
                 <div id="qualifications-list" class="qualification-block">
                     @foreach(old('qualifications', $profile->qualifications->map(fn($q) => ['degree'=>$q->degree,'institution'=>$q->institution,'completion_year'=>$q->completion_year])->all()) as $i => $qualification)
                         <div class="qualification-row">
-                            <input aria-label="Degree or qualification" name="qualifications[{{ $i }}][degree]" placeholder="Degree or qualification" value="{{ $qualification['degree'] }}" @class(['is-invalid' => $errors->has("qualifications.$i.degree")])>
-                            <input aria-label="Institution" name="qualifications[{{ $i }}][institution]" placeholder="Institution" value="{{ $qualification['institution'] }}" @class(['is-invalid' => $errors->has("qualifications.$i.institution")])>
-                            <input aria-label="Completion year" name="qualifications[{{ $i }}][completion_year]" placeholder="Year" type="number" min="1950" max="{{ now()->year + 1 }}" value="{{ $qualification['completion_year'] }}" @class(['is-invalid' => $errors->has("qualifications.$i.completion_year")])>
+                            <input aria-label="Degree or qualification" name="qualifications[{{ $i }}][degree]" placeholder="Degree or qualification" value="{{ $qualification['degree'] ?? '' }}" @class(['is-invalid' => $errors->has("qualifications.$i.degree")])>
+                            <input aria-label="Institution" name="qualifications[{{ $i }}][institution]" placeholder="Institution" value="{{ $qualification['institution'] ?? '' }}" @class(['is-invalid' => $errors->has("qualifications.$i.institution")])>
+                            <input aria-label="Completion year" name="qualifications[{{ $i }}][completion_year]" placeholder="Year" type="number" min="1950" max="{{ now()->year + 1 }}" value="{{ $qualification['completion_year'] ?? '' }}" @class(['is-invalid' => $errors->has("qualifications.$i.completion_year")])>
+                            <button type="button" class="btn btn-outline btn-small remove-qualification" aria-label="Remove this qualification">Remove</button>
                         </div>
                     @endforeach
                 </div>
@@ -292,6 +304,16 @@ function syncSpecialty(){
 }
 specialtyOptions.forEach(function(option){ option.addEventListener('change', syncSpecialty); });
 syncSpecialty();
-document.getElementById('add-qualification').addEventListener('click',function(){const list=document.getElementById('qualifications-list'),i=list.querySelectorAll('.qualification-row').length,row=document.createElement('div');row.className='qualification-row';row.innerHTML='<input aria-label="Degree or qualification" name="qualifications['+i+'][degree]" placeholder="Degree or qualification"><input aria-label="Institution" name="qualifications['+i+'][institution]" placeholder="Institution"><input aria-label="Completion year" name="qualifications['+i+'][completion_year]" placeholder="Year" type="number" min="1950" max="{{ now()->year + 1 }}">';list.appendChild(row)});
+(function(){
+  const list=document.getElementById('qualifications-list');
+  function reindex(){ list.querySelectorAll('.qualification-row').forEach(function(row,i){ row.querySelectorAll('input').forEach(function(input){ input.name=input.name.replace(/qualifications\[\d+\]/,'qualifications['+i+']'); }); }); }
+  list.addEventListener('click',function(event){ const button=event.target.closest('.remove-qualification'); if(!button) return; button.closest('.qualification-row').remove(); reindex(); });
+  document.getElementById('add-qualification').addEventListener('click',function(){
+    if(list.querySelectorAll('.qualification-row').length>=10) return;
+    const row=document.createElement('div'); row.className='qualification-row';
+    row.innerHTML='<input aria-label="Degree or qualification" name="qualifications[0][degree]" placeholder="Degree or qualification"><input aria-label="Institution" name="qualifications[0][institution]" placeholder="Institution"><input aria-label="Completion year" name="qualifications[0][completion_year]" placeholder="Year" type="number" min="1950" max="{{ now()->year + 1 }}"><button type="button" class="btn btn-outline btn-small remove-qualification" aria-label="Remove this qualification">Remove</button>';
+    list.appendChild(row); reindex(); row.querySelector('input').focus();
+  });
+})();
 </script>
 @endsection

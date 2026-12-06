@@ -81,7 +81,7 @@ class ParentAppointmentController extends Controller
         abort_unless($payment->status === PaymentTransaction::PAID, 404);
         $appointment = $payment->payable;
         abort_unless($appointment instanceof Appointment && $appointment->patient_user_id === $request->user()->id, 404);
-        return view('payments.receipt', ['payment' => $payment, 'appointment' => $appointment->load('doctorProfile.user')]);
+        return view('payments.receipt', ['payment' => $payment, 'appointment' => $appointment->load(['doctorProfile.user', 'doctorSlot', 'patient'])]);
     }
 
     public function show(Request $request, Appointment $appointment): View

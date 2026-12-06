@@ -188,13 +188,9 @@ class ActivityProgressController extends Controller
         abort_unless((int) $data['lesson_id'] === $lesson->id, 422);
         $child = $this->ownedChild($request, (int) $data['child_id']);
         $this->requireTracking($request, $activity, $child);
-        $videoSectionIds = $lesson->sections->filter(fn ($section) => in_array($section->content_type, ['video', 'youtube'], true))->pluck('id');
-        if ($videoSectionIds->isNotEmpty()) {
-            $watchedVideoIds = ActivitySectionProgress::where('user_id', $request->user()->id)
-                ->where('child_id', $child->id)->whereIn('activity_section_id', $videoSectionIds)
-                ->where('watched_percent', '>=', 75)->pluck('activity_section_id')->all();
-            abort_unless($videoSectionIds->diff($watchedVideoIds)->isEmpty(), 409, 'Watch at least 75% of each lesson video before completing this lesson.');
-        }
+        $lesson->loadMissing('sections');
+        $remaining = $this->incompleteSections($request, $child, $lesson->sections);
+        abort_unless($remaining->isEmpty(), 409, 'Go through every section of this lesson first. '.$remaining->count().' left.');
 
         DB::transaction(function () use ($request, $activity, $lesson, $child): void {
             $lessonState = ActivityLessonProgress::firstOrNew([
@@ -208,20 +204,6 @@ class ActivityProgressController extends Controller
                 'status' => 'completed',
                 'completed_at' => $lessonState->completed_at ?? now(),
             ])->save();
-
-            foreach ($lesson->sections as $section) {
-                if (! $this->trackable($section)) {
-                    continue;
-                }
-                $sectionState = ActivitySectionProgress::firstOrNew([
-                    'user_id' => $request->user()->id,
-                    'child_id' => $child->id,
-                    'activity_section_id' => $section->id,
-                ]);
-                if ($sectionState->status !== 'completed') {
-                    $this->saveSectionCompletion($request, $child, $activity, $section, 'lesson_completed');
-                }
-            }
 
             if (! $lessonWasComplete) {
                 $this->recordEvent($request, $child, $activity, null, 'completed', 'lesson_completed', $lesson);
@@ -243,34 +225,12 @@ class ActivityProgressController extends Controller
             abort_unless($watchedPercent >= 75, 409, 'Watch at least 75% of this activity video before completing the activity.');
         }
         $activity->loadMissing(['sections' => fn ($query) => $query->whereNull('lesson_id'), 'lessons.sections']);
-        $videoSectionIds = $this->sectionsFor($activity)
-            ->filter(fn ($section) => in_array($section->content_type, ['video', 'youtube'], true))->pluck('id');
-        if ($videoSectionIds->isNotEmpty()) {
-            $watchedVideoIds = ActivitySectionProgress::where('user_id', $request->user()->id)
-                ->where('child_id', $child->id)->whereIn('activity_section_id', $videoSectionIds)
-                ->where('watched_percent', '>=', 75)->pluck('activity_section_id')->all();
-            abort_unless($videoSectionIds->diff($watchedVideoIds)->isEmpty(), 409, 'Watch at least 75% of each lesson video before completing the activity.');
-        }
+        $remaining = $this->incompleteSections($request, $child, $this->sectionsFor($activity));
+        abort_unless($remaining->isEmpty(), 409, 'Go through every lesson and section first. '.$remaining->count().' left.');
         DB::transaction(function () use ($request, $child, $activity): void {
             $previousStatus = ActivityProgress::where('user_id', $request->user()->id)
                 ->where('child_id', $child->id)->where('activity_id', $activity->id)->value('status');
             $sections = $this->sectionsFor($activity)->filter(fn ($section) => $this->trackable($section));
-
-            foreach ($sections as $section) {
-                $alreadyCompleted = ActivitySectionProgress::where('user_id', $request->user()->id)
-                    ->where('child_id', $child->id)->where('activity_section_id', $section->id)
-                    ->where('status', 'completed')->exists();
-                if (! $alreadyCompleted) {
-                    $this->saveSectionCompletion($request, $child, $activity, $section, 'manual');
-                }
-            }
-
-            $videoSectionIds = $sections->filter(fn ($section) => in_array($section->content_type, ['video', 'youtube'], true))->pluck('id');
-            if ($videoSectionIds->isNotEmpty()) {
-                ActivitySectionProgress::where('user_id', $request->user()->id)
-                    ->where('child_id', $child->id)->whereIn('activity_section_id', $videoSectionIds)
-                    ->update(['watched_percent' => 100]);
-            }
 
             foreach ($activity->lessons as $lesson) {
                 if ($lesson->sections->filter(fn ($section) => $this->trackable($section))->isNotEmpty()) {
@@ -341,7 +301,16 @@ class ActivityProgressController extends Controller
                 ? (int) round(($sectionCompleted / $lessonSections->count()) * 100)
                 : ($status === 'completed' ? 100 : 0);
 
-            return ['lesson' => $lesson, 'total' => $lessonSections->count(), 'completed' => $sectionCompleted, 'status' => $status, 'percent' => $percent];
+            $details = $lessonSections->values()->map(fn ($section) => [
+                'title' => $section->title ?: ucfirst(str_replace('_', ' ', $section->content_type)),
+                'type' => $section->content_type,
+                'status' => $states->get($section->id)?->status === 'completed' ? 'completed' : 'not_started',
+                'method' => $states->get($section->id)?->completion_method,
+                'completed_at' => $states->get($section->id)?->completed_at,
+                'watched' => (int) ($states->get($section->id)?->watched_percent ?? 0),
+            ]);
+
+            return ['lesson' => $lesson, 'total' => $lessonSections->count(), 'completed' => $sectionCompleted, 'status' => $status, 'percent' => $percent, 'sections' => $details];
         })->values();
 
         $emptyLessons = $lessons->where('total', 0);
@@ -368,6 +337,7 @@ class ActivityProgressController extends Controller
             'completed' => $completedUnits,
             'total' => $total,
             'percent' => $percent,
+            'last_practiced' => $progress?->last_practiced_on,
             'status' => $percent === 100 && ($totalUnits > 0 || ($progress?->status ?? null) === 'completed') ? 'completed' : ($percent > 0 ? 'in_progress' : ($progress?->status ?? 'not_started')),
         ];
     }
@@ -517,6 +487,15 @@ class ActivityProgressController extends Controller
             ->where('activity_id', $activity->id)
             ->where('is_tracking', true)
             ->exists(), 409, 'Choose to track this activity for the selected child first.');
+    }
+
+    /** Sections the child has not completed yet (video sections complete once 75% is watched). */
+    private function incompleteSections(Request $request, Child $child, $sections)
+    {
+        $done = ActivitySectionProgress::where('user_id', $request->user()->id)->where('child_id', $child->id)
+            ->whereIn('activity_section_id', $sections->pluck('id'))->where('status', 'completed')->pluck('activity_section_id');
+
+        return $sections->filter(fn ($section) => $this->trackable($section) && ! $done->contains($section->id))->values();
     }
 
     private function trackable(ActivitySection $section): bool

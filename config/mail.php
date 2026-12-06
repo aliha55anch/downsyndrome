@@ -46,7 +46,9 @@ return [
         'name' => env('MAIL_FROM_NAME', 'Little Steps'),
     ],
 
-    'reply_to' => ['address' => env('MAIL_REPLY_TO_ADDRESS')],
+    'reply_to' => env('MAIL_REPLY_TO_ADDRESS')
+        ? ['address' => env('MAIL_REPLY_TO_ADDRESS'), 'name' => env('MAIL_FROM_NAME', 'Little Steps')]
+        : ['address' => null],
     'logo_url' => env('MAIL_LOGO_URL'),
 
     'markdown' => [

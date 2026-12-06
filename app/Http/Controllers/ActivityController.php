@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\ActivityCategory;
+use App\Models\ActivityLesson;
 use App\Models\ActivitySectionProgress;
 use App\Models\ActivityLessonProgress;
 use App\Models\ActivityProgress;
 use App\Models\ActivityTrackingPreference;
 use App\Models\ActivityEnrollment;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -24,7 +26,7 @@ class ActivityController extends Controller
             $tab = 'all';
         }
         $totalActivities = Activity::published()->count();
-        $query = Activity::published()
+        $query = Activity::published()->withCount('lessons')
             ->when(request('search'), function ($query, string $search): void {
                 $query->where(function ($searchQuery) use ($search): void {
                     $searchQuery->where('title', 'like', "%{$search}%")
@@ -79,84 +81,260 @@ class ActivityController extends Controller
         ]);
     }
 
-    public function show(Activity $activity): View
+    public function show(Activity $activity): View|RedirectResponse
     {
-        $activity->load(['sections' => fn ($query) => $query->whereNull('lesson_id'), 'lessons.sections']);
+        $this->loadActivity($activity);
         abort_unless($activity->isPublished(), 404);
+
+        return $this->legacyRedirect($activity) ?? $this->overview($activity, false);
+    }
+
+    public function lesson(Activity $activity, ActivityLesson $lesson): View
+    {
+        return $this->lessonPage($activity, $lesson, false);
+    }
+
+    /**
+     * Activity page: a short summary and the list of lessons. Also used for the admin preview.
+     */
+    public function overview(Activity $activity, bool $preview = false): View
+    {
+        $this->loadActivity($activity);
+        abort_unless($preview || $activity->isPublished(), 404);
         $allSections = $activity->sections->concat($activity->lessons->flatMap->sections);
-        $selectedLesson = $activity->lessons->firstWhere('id', (int) request('lesson_id'));
-        $enrollment = auth()->check() && auth()->user()->hasRole('parent')
-            ? ActivityEnrollment::where('user_id', auth()->id())->where('activity_id', $activity->id)->first()
-            : null;
-        if (! $selectedLesson && $enrollment?->lastLesson && $enrollment->lastLesson->activity_id === $activity->id) {
-            $selectedLesson = $activity->lessons->firstWhere('id', $enrollment->last_lesson_id);
+        $context = $this->context($activity, $allSections, $preview);
+
+        $lessonSummaries = $activity->lessons->mapWithKeys(function (ActivityLesson $lesson) use ($context): array {
+            $total = $lesson->sections->count();
+            $done = $lesson->sections->filter(fn ($section) => ($context['sectionStates']->get($section->id)?->status ?? '') === 'completed')->count();
+            $explicit = $context['lessonStates']->get($lesson->id)?->status ?? 'not_started';
+            $status = $total ? ($done === $total ? 'completed' : ($done ? 'in_progress' : $explicit)) : $explicit;
+
+            return [$lesson->id => [
+                'total' => $total,
+                'done' => $done,
+                'status' => $status,
+                'percent' => $total ? (int) round(($done / $total) * 100) : ($status === 'completed' ? 100 : 0),
+            ]];
+        });
+
+        // Sections that belong to the activity itself (no lesson) are paged one at a time as well.
+        $looseSections = $activity->sections->values();
+        $sectionNumber = max(1, min(max(1, $looseSections->count()), request()->integer('section', 1)));
+
+        // The lesson to open from the "Start" / "Continue" button.
+        $enrollment = $context['enrollment'];
+        $startLesson = $activity->lessons->firstWhere('id', $enrollment?->last_lesson_id) ?? $activity->lessons->first();
+
+        return view('activities.show', $context + [
+            'activity' => $activity,
+            'isPreview' => $preview,
+            'allSections' => $allSections,
+            'lessonSummaries' => $lessonSummaries,
+            'startLesson' => $startLesson,
+            'looseSections' => $looseSections,
+            'looseSection' => $looseSections->get($sectionNumber - 1),
+            'looseSectionNumber' => $sectionNumber,
+            'lessonUrl' => $this->lessonUrlBuilder($activity, $context['selectedChild'], $preview),
+        ]);
+    }
+
+    /**
+     * Lesson page: one section at a time with Previous / Next navigation.
+     */
+    public function lessonPage(Activity $activity, ActivityLesson $lesson, bool $preview = false): View
+    {
+        $this->loadActivity($activity);
+        abort_unless(($preview || $activity->isPublished()) && $lesson->activity_id === $activity->id, 404);
+        $lesson = $activity->lessons->firstWhere('id', $lesson->id);
+
+        $sections = $lesson->sections->values();
+        $total = $sections->count();
+        $context = $this->context($activity, $sections, $preview);
+        $enrollment = $context['enrollment'];
+
+        if (request()->query('section') === 'last') {
+            $number = $total;
+        } elseif (request()->filled('section')) {
+            $number = request()->integer('section');
+        } elseif ($enrollment && $enrollment->last_lesson_id === $lesson->id
+            && ($saved = $sections->search(fn ($section) => $section->id === $enrollment->last_section_id)) !== false) {
+            $number = $saved + 1;
+        } else {
+            $number = 1;
         }
-        $selectedLesson ??= $activity->lessons->first();
-        $selectedSection = null;
-        if (request()->filled('section_id')) {
-            $selectedSection = $allSections->firstWhere('id', request()->integer('section_id'));
-            if ($selectedSection && $selectedSection->activity_id === $activity->id) {
-                $selectedLesson = $selectedSection->lesson_id ? $activity->lessons->firstWhere('id', $selectedSection->lesson_id) : $selectedLesson;
-            } else {
-                $selectedSection = null;
-            }
-        } elseif ($enrollment?->last_section_id) {
-            $savedSection = $allSections->firstWhere('id', $enrollment->last_section_id);
-            if ($savedSection && $savedSection->lesson_id && $savedSection->lesson_id === $selectedLesson?->id) {
-                $selectedSection = $savedSection;
-            }
-        }
+        $number = max(1, min(max(1, $total), $number));
+        $section = $sections->get($number - 1);
+
         if ($enrollment) {
             $enrollment->forceFill([
                 'status' => $enrollment->status === 'completed' ? 'completed' : 'in_progress',
                 'started_at' => $enrollment->started_at ?? now(),
-                'last_lesson_id' => $selectedLesson?->id ?? $enrollment->last_lesson_id,
-                'last_section_id' => $selectedSection?->id ?? ($selectedLesson && $selectedLesson->id === $enrollment->last_lesson_id ? $enrollment->last_section_id : null),
+                'last_lesson_id' => $lesson->id,
+                'last_section_id' => $section?->id,
             ])->save();
         }
 
-        $children = collect();
-        $selectedChild = null;
-        $isTracking = false;
-        $activityVideoProgressPercent = 0;
-        $sectionStates = collect();
-        $lessonStates = collect();
-        if (auth()->check() && auth()->user()->hasRole('parent')) {
-            $children = auth()->user()->children()->orderBy('name')->get();
-            $selectedChild = $children->firstWhere('id', (int) request('child_id'))
-                ?? $children->firstWhere('id', $enrollment?->child_id)
-                ?? $children->first();
-            if ($selectedChild) {
-                $isTracking = ActivityTrackingPreference::where('user_id', auth()->id())
-                    ->where('child_id', $selectedChild->id)
-                    ->where('activity_id', $activity->id)
-                    ->where('is_tracking', true)
-                    ->exists();
-                if ($isTracking) {
-                    $activityVideoProgressPercent = (int) ActivityProgress::where('user_id', auth()->id())
-                        ->where('child_id', $selectedChild->id)->where('activity_id', $activity->id)
-                        ->value('video_progress_percent');
-                    $sectionStates = ActivitySectionProgress::where('user_id', auth()->id())
-                        ->where('child_id', $selectedChild->id)
-                        ->whereIn('activity_section_id', $allSections->pluck('id'))
-                        ->get()->keyBy('activity_section_id');
-                    $lessonStates = ActivityLessonProgress::where('user_id', auth()->id())
-                        ->where('child_id', $selectedChild->id)
-                        ->whereIn('activity_lesson_id', $activity->lessons->pluck('id'))
-                        ->get()->keyBy('activity_lesson_id');
-                }
+        $lessons = $activity->lessons->values();
+        $position = $lessons->search(fn ($item) => $item->id === $lesson->id);
+        $sectionStates = $context['sectionStates'];
+        $pendingSectionIds = $sections
+            ->filter(fn ($item) => ($sectionStates->get($item->id)?->status ?? '') !== 'completed')
+            ->pluck('id')->all();
+        $completedSections = $sections->filter(fn ($item) => ($sectionStates->get($item->id)?->status ?? '') === 'completed')->count();
+        $lessonStatus = $total && $completedSections === $total
+            ? 'completed'
+            : ($context['lessonStates']->get($lesson->id)?->status ?? 'not_started');
+
+        return view('activities.lesson', $context + [
+            'activity' => $activity,
+            'lesson' => $lesson,
+            'isPreview' => $preview,
+            'sections' => $sections,
+            'section' => $section,
+            'sectionNumber' => $number,
+            'sectionTotal' => $total,
+            'lessonPosition' => $position + 1,
+            'lessonTotal' => $lessons->count(),
+            'previousLesson' => $position > 0 ? $lessons[$position - 1] : null,
+            'nextLesson' => $lessons[$position + 1] ?? null,
+            'pendingSectionIds' => $pendingSectionIds,
+            'lessonStatus' => $lessonStatus,
+            'lessonUrl' => $this->lessonUrlBuilder($activity, $context['selectedChild'], $preview),
+        ]);
+    }
+
+    private function loadActivity(Activity $activity): void
+    {
+        $activity->load(['sections' => fn ($query) => $query->whereNull('lesson_id'), 'lessons.sections']);
+    }
+
+    /**
+     * Builds links to a lesson page (public or admin preview), keeping the chosen child.
+     */
+    private function lessonUrlBuilder(Activity $activity, $selectedChild, bool $preview): \Closure
+    {
+        return function (ActivityLesson $lesson, array $query = []) use ($activity, $selectedChild, $preview): string {
+            if ($selectedChild && ! $preview) {
+                $query += ['child_id' => $selectedChild->id];
+            }
+
+            return $preview
+                ? route('admin.activities.lessons.preview', array_merge([$activity, $lesson], $query))
+                : route('activities.lessons.show', array_merge([$activity, $lesson], $query));
+        };
+    }
+
+    /**
+     * Older links used ?lesson_id=, ?section_id= or ?resume=1 on the activity page.
+     * They now lead to the matching lesson page.
+     */
+    private function legacyRedirect(Activity $activity): ?RedirectResponse
+    {
+        if (! request()->filled('lesson_id') && ! request()->filled('section_id') && ! request()->boolean('resume')) {
+            return null;
+        }
+
+        $child = request()->filled('child_id') ? ['child_id' => request()->integer('child_id')] : [];
+        $allSections = $activity->sections->concat($activity->lessons->flatMap->sections);
+        $lesson = null;
+        $number = 1;
+
+        if (request()->filled('section_id') && ($section = $allSections->firstWhere('id', request()->integer('section_id')))) {
+            if (! $section->lesson_id) {
+                $index = $activity->sections->values()->search(fn ($item) => $item->id === $section->id);
+
+                return redirect()->route('activities.show', [$activity] + $child + ['section' => $index + 1]);
+            }
+            $lesson = $activity->lessons->firstWhere('id', $section->lesson_id);
+            $number = $lesson ? $lesson->sections->values()->search(fn ($item) => $item->id === $section->id) + 1 : 1;
+        } elseif (request()->filled('lesson_id')) {
+            $lesson = $activity->lessons->firstWhere('id', request()->integer('lesson_id'));
+        } elseif (auth()->check() && auth()->user()->hasRole('parent')) {
+            $enrollment = ActivityEnrollment::where('user_id', auth()->id())->where('activity_id', $activity->id)->first();
+            $lesson = $activity->lessons->firstWhere('id', $enrollment?->last_lesson_id);
+            if ($lesson && $enrollment->last_section_id) {
+                $index = $lesson->sections->values()->search(fn ($item) => $item->id === $enrollment->last_section_id);
+                $number = $index === false ? 1 : $index + 1;
             }
         }
 
-        $videoSectionIds = $allSections
+        if (! $lesson) {
+            return null;
+        }
+
+        return redirect()->route('activities.lessons.show', [$activity, $lesson] + $child + ['section' => $number]);
+    }
+
+    /**
+     * Enrollment, child and saved-progress data shared by the activity and lesson pages.
+     */
+    private function context(Activity $activity, $allSections, bool $preview): array
+    {
+        $context = [
+            'enrollment' => null,
+            'children' => collect(),
+            'selectedChild' => null,
+            'isTracking' => false,
+            'activityVideoProgressPercent' => 0,
+            'sectionStates' => collect(),
+            'lessonStates' => collect(),
+            'videoSectionCount' => 0,
+            'readyVideoSectionCount' => 0,
+        ];
+        if ($preview || ! auth()->check() || ! auth()->user()->hasRole('parent')) {
+            return $context;
+        }
+
+        $enrollment = ActivityEnrollment::where('user_id', auth()->id())->where('activity_id', $activity->id)->first();
+        $children = auth()->user()->children()->orderBy('name')->get();
+        $selectedChild = $children->firstWhere('id', (int) request('child_id'))
+            ?? $children->firstWhere('id', $enrollment?->child_id)
+            ?? $children->first();
+        $isTracking = false;
+        $videoPercent = 0;
+        $sectionStates = collect();
+        $lessonStates = collect();
+
+        if ($selectedChild) {
+            $isTracking = ActivityTrackingPreference::where('user_id', auth()->id())
+                ->where('child_id', $selectedChild->id)
+                ->where('activity_id', $activity->id)
+                ->where('is_tracking', true)
+                ->exists();
+            if ($isTracking) {
+                $videoPercent = (int) ActivityProgress::where('user_id', auth()->id())
+                    ->where('child_id', $selectedChild->id)->where('activity_id', $activity->id)
+                    ->value('video_progress_percent');
+                $sectionStates = ActivitySectionProgress::where('user_id', auth()->id())
+                    ->where('child_id', $selectedChild->id)
+                    ->whereIn('activity_section_id', $activity->sections->concat($activity->lessons->flatMap->sections)->pluck('id'))
+                    ->get()->keyBy('activity_section_id');
+                $lessonStates = ActivityLessonProgress::where('user_id', auth()->id())
+                    ->where('child_id', $selectedChild->id)
+                    ->whereIn('activity_lesson_id', $activity->lessons->pluck('id'))
+                    ->get()->keyBy('activity_lesson_id');
+            }
+        }
+
+        $everySection = $activity->sections->concat($activity->lessons->flatMap->sections);
+        $videoSectionIds = $everySection
             ->filter(fn ($section) => in_array($section->content_type, ['video', 'youtube'], true))
             ->pluck('id');
-        $videoSectionCount = $videoSectionIds->count();
-        $readyVideoSectionCount = $sectionStates
-            ->filter(fn ($state) => $videoSectionIds->contains($state->activity_section_id) && (int) $state->watched_percent >= 75)
-            ->count();
 
-        return view('activities.show', compact('activity', 'children', 'selectedChild', 'isTracking', 'activityVideoProgressPercent', 'videoSectionCount', 'readyVideoSectionCount', 'sectionStates', 'lessonStates', 'allSections', 'selectedLesson', 'selectedSection', 'enrollment'));
+        return [
+            'enrollment' => $enrollment,
+            'children' => $children,
+            'selectedChild' => $selectedChild,
+            'isTracking' => $isTracking,
+            'activityVideoProgressPercent' => $videoPercent,
+            'sectionStates' => $sectionStates,
+            'lessonStates' => $lessonStates,
+            'videoSectionCount' => $videoSectionIds->count(),
+            'readyVideoSectionCount' => $sectionStates
+                ->filter(fn ($state) => $videoSectionIds->contains($state->activity_section_id) && (int) $state->watched_percent >= 75)
+                ->count(),
+        ];
     }
 
     public function slideshow(Activity $activity): View

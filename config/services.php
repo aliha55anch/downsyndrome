@@ -18,6 +18,8 @@ return [
     ],
     'appointments' => [
         'selection_hold_minutes' => (int) env('APPOINTMENT_SELECTION_HOLD_MINUTES', 10),
+        // How long a selected seat is reserved while the parent pays. Enforced on the server.
+        'payment_window_minutes' => max(1, (int) env('APPOINTMENT_PAYMENT_WINDOW_MINUTES', 3)),
     ],
     'safepay' => [
         'environment' => env('SAFEPAY_ENV', 'sandbox'),

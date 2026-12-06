@@ -37,6 +37,12 @@ class ProfileController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $profile = $request->user()->doctorProfile()->firstOrFail();
+        // Rows left completely empty (for example an "Add qualification" row nobody filled) are simply ignored.
+        if ($request->has('qualifications')) {
+            $request->merge(['qualifications' => collect((array) $request->input('qualifications'))
+                ->filter(fn ($row) => is_array($row) && (filled($row['degree'] ?? null) || filled($row['institution'] ?? null) || filled($row['completion_year'] ?? null)))
+                ->values()->all()]);
+        }
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
@@ -59,6 +65,7 @@ class ProfileController extends Controller
             'specialty_ids' => ['nullable', 'array', 'max:8'],
             'specialty_ids.*' => ['integer', 'distinct', 'exists:medical_specialties,id,is_active,1'],
             'specialty_ids_present' => ['sometimes', 'boolean'],
+            'qualifications_present' => ['sometimes', 'boolean'],
             'qualifications' => ['nullable', 'array', 'max:10'],
             'qualifications.*.degree' => ['required_with:qualifications', 'string', 'max:180'],
             'qualifications.*.institution' => ['required_with:qualifications', 'string', 'max:180'],
@@ -106,7 +113,7 @@ class ProfileController extends Controller
                 'first_name' => $data['first_name'], 'last_name' => $data['last_name'],
                 'name' => $data['first_name'].' '.$data['last_name'],
             ])->save();
-            $profile->fill(collect($data)->except(['first_name', 'last_name', 'specialty_ids', 'qualifications', 'profile_photo', 'remove_profile_photo'])->all());
+            $profile->fill(collect($data)->except(['first_name', 'last_name', 'specialty_ids', 'qualifications', 'qualifications_present', 'profile_photo', 'remove_profile_photo'])->all());
             if ($newPhotoPath) {
                 $profile->profile_photo_path = $newPhotoPath;
             } elseif (($data['remove_profile_photo'] ?? false) && $profile->profile_photo_path) {
@@ -124,7 +131,8 @@ class ProfileController extends Controller
             if ($data['specialty_ids_present'] ?? false) {
                 $profile->specialties()->sync($data['specialty_ids'] ?? []);
             }
-            if (array_key_exists('qualifications', $data)) {
+            // The form always says it was shown, so removing every row really clears the list.
+            if (array_key_exists('qualifications', $data) || ($data['qualifications_present'] ?? false)) {
                 $profile->qualifications()->delete();
                 foreach (array_values($data['qualifications'] ?? []) as $index => $qualification) {
                     $profile->qualifications()->create($qualification + ['sort_order' => $index]);

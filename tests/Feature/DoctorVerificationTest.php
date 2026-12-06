@@ -73,17 +73,24 @@ class DoctorVerificationTest extends TestCase
     {
         $this->post(route('doctor.register.store'), $this->doctorPayload('review@example.test'))->assertRedirect(route('doctor.dashboard'));
         $doctor = User::where('email', 'review@example.test')->firstOrFail();
-        $doctor->markEmailAsVerified();
         $admin = $this->makeUser('admin@example.test', User::ROLE_ADMIN);
+        $profile = $doctor->doctorProfile;
 
-        $this->actingAs($admin)->patch(route('admin.doctors.status', $doctor->doctorProfile), ['status' => 'approved'])->assertStatus(422);
-        $this->assertSame(DoctorProfile::STATUS_PENDING, $doctor->doctorProfile->fresh()->status);
+        // Without a verified email the single approval is refused and nothing is half-approved.
+        $doctor->forceFill(['email_verified_at' => null])->save();
+        $this->actingAs($admin)->patch(route('admin.doctors.status', $profile), ['status' => 'approved'])->assertStatus(422);
+        $this->assertSame(DoctorProfile::STATUS_PENDING, $profile->fresh()->status);
+        $this->assertSame(0, $profile->documents()->where('status', 'approved')->count());
 
-        foreach ($doctor->doctorProfile->documents as $document) {
-            $this->patch(route('admin.doctors.documents.review', [$doctor->doctorProfile, $document]), ['status' => 'approved'])->assertRedirect();
-        }
-        $this->patch(route('admin.doctors.status', $doctor->doctorProfile), ['status' => 'under_review'])->assertRedirect();
-        $this->patch(route('admin.doctors.status', $doctor->doctorProfile), ['status' => 'approved'])->assertRedirect();
+        // One button approves the submitted documents and the doctor together.
+        $doctor->markEmailAsVerified();
+        $this->get(route('admin.doctors.show', $profile))->assertOk()->assertSee('Approve doctor')->assertSee('Approve documents')->assertDontSee('Approve document</button>', false);
+        $this->patch(route('admin.doctors.documents.approve-all', $profile))->assertRedirect()->assertSessionHas('status');
+        $this->assertSame(0, $profile->documents()->where('is_current', true)->where('status', '!=', 'approved')->count());
+        $profile->documents()->update(['status' => 'pending']);
+        $this->patch(route('admin.doctors.status', $profile), ['status' => 'approved'])->assertRedirect();
+        $this->assertSame(0, $profile->documents()->where('is_current', true)->where('status', '!=', 'approved')->count());
+        $this->assertDatabaseHas('doctor_verification_events', ['doctor_profile_id' => $profile->id, 'event_type' => 'document_approved', 'actor_id' => $admin->id]);
 
         $doctor->refresh();
         $this->assertSame(User::ROLE_APPROVED_DOCTOR, $doctor->role);
@@ -186,7 +193,9 @@ class DoctorVerificationTest extends TestCase
             'activity_id' => $activity->id, 'title' => 'Lesson content', 'content_type' => 'steps',
             'content' => ['steps' => ['Read together']], 'position' => 1,
         ]);
-        $this->get(route('activities.show', $activity))->assertOk()->assertSee('Regression lesson')->assertSee('Lesson content');
+        $this->get(route('activities.show', $activity))->assertOk()->assertSee('Regression lesson');
+        $this->get(route('activities.lessons.show', [$activity, $lesson]))->assertOk()->assertSee('Lesson content');
+        $this->postJson(route('dashboard.progress.section.track', [$activity, $lessonSection]), ['child_id' => $child->id, 'method' => 'content_viewed'])->assertOk();
         $this->post(route('dashboard.progress.lesson.complete', [$activity, $lesson]), [
             'child_id' => $child->id, 'lesson_id' => $lesson->id,
         ])->assertRedirect();

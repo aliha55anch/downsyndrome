@@ -39,18 +39,20 @@ class AvailabilityController extends Controller
             ->orderBy('starts_at')->limit(200)->get();
         $activeAppointments = Appointment::with('patient')
             ->whereIn('doctor_appointment_slot_id', $slots->pluck('id'))
-            ->whereIn('status', Appointment::BLOCKING_STATUSES)
-            ->get()->keyBy('doctor_appointment_slot_id');
+            ->holdingSeat()->orderBy('id')
+            ->get()->groupBy('doctor_appointment_slot_id');
         $heldSlotIds = AppointmentSlotHold::whereIn('doctor_appointment_slot_id', $slots->pluck('id'))
             ->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', now('UTC'))
             ->pluck('doctor_appointment_slot_id')->all();
-        $isReserved = fn (DoctorAppointmentSlot $slot) => $slot->status === DoctorAppointmentSlot::BOOKED || isset($activeAppointments[$slot->id]);
+        // A slot stays open while it still has free seats; it moves to "reserved" only when it is full.
+        $isReserved = fn (DoctorAppointmentSlot $slot) => ($activeAppointments[$slot->id] ?? collect())->count() >= (int) $slot->seats;
 
         return view('doctor.consultations', [
             'profile' => $profile,
             'type' => $type,
             'option' => $option,
             'openSlots' => $slots->reject($isReserved)->values(),
+            'seatsTaken' => $slots->mapWithKeys(fn ($slot) => [$slot->id => ($activeAppointments[$slot->id] ?? collect())->count()])->all(),
             'reservedSlots' => $slots->filter($isReserved)->values(),
             'activeAppointments' => $activeAppointments,
             'heldSlotIds' => $heldSlotIds,
@@ -109,8 +111,13 @@ class AvailabilityController extends Controller
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'starts_at' => ['required', 'date_format:H:i'],
             'meeting_url' => ['nullable', 'url', 'max:2048', 'regex:/^https:\/\//i'],
+            'clinic_location' => ['nullable', 'string', 'max:500'],
         ]);
         $option = $slot->consultationOption()->firstOrFail();
+        $clinic = trim((string) ($data['clinic_location'] ?? $slot->clinic_location ?? $profile->workplace_address));
+        if ($option->type === 'in_person' && $clinic === '') {
+            throw ValidationException::withMessages(['clinic_location' => 'Add a clinic location to the physical consultation slot.']);
+        }
         if ($option->type === 'online' && blank($data['meeting_url'] ?? null)) {
             throw ValidationException::withMessages(['meeting_url' => 'An online slot must have its own secure HTTPS meeting URL.']);
         }
@@ -121,7 +128,7 @@ class AvailabilityController extends Controller
             throw ValidationException::withMessages(['starts_at' => 'Appointment slots must start in the future.']);
         }
 
-        DB::transaction(function () use ($slot, $profile, $option, $start, $end, $data): void {
+        DB::transaction(function () use ($slot, $profile, $option, $start, $end, $data, $clinic): void {
             DoctorProfile::whereKey($profile->id)->lockForUpdate()->firstOrFail();
             $locked = DoctorAppointmentSlot::whereKey($slot->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== DoctorAppointmentSlot::OPEN
@@ -135,6 +142,7 @@ class AvailabilityController extends Controller
             $locked->update([
                 'starts_at' => $start->utc(), 'ends_at' => $end->utc(), 'timezone' => $start->timezone->getName(),
                 'meeting_url' => $option->type === 'online' ? $data['meeting_url'] : null,
+                'clinic_location' => $option->type === 'in_person' ? $clinic : null,
             ]);
         }, attempts: 3);
 
@@ -169,6 +177,7 @@ class AvailabilityController extends Controller
             'starts_at' => ['required', 'date_format:H:i'], 'ends_at' => ['nullable', 'date_format:H:i', 'after:starts_at'],
             'meeting_url' => ['nullable', 'url', 'max:2048', 'regex:/^https:\/\//i'],
             'clinic_location' => ['nullable', 'string', 'max:500'],
+            'seats' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
         $option = $profile->consultationOptions()->whereKey($data['consultation_option_id'])->where('is_active', true)->firstOrFail();
         // The end time follows from the consultation length when it is not given explicitly.
@@ -197,10 +206,30 @@ class AvailabilityController extends Controller
                 'starts_at' => $start->utc(), 'ends_at' => $end->utc(), 'timezone' => $timezone,
                 'meeting_url' => $option->type === 'online' ? $data['meeting_url'] : null,
                 'clinic_location' => $option->type === 'in_person' ? $clinic : null,
+                'seats' => (int) ($data['seats'] ?? 1),
                 'status' => DoctorAppointmentSlot::OPEN,
             ]);
         }, attempts: 3);
         return back()->with('status', 'Slot added and published to patients.');
+    }
+
+    /** Change how many seats a slot offers. It can never go below the seats parents already hold. */
+    public function updateSlotSeats(Request $request, DoctorAppointmentSlot $slot): RedirectResponse
+    {
+        $profile = $request->user()->doctorProfile()->firstOrFail();
+        abort_unless($slot->doctor_profile_id === $profile->id, 404);
+        $data = $request->validate(['seats' => ['required', 'integer', 'min:1', 'max:50']]);
+        DB::transaction(function () use ($slot, $data): void {
+            $locked = DoctorAppointmentSlot::whereKey($slot->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === DoctorAppointmentSlot::OPEN && $locked->starts_at->isFuture(), 409);
+            $taken = $locked->seatsTaken();
+            if ((int) $data['seats'] < $taken) {
+                throw ValidationException::withMessages(['seats' => $taken.' '.($taken === 1 ? 'seat is' : 'seats are').' already booked or being paid for. Choose at least '.$taken.'.']);
+            }
+            $locked->update(['seats' => (int) $data['seats']]);
+        });
+
+        return back()->with('status', 'Seats updated. Parents now see '.$data['seats'].' in total for this slot.');
     }
 
     public function closeAppointmentSlot(Request $request, DoctorAppointmentSlot $slot): RedirectResponse

@@ -27,51 +27,7 @@
     </header>
 
     <main class="auth-main">
-        <div class="container auth-shell @yield('shell_class')">
-            <aside class="auth-story" aria-label="About Little Steps">
-                <div class="auth-story-content">
-                    <span class="auth-eyebrow">@yield('story_eyebrow', 'Little Steps community')</span>
-                    <h1>@yield('story_heading', 'Every child. Every step. Together.')</h1>
-                    <p>@yield('story_text', 'A calm, welcoming place for families to find learning activities, trusted professionals, and practical support.')</p>
-
-                    <ul class="auth-points">
-                        @hasSection('story_points')
-                            @yield('story_points')
-                        @else
-                            <li>
-                                <span class="auth-point-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                                </span>
-                                <span><strong>Practical activities</strong><small>Simple ideas designed for real family routines.</small></span>
-                            </li>
-                            <li>
-                                <span class="auth-point-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                                </span>
-                                <span><strong>Trusted professionals</strong><small>Verified doctors and therapists in one place.</small></span>
-                            </li>
-                            <li>
-                                <span class="auth-point-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                                </span>
-                                <span><strong>Private family space</strong><small>Your child's progress stays secure and personal.</small></span>
-                            </li>
-                        @endif
-                    </ul>
-
-                    <div class="auth-story-stats">
-                        <div><strong>50+</strong><span>Home activities</span></div>
-                        <div><strong>Verified</strong><span>Healthcare team</span></div>
-                        <div><strong>Free</strong><span>For all families</span></div>
-                    </div>
-
-                    <figure class="auth-story-photo">
-                        <img src="{{ asset('assets/images/hero.jpeg') }}" alt="A family spending time together">
-                        <figcaption>Support that meets you where you are.</figcaption>
-                    </figure>
-                </div>
-            </aside>
-
+        <div class="container auth-shell @yield('shell_class', 'auth-shell--simple')">
             <section class="auth-panel" aria-label="Account access">
                 <div class="auth-card @yield('card_class')">
                     <div class="auth-card-head">
