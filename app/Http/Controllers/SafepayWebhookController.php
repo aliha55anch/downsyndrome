@@ -151,10 +151,16 @@ class SafepayWebhookController extends Controller
                     $appointment->update(['status' => Appointment::CONFIRMED, 'hold_expires_at' => null]);
                     $appointment->events()->create(['event_type' => 'payment_verified_and_appointment_confirmed', 'from_status' => Appointment::PENDING_PAYMENT, 'to_status' => Appointment::CONFIRMED, 'details' => ['payment_id' => $payment->id], 'created_at' => now()]);
                     $notice = 'payment_succeeded';
-                } else {
+                } elseif (in_array($appointment->status, [Appointment::PENDING_PAYMENT, Appointment::EXPIRED], true)) {
                     // Payment is genuine but the slot expired or booking ended; admin must reconcile it.
+                    $fromStatus = $appointment->status;
                     $appointment->update(['status' => Appointment::PENDING_CONFIRMATION, 'slot_lock_key' => null, 'hold_expires_at' => null]);
-                    $appointment->events()->create(['event_type' => 'late_payment_requires_admin_review', 'from_status' => $appointment->status, 'to_status' => Appointment::PENDING_CONFIRMATION, 'details' => ['payment_id' => $payment->id], 'created_at' => now()]);
+                    $appointment->events()->create(['event_type' => 'late_payment_requires_admin_review', 'from_status' => $fromStatus, 'to_status' => Appointment::PENDING_CONFIRMATION, 'details' => ['payment_id' => $payment->id], 'created_at' => now()]);
+                    $notice = 'payment_requires_review';
+                } else {
+                    // A delayed success cannot overwrite a terminal cancellation or
+                    // an already confirmed appointment. Preserve it for reconciliation.
+                    $appointment->events()->create(['event_type' => 'payment_received_after_booking_ended', 'from_status' => $appointment->status, 'to_status' => $appointment->status, 'details' => ['payment_id' => $payment->id], 'created_at' => now()]);
                     $notice = 'payment_requires_review';
                 }
             } elseif (in_array($eventType, ['payment.failed', 'payment.cancelled'], true) && $payment->status === PaymentTransaction::PENDING) {
