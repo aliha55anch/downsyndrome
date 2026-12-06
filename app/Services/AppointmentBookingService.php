@@ -79,7 +79,7 @@ class AppointmentBookingService
             }
 
             $end = $localStart->addMinutes($lockedOption->duration_minutes);
-            $holdExpires = $amountMinor > 0 ? CarbonImmutable::now('UTC')->addMinutes(min(3, max(1, (int) config('services.safepay.hold_minutes', 3)))) : null;
+            $holdExpires = $amountMinor > 0 ? CarbonImmutable::now('UTC')->addMinutes((int) config('services.safepay.hold_minutes', 55)) : null;
             $slotLockKey = $this->slotLockKey($lockedProfile->id, $localStart);
             try {
                 $appointment = Appointment::create([
@@ -216,7 +216,7 @@ class AppointmentBookingService
                 throw ValidationException::withMessages(['slot' => 'That time is no longer available. Choose another slot.']);
             }
 
-            $expiresAt = $now->addMinutes(min(3, max(1, (int) config('services.appointments.selection_hold_minutes', 3))));
+            $expiresAt = $now->addMinutes(max(2, (int) config('services.appointments.selection_hold_minutes', 10)));
             try {
                 return AppointmentSlotHold::create([
                     'patient_user_id' => $patient->id,
