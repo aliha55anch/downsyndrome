@@ -121,11 +121,8 @@ class PaymentService
             $locked->update([
                 'provider_reference' => $checkout['reference'],
                 'checkout_url' => $checkout['checkout_url'],
-                'expires_at' => CarbonImmutable::now('UTC')->addMinutes((int) config('services.safepay.hold_minutes', 55)),
+                'expires_at' => $locked->expires_at ?? ($locked->payable instanceof Appointment ? $locked->payable->holdExpiresAtUtc() : null),
             ]);
-            if ($locked->payable instanceof \App\Models\Appointment && $locked->payable->status === \App\Models\Appointment::PENDING_PAYMENT) {
-                $locked->payable->update(['hold_expires_at' => $locked->expires_at]);
-            }
             return $locked->fresh();
         });
     }
