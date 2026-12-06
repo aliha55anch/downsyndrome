@@ -17,7 +17,7 @@ return [
         'api_key' => env('RESEND_API_KEY'),
     ],
     'appointments' => [
-        'selection_hold_minutes' => (int) env('APPOINTMENT_SELECTION_HOLD_MINUTES', 3),
+        'selection_hold_minutes' => (int) env('APPOINTMENT_SELECTION_HOLD_MINUTES', 10),
     ],
     'safepay' => [
         'environment' => env('SAFEPAY_ENV', 'sandbox'),
@@ -26,7 +26,7 @@ return [
         'secret_key' => env('SAFEPAY_SECRET_KEY'),
         'webhook_secret' => env('SAFEPAY_WEBHOOK_SECRET'),
         'intent' => env('SAFEPAY_INTENT', 'CYBERSOURCE'),
-        'hold_minutes' => (int) env('SAFEPAY_HOLD_MINUTES', 3),
+        'hold_minutes' => (int) env('SAFEPAY_HOLD_MINUTES', 55),
         'api_host' => env('SAFEPAY_ENV', 'sandbox') === 'production'
             ? 'https://api.getsafepay.com'
             : 'https://sandbox.api.getsafepay.com',

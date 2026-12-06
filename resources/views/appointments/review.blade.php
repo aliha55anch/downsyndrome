@@ -41,9 +41,9 @@
                         Time reserved
                     </span>
                     <h3>Your time is held for you</h3>
-                    <p>Other patients can&rsquo;t book this time while you review and continue to payment. If the timer expires, the reservation is released and you will need to choose an available time again.</p>
+                    <p>Other patients can&rsquo;t book this time while you review. Complete the next step before the hold expires.</p>
                     <p class="booking-countdown-label">Time remaining</p>
-                    <strong class="booking-countdown" id="hold-countdown">03:00</strong>
+                    <strong class="booking-countdown" id="hold-countdown">10:00</strong>
                     <small>Hold ends {{ $hold->expires_at->timezone($profile->timezone)->format('g:i A') }} {{ $profile->timezone }}</small>
                 </div>
             </aside>

@@ -281,10 +281,7 @@ class AppointmentBookingService
             if (! $this->availability->slotIsAvailable($lockedProfile, $lockedOption, $localStart, null, $lockedHold->id, $lockedHold->doctor_appointment_slot_id)) return null;
 
             $now = CarbonImmutable::now('UTC');
-            // The review reservation and payment step share one deadline; confirming
-            // the review must not restart the patient's reservation window.
-            $paymentExpires = $amountMinor > 0 ? $lockedHold->expires_at : null;
-            if ($paymentExpires && $paymentExpires->lessThanOrEqualTo($now)) return null;
+            $paymentExpires = $amountMinor > 0 ? $now->addMinutes((int) config('services.safepay.hold_minutes', 55)) : null;
             try {
                 $appointment = Appointment::create([
                     'patient_user_id' => $patient->id, 'doctor_profile_id' => $lockedProfile->id,
