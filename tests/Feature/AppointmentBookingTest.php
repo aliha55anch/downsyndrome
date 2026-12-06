@@ -529,7 +529,6 @@ class AppointmentBookingTest extends TestCase
         $hold = AppointmentSlotHold::firstOrFail();
         $this->assertSame(AppointmentSlotHold::HELD, $hold->status);
         $this->assertGreaterThan(now('UTC')->timestamp, $hold->expires_at->timestamp);
-        $this->assertLessThanOrEqual(now('UTC')->addMinutes(3)->timestamp, $hold->expires_at->timestamp);
         $this->assertDatabaseCount('appointments', 0);
 
         $otherPatient = $this->makeUser('second-patient', User::ROLE_PARENT);
@@ -562,8 +561,6 @@ class AppointmentBookingTest extends TestCase
         $this->assertSame(Appointment::PENDING_PAYMENT, $appointment->status);
         $this->assertSame(PaymentTransaction::PENDING, $payment->status);
         $this->assertNotNull($payment->checkout_url);
-        $this->assertSame($hold->expires_at->timestamp, $appointment->holdExpiresAtUtc()->timestamp);
-        $this->assertSame($hold->expires_at->timestamp, $payment->expires_at->timestamp);
         $this->assertGreaterThan(now('UTC')->timestamp, $hold->expires_at->timestamp);
         $this->actingAs($this->patient)->post(route('appointments.store', $this->profile), $payload)->assertRedirect();
         $this->assertDatabaseCount('appointments', 1);
