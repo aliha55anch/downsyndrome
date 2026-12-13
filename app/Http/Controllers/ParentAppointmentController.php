@@ -25,6 +25,7 @@ class ParentAppointmentController extends Controller
             return view('appointments.guest-upcoming');
         }
         abort_unless($request->user()->hasRole(\App\Models\User::ROLE_PARENT), 403);
+        app(\App\Services\AppointmentBookingService::class)->expireOverdue(patientId: $request->user()->id);
         $base = Appointment::with(['doctorProfile.user', 'doctorSlot', 'payments', 'cancellationRequest'])->where('patient_user_id', $request->user()->id);
         $appointments = (clone $base)->whereIn('status', [Appointment::CONFIRMED, Appointment::RESCHEDULED])->where('starts_at', '>=', now('UTC'))->orderBy('starts_at')->paginate(10, ['*'], 'upcoming_page');
         $attention = (clone $base)->whereIn('status', [Appointment::PENDING_PAYMENT, Appointment::PENDING_CONFIRMATION, Appointment::PENDING_CANCELLATION])->orderBy('starts_at')->paginate(10, ['*'], 'attention_page');
@@ -33,6 +34,7 @@ class ParentAppointmentController extends Controller
 
     public function history(Request $request): View
     {
+        app(\App\Services\AppointmentBookingService::class)->expireOverdue(patientId: $request->user()->id);
         $filters = $request->validate([
             'status' => ['nullable', 'string', 'in:'.implode(',', Appointment::STATUSES)],
             'consultation_type' => ['nullable', 'string', 'in:online,in_person'],
@@ -42,7 +44,7 @@ class ParentAppointmentController extends Controller
         ]);
         $query = Appointment::with(['doctorProfile.user', 'payments', 'prescription'])
             ->where('patient_user_id', $request->user()->id)
-            ->whereNotIn('status', Appointment::BLOCKING_STATUSES)
+            ->whereNotIn('status', [Appointment::PENDING_PAYMENT, Appointment::PENDING_CONFIRMATION, Appointment::PENDING_CANCELLATION])
             ->where(function ($past): void {
                 $past->where('starts_at', '<', now('UTC'))->orWhereIn('status', [Appointment::CANCELLED, Appointment::EXPIRED]);
             });
@@ -68,6 +70,7 @@ class ParentAppointmentController extends Controller
 
     public function paymentHistory(Request $request): View
     {
+        app(\App\Services\AppointmentBookingService::class)->expireOverdue(patientId: $request->user()->id);
         $payments = PaymentTransaction::query()->with(['payable.doctorProfile.user'])
             ->where('payer_user_id', $request->user()->id)
             ->where('payable_type', (new Appointment())->getMorphClass())
@@ -87,6 +90,8 @@ class ParentAppointmentController extends Controller
     public function show(Request $request, Appointment $appointment): View
     {
         abort_unless($appointment->patient_user_id === $request->user()->id, 404);
+        app(\App\Services\AppointmentBookingService::class)->expireOverdue(appointmentId: $appointment->id);
+        $appointment->refresh();
         return view('appointments.show', ['appointment' => $appointment->load(['doctorProfile.user', 'doctorSlot', 'payments', 'events', 'cancellationRequest', 'prescription'])]);
     }
 
@@ -136,19 +141,23 @@ class ParentAppointmentController extends Controller
         abort_unless($appointment->patient_user_id === $request->user()->id, 404);
         $data = $request->validate(['starts_at' => ['required', 'date_format:Y-m-d\\TH:i']]);
         $localStart = CarbonImmutable::createFromFormat('!Y-m-d\\TH:i', $data['starts_at'], $appointment->timezone);
-        DB::transaction(function () use ($appointment, $request, $availability, $localStart): void {
+        DB::transaction(function () use ($appointment, $request, $localStart): void {
+            $profile = DoctorProfile::whereKey($appointment->doctor_profile_id)->lockForUpdate()->firstOrFail();
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
-            if (! in_array($locked->status, [Appointment::CONFIRMED, Appointment::RESCHEDULED], true) || $locked->startsAtUtc()->lessThanOrEqualTo(now('UTC')->addHours(24))) {
+            if (! in_array($locked->status, [Appointment::CONFIRMED, Appointment::RESCHEDULED], true)
+                || $locked->startsAtUtc()->lessThanOrEqualTo(now('UTC')->addHours(24))) {
                 throw ValidationException::withMessages(['appointment' => 'Appointments can be rescheduled up to 24 hours before their start time.']);
             }
-            $profile = DoctorProfile::whereKey($locked->doctor_profile_id)->lockForUpdate()->firstOrFail();
-            $option = DoctorConsultationOption::where('doctor_profile_id', $profile->id)->where('type', $locked->consultation_type)->where('is_active', true)->first();
-            if (! $option || ! $availability->slotIsAvailable($profile, $option, $localStart, $locked->id)) {
-                throw ValidationException::withMessages(['starts_at' => 'That replacement time is no longer available.']);
-            }
+            $option = DoctorConsultationOption::where('doctor_profile_id', $profile->id)
+                ->where('type', $locked->consultation_type)->where('is_active', true)->lockForUpdate()->first();
+            if (! $option) throw ValidationException::withMessages(['starts_at' => 'This consultation is no longer available.']);
+            $attributes = app(\App\Services\AppointmentBookingService::class)->replacementSlotAttributes($locked, $profile, $option, $localStart);
             $previous = ['starts_at' => $locked->startsAtUtc()->toIso8601String(), 'ends_at' => $locked->endsAtUtc()->toIso8601String()];
-            $locked->update(['starts_at' => $localStart->utc(), 'ends_at' => $localStart->addMinutes($locked->duration_minutes)->utc(), 'status' => Appointment::RESCHEDULED, 'slot_lock_key' => 'doctor:'.$profile->id.':'.$localStart->utc()->format('YmdHis'), 'reschedule_count' => $locked->reschedule_count + 1, 'reminder_24h_sent_at' => null, 'reminder_1h_sent_at' => null]);
-            $locked->events()->create(['actor_user_id' => $request->user()->id, 'event_type' => 'rescheduled_by_patient', 'from_status' => $appointment->status, 'to_status' => Appointment::RESCHEDULED, 'details' => ['previous' => $previous], 'created_at' => now()]);
+            $from = $locked->status;
+            $locked->update($attributes + ['status' => Appointment::RESCHEDULED, 'reschedule_count' => $locked->reschedule_count + 1,
+                'reminder_24h_sent_at' => null, 'reminder_1h_sent_at' => null]);
+            $locked->events()->create(['actor_user_id' => $request->user()->id, 'event_type' => 'rescheduled_by_patient',
+                'from_status' => $from, 'to_status' => Appointment::RESCHEDULED, 'details' => ['previous' => $previous], 'created_at' => now()]);
         }, attempts: 3);
         $meetingProvider->revoke($appointment);
         app(\App\Services\AppointmentMeetingService::class)->provision($appointment->fresh());

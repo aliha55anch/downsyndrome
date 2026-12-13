@@ -107,13 +107,14 @@ class Appointment extends Model
     public function scopeHoldingSeat($query)
     {
         return $query->where(function ($q): void {
-            $q->whereIn('status', [self::PENDING_CONFIRMATION, self::PENDING_CANCELLATION, self::CONFIRMED, self::RESCHEDULED])
+            $q->whereIn('status', [self::PENDING_CANCELLATION, self::CONFIRMED, self::RESCHEDULED])
+                ->orWhere(fn ($review) => $review->where('status', self::PENDING_CONFIRMATION)->whereNotNull('slot_lock_key'))
                 ->orWhere(fn ($pending) => $pending->where('status', self::PENDING_PAYMENT)->where('hold_expires_at', '>', now('UTC')));
         });
     }
 
     public function isActive(): bool
     {
-        return in_array($this->status, [self::PENDING_PAYMENT, self::PENDING_CONFIRMATION, self::CONFIRMED, self::RESCHEDULED], true);
+        return in_array($this->status, self::BLOCKING_STATUSES, true);
     }
 }

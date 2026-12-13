@@ -4,9 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Pages rendered for a signed-in user must not be reused from the browser cache
@@ -19,12 +17,8 @@ class PreventAuthenticatedPageCaching
     {
         $response = $next($request);
 
-        if ($response instanceof BinaryFileResponse || $response instanceof StreamedResponse) {
-            return $response;
-        }
-
-        $isHtml = str_contains((string) $response->headers->get('Content-Type', 'text/html'), 'text/html');
-        if ($isHtml && ($request->user() !== null || $request->routeIs('logout'))) {
+        // Private JSON and downloads need the same protection as HTML pages.
+        if ($request->user() !== null || $request->routeIs('logout', 'settings.*')) {
             $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
             $response->headers->set('Pragma', 'no-cache');
         }

@@ -58,7 +58,17 @@ class ConsultationRequestController extends Controller
             'admin_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $consultationRequest->update($data);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($consultationRequest, $data): void {
+            $locked = ConsultationRequest::whereKey($consultationRequest->id)->lockForUpdate()->firstOrFail();
+            if ($locked->payment_method === 'card' && $data['payment_status'] !== $locked->payment_status) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['payment_status' => 'Card payment status is updated only by verified Safepay notifications.']);
+            }
+            if ($locked->payment_method === 'card' && in_array($data['status'], [ConsultationRequest::STATUS_APPROVED, ConsultationRequest::STATUS_COMPLETED], true)
+                && $locked->payment_status !== ConsultationRequest::PAYMENT_PAID) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'Wait for verified payment before approving this paid consultation.']);
+            }
+            $locked->update($data);
+        });
 
         return back()->with('status', 'Consultation request updated.');
     }

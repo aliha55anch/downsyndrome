@@ -549,14 +549,6 @@ body.consultancy-page {
   line-height: 1.3;
 }
 
-.pc-kicker::before {
-  width: 14px;
-  height: 10px;
-  flex: 0 0 14px;
-  border-radius: 0;
-  background: var(--step-mark) no-repeat center / contain;
-  content: "";
-}
 
 .pc-results-head h2 {
   margin: 0 0 5px;

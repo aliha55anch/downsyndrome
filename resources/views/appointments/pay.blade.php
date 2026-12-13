@@ -48,11 +48,11 @@
                 @endif
                 <form method="POST" action="{{ route('appointments.pay.release', $appointment) }}" onsubmit="return confirm('Give this seat back?')">@csrf<button class="btn btn-outline" type="submit">Cancel and release seat</button></form>
             </div>
-            <p class="pay-note">Your appointment is confirmed only after the payment succeeds. If the timer reaches zero, the seat is released and you can choose a seat again.</p>
+            <p class="pay-note">Pay as a guest on Safepay; saving your card and creating a Safepay password are optional. Your appointment is confirmed only after payment is verified. If the timer reaches zero, the seat is released.</p>
         @else
             <div class="pay-result {{ $released ? 'pay-result--released' : (in_array($payment?->status, ['failed', 'cancelled'], true) ? 'pay-result--failed' : 'pay-result--timeout') }}" role="alert">
                 @if ($released)
-                    <strong>You gave this seat back.</strong> No payment was taken.
+                    <strong>You gave this seat back.</strong> If you already submitted a payment, check payment history before paying again.
                 @elseif (in_array($payment?->status, ['failed', 'cancelled'], true))
                     <strong>The payment did not go through.</strong> The seat was released and no appointment was booked.
                 @else

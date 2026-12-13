@@ -168,7 +168,7 @@
                 }
                 var type = section.dataset.contentType;
                 if (['video', 'youtube', 'word'].includes(type)) return;
-                if (entry.isIntersecting && entry.intersectionRatio >= 0.1) {
+                if (entry.isIntersecting) {
                     viewableSections.add(section);
                     scheduleView(section);
                 } else if (timers.has(section)) {
@@ -179,7 +179,7 @@
                     viewableSections.delete(section);
                 }
             });
-        }, {threshold: [0.1]});
+        }, {threshold: [0]});
         sections.forEach(function (section) { if (section.dataset.completed !== '1') observer.observe(section); });
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'hidden') {

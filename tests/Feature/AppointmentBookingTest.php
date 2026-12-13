@@ -107,6 +107,14 @@ class AppointmentBookingTest extends TestCase
             ->assertRedirect(route('appointments.show', $appointment));
         $this->call('POST', route('webhooks.safepay'), [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SFPY_SIGNATURE' => $signature], $body)->assertOk();
         $this->assertDatabaseCount('appointment_email_outbox', 2);
+        $payload['delivery_attempts'] = 2;
+        $payload['next_attempt_at'] = ['seconds' => now()->timestamp + 60];
+        $retryBody = json_encode($payload, JSON_THROW_ON_ERROR);
+        $this->call('POST', route('webhooks.safepay'), [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SFPY_SIGNATURE' => hash_hmac('sha512', $retryBody, 'test-webhook-secret')], $retryBody)->assertOk();
+        $this->assertDatabaseCount('appointment_email_outbox', 2);
+        $payload['data']['amount'] = 1;
+        $alteredBody = json_encode($payload, JSON_THROW_ON_ERROR);
+        $this->call('POST', route('webhooks.safepay'), [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SFPY_SIGNATURE' => hash_hmac('sha512', $alteredBody, 'test-webhook-secret')], $alteredBody)->assertStatus(400);
     }
 
     public function test_invalid_webhook_signature_is_rejected(): void
@@ -170,7 +178,7 @@ class AppointmentBookingTest extends TestCase
             'payer_user_id' => $this->patient->id, 'provider' => 'safepay', 'status' => PaymentTransaction::PAID,
             'amount_minor' => 250000, 'currency' => 'PKR', 'idempotency_key' => (string) Str::uuid(), 'provider_reference' => 'refund-tracker', 'paid_at' => now(),
         ]);
-        $refundedAt = now()->toIso8601String();
+        $refundedAt = ['seconds' => now()->timestamp, 'nanos' => 0];
         $send = function (string $eventId, int|float $amount) use ($refundedAt) {
             $body = json_encode(['token' => $eventId, 'type' => 'payment.refunded', 'data' => ['tracker' => 'refund-tracker', 'refund_amount' => $amount, 'currency' => 'PKR', 'refunded_at' => $refundedAt]], JSON_THROW_ON_ERROR);
 
@@ -367,7 +375,7 @@ class AppointmentBookingTest extends TestCase
         $this->assertSame('sandbox', $checkoutParameters['environment'] ?? null);
         $this->assertSame('track_created', $checkoutParameters['tracker'] ?? null);
         $this->assertSame('tbt-created', $checkoutParameters['tbt'] ?? null);
-        $this->assertSame('custom', $checkoutParameters['source'] ?? null);
+        $this->assertSame('hosted', $checkoutParameters['source'] ?? null);
         $this->assertDatabaseCount('appointment_email_outbox', 2);
         $this->assertSame(0, $appointment->emailOutbox()->where('email_type', 'payment_succeeded')->count());
 

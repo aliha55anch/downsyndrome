@@ -523,14 +523,6 @@ body.activity-page {
   line-height: 1.3;
 }
 
-.al-kicker::before {
-  width: 14px;
-  height: 10px;
-  flex: 0 0 14px;
-  border-radius: 0;
-  background: var(--step-mark) no-repeat center / contain;
-  content: "";
-}
 
 .al-section-head h2 {
   margin: 0 0 5px;
@@ -1635,3 +1627,31 @@ body.activity-page {
 .al-filters .al-input-wrap input, .al-filters .al-input-wrap select { padding-left: 42px !important; }
 .al-filters .al-input-wrap select { padding-right: 38px !important; }
 .al-filters__actions .al-cta { height: 48px; min-height: 48px; padding-top: 0; padding-bottom: 0; }
+
+/* Lesson reader: retain the existing typography and controls. */
+.lesson-reader-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.lesson-reader-toolbar [data-outline-toggle] { margin-left:auto; }
+.lesson-reader { display:grid; grid-template-columns:minmax(180px,240px) minmax(0,1fr); gap:24px; align-items:start; }
+.lesson-reader.is-outline-hidden { grid-template-columns:minmax(0,1fr); }
+.lesson-outline { position:sticky; top:24px; max-height:calc(100vh - 48px); overflow-y:auto; border:1px solid #dbe5ed; border-radius:12px; background:#fff; }
+.lesson-outline[hidden] { display:none; }
+.lesson-outline ol { list-style:none; margin:0; padding:8px; }
+.lesson-outline a { display:flex; gap:8px; padding:12px; border-radius:8px; color:inherit; text-decoration:none; overflow-wrap:anywhere; }
+.lesson-outline a:hover, .lesson-outline a[aria-current] { background:#eef6fc; color:#236caa; }
+.lesson-outline a[aria-current] { font-weight:700; }
+.lesson-outline small { display:block; font-weight:400; }
+.lesson-reader-content { min-width:0; scroll-margin-top:24px; }
+.lesson-reader-content .ap-section { margin-top:0; }
+.lesson-reader-content .activity-section-body { overflow-wrap:anywhere; }
+.lesson-reader-content .rich-content { max-width:78ch; line-height:1.75; }
+.lesson-reader-content img { max-width:100%; height:auto; }
+.lesson-reader-content .video-frame { width:100%; max-width:100%; aspect-ratio:16/9; }
+.lesson-reader-content .video-frame :is(video,iframe) { width:100%; height:100%; object-fit:contain; }
+.lesson-reader-content :is(iframe,video,table) { max-width:100%; }
+.lesson-reader-content .rich-content table { display:block; overflow-x:auto; }
+.lesson-reader-content pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.lesson-reader-content .ap-pager { margin-top:24px; }
+@media (max-width:800px) {
+    .lesson-reader { grid-template-columns:minmax(0,1fr); gap:16px; }
+    .lesson-outline { position:static; max-height:40vh; }
+}

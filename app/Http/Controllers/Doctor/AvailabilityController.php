@@ -45,14 +45,15 @@ class AvailabilityController extends Controller
             ->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', now('UTC'))
             ->pluck('doctor_appointment_slot_id')->all();
         // A slot stays open while it still has free seats; it moves to "reserved" only when it is full.
-        $isReserved = fn (DoctorAppointmentSlot $slot) => ($activeAppointments[$slot->id] ?? collect())->count() >= (int) $slot->seats;
+        $seatCounts = $slots->mapWithKeys(fn ($slot) => [$slot->id => $slot->seatsTaken()]);
+        $isReserved = fn (DoctorAppointmentSlot $slot) => $seatCounts[$slot->id] >= (int) $slot->seats;
 
         return view('doctor.consultations', [
             'profile' => $profile,
             'type' => $type,
             'option' => $option,
             'openSlots' => $slots->reject($isReserved)->values(),
-            'seatsTaken' => $slots->mapWithKeys(fn ($slot) => [$slot->id => ($activeAppointments[$slot->id] ?? collect())->count()])->all(),
+            'seatsTaken' => $seatCounts->all(),
             'reservedSlots' => $slots->filter($isReserved)->values(),
             'activeAppointments' => $activeAppointments,
             'heldSlotIds' => $heldSlotIds,
@@ -70,11 +71,20 @@ class AvailabilityController extends Controller
             'duration_minutes' => ['required', 'integer', 'min:10', 'max:240'],
             'fee' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
         ]);
-        $profile->consultationOptions()->updateOrCreate(['type' => $type], [
-            'duration_minutes' => $data['duration_minutes'],
-            'fee' => ($data['fee'] ?? '') === '' ? null : $data['fee'],
-            'is_active' => (bool) ($data['is_active'] ?? false),
-        ]);
+        DB::transaction(function () use ($profile, $type, $data): void {
+            DoctorProfile::whereKey($profile->id)->lockForUpdate()->firstOrFail();
+            $option = $profile->consultationOptions()->where('type', $type)->lockForUpdate()->first();
+            if ($option && (int) $option->duration_minutes !== (int) $data['duration_minutes']
+                && $profile->appointmentSlots()->where('consultation_option_id', $option->id)
+                    ->whereIn('status', [DoctorAppointmentSlot::OPEN, DoctorAppointmentSlot::BOOKED])->where('ends_at', '>', now('UTC'))->exists()) {
+                throw ValidationException::withMessages(['duration_minutes' => 'Close or finish existing slots before changing their consultation duration.']);
+            }
+            $profile->consultationOptions()->updateOrCreate(['type' => $type], [
+                'duration_minutes' => $data['duration_minutes'],
+                'fee' => ($data['fee'] ?? '') === '' ? null : $data['fee'],
+                'is_active' => (bool) ($data['is_active'] ?? false),
+            ]);
+        });
 
         return back()->with('status', ($type === 'online' ? 'Online' : 'Physical').' consultation settings saved.');
     }
@@ -132,7 +142,7 @@ class AvailabilityController extends Controller
             DoctorProfile::whereKey($profile->id)->lockForUpdate()->firstOrFail();
             $locked = DoctorAppointmentSlot::whereKey($slot->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== DoctorAppointmentSlot::OPEN
-                || Appointment::where('doctor_appointment_slot_id', $locked->id)->whereIn('status', Appointment::BLOCKING_STATUSES)->exists()) {
+                || Appointment::where('doctor_appointment_slot_id', $locked->id)->holdingSeat()->exists()) {
                 throw ValidationException::withMessages(['slot' => 'This slot has been reserved and can no longer be edited.']);
             }
             if (AppointmentSlotHold::where('doctor_appointment_slot_id', $locked->id)->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', now('UTC'))->exists()) {
@@ -152,11 +162,14 @@ class AvailabilityController extends Controller
     /** Rejects a time that overlaps another slot, an active appointment or a patient's active hold. */
     private function ensureNoConflict(DoctorProfile $profile, CarbonImmutable $start, CarbonImmutable $end, ?int $ignoreSlotId = null): void
     {
+        if ($profile->unavailablePeriods()->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists()) {
+            throw ValidationException::withMessages(['starts_at' => 'This slot overlaps an unavailable period.']);
+        }
         $overlapsSlot = DoctorAppointmentSlot::where('doctor_profile_id', $profile->id)
             ->whereIn('status', [DoctorAppointmentSlot::OPEN, DoctorAppointmentSlot::BOOKED])
             ->when($ignoreSlotId, fn ($query) => $query->whereKeyNot($ignoreSlotId))
             ->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists();
-        $overlapsAppointment = Appointment::where('doctor_profile_id', $profile->id)->whereIn('status', Appointment::BLOCKING_STATUSES)
+        $overlapsAppointment = Appointment::where('doctor_profile_id', $profile->id)->holdingSeat()
             ->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists();
         $overlapsHold = AppointmentSlotHold::where('doctor_profile_id', $profile->id)->where('status', AppointmentSlotHold::HELD)
             ->where('expires_at', '>', now('UTC'))
@@ -242,7 +255,7 @@ class AvailabilityController extends Controller
             if (AppointmentSlotHold::where('doctor_appointment_slot_id', $locked->id)->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', now('UTC'))->exists()) {
                 throw ValidationException::withMessages(['slot' => 'A patient is reviewing this slot. Wait for their hold to expire before closing it.']);
             }
-            if (Appointment::where('doctor_appointment_slot_id', $locked->id)->whereIn('status', Appointment::BLOCKING_STATUSES)->exists()) {
+            if (Appointment::where('doctor_appointment_slot_id', $locked->id)->holdingSeat()->exists()) {
                 throw ValidationException::withMessages(['slot' => 'This slot is attached to an active appointment and cannot be closed. Resolve that appointment first.']);
             }
             $locked->update(['status' => DoctorAppointmentSlot::CLOSED]);
@@ -264,9 +277,19 @@ class AvailabilityController extends Controller
             throw ValidationException::withMessages(['consultations' => 'Consultation settings cannot be replaced while future appointments are active. Complete or resolve those appointments first.']);
         }
         DB::transaction(function () use ($profile, $data): void {
-            $profile->consultationOptions()->delete();
+            DoctorProfile::whereKey($profile->id)->lockForUpdate()->firstOrFail();
+            if ($profile->appointments()->holdingSeat()->where('ends_at', '>', now('UTC'))->exists()) {
+                throw ValidationException::withMessages(['consultations' => 'Resolve active appointments before replacing consultation settings.']);
+            }
+            $profile->consultationOptions()->whereNotIn('type', array_column($data['consultations'] ?? [], 'type'))->update(['is_active' => false]);
             foreach (array_values($data['consultations'] ?? []) as $option) {
-                $profile->consultationOptions()->create([
+                $existing = $profile->consultationOptions()->where('type', $option['type'])->first();
+                if ($existing && (int) $existing->duration_minutes !== (int) $option['duration_minutes']
+                    && $profile->appointmentSlots()->where('consultation_option_id', $existing->id)->where('ends_at', '>', now('UTC'))
+                        ->whereIn('status', [DoctorAppointmentSlot::OPEN, DoctorAppointmentSlot::BOOKED])->exists()) {
+                    throw ValidationException::withMessages(['consultations' => 'Close existing slots before changing their consultation duration.']);
+                }
+                $profile->consultationOptions()->updateOrCreate(['type' => $option['type']], [
                     'type' => $option['type'], 'duration_minutes' => $option['duration_minutes'],
                     'fee' => ($option['fee'] ?? '') === '' ? null : $option['fee'], 'is_active' => (bool) ($option['is_active'] ?? false),
                 ]);
@@ -370,17 +393,20 @@ class AvailabilityController extends Controller
         $start = CarbonImmutable::parse($data['starts_at'], $zone);
         $end = CarbonImmutable::parse($data['ends_at'], $zone);
         abort_if($start->isPast(), 422, 'Unavailable periods must start in the future.');
-        $conflict = $profile->unavailablePeriods()->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists();
-        if ($conflict) {
-            throw ValidationException::withMessages(['starts_at' => 'This period overlaps another saved unavailable period.']);
-        }
-        if ($profile->appointments()->whereIn('status', \App\Models\Appointment::BLOCKING_STATUSES)->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists()) {
-            throw ValidationException::withMessages(['starts_at' => 'This time overlaps an active appointment. Resolve the booking before marking the doctor unavailable.']);
-        }
-        $profile->unavailablePeriods()->create([
-            'type' => $data['type'], 'label' => $data['label'] ?? null, 'starts_at' => $start->utc(), 'ends_at' => $end->utc(),
-            'all_day' => (bool) ($data['all_day'] ?? false), 'timezone' => $zone,
-        ]);
+        DB::transaction(function () use ($profile, $data, $start, $end, $zone): void {
+            DoctorProfile::whereKey($profile->id)->lockForUpdate()->firstOrFail();
+            $conflict = $profile->unavailablePeriods()->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists();
+            if ($conflict) {
+                throw ValidationException::withMessages(['starts_at' => 'This period overlaps another saved unavailable period.']);
+            }
+            if (app(\App\Services\AppointmentAvailabilityService::class)->hasBlockingAppointment($profile, $start, $end)) {
+                throw ValidationException::withMessages(['starts_at' => 'This time overlaps an active appointment. Resolve the booking before marking the doctor unavailable.']);
+            }
+            $profile->unavailablePeriods()->create([
+                'type' => $data['type'], 'label' => $data['label'] ?? null, 'starts_at' => $start->utc(), 'ends_at' => $end->utc(),
+                'all_day' => (bool) ($data['all_day'] ?? false), 'timezone' => $zone,
+            ]);
+        }, attempts: 3);
         return back()->with('status', 'Unavailable period saved.');
     }
 

@@ -8,7 +8,7 @@
     $safeYoutubeUrl = in_array($youtubeHost, ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'youtube-nocookie.com', 'www.youtube-nocookie.com'], true)
         && in_array(parse_url($content['url'] ?? '', PHP_URL_SCHEME), ['http', 'https'], true);
 @endphp
-<article id="section-{{ $section->id }}" class="activity-section ap-section" style="--section-color: {{ $section->color }}"
+<article id="section-{{ $section->id }}" class="activity-section ap-section" aria-label="{{ $section->title }}" style="--section-color: {{ $section->color }}"
     @if ($isTracking)
         data-track-section
         data-section-id="{{ $section->id }}"
@@ -19,7 +19,7 @@
         data-watched-percent="{{ $sectionState?->watched_percent ?? 0 }}"
         data-video-threshold-reached="{{ $isVideo && ($sectionState?->watched_percent ?? 0) >= 75 ? '1' : '0' }}"
     @endif>
-    @if ($section->icon_path || $section->title)
+    @if (! ($readerMode ?? false) && ($section->icon_path || $section->title))
         <div class="activity-section-bar">
             @if ($section->icon_path)
                 <img src="{{ route('activities.section-icon', [$activity, $section]) }}" alt="">

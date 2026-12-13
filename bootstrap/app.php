@@ -16,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [SecurityHeaders::class, PreventAuthenticatedPageCaching::class]);
+        $middleware->web(append: [\Illuminate\Session\Middleware\AuthenticateSession::class, SecurityHeaders::class, PreventAuthenticatedPageCaching::class]);
         $middleware->validateCsrfTokens(except: ['webhooks/safepay']);
         // Signed-in users who open a guest page (login, register) go to their own portal.
         $middleware->redirectUsersTo(fn (\Illuminate\Http\Request $request) => match (true) {

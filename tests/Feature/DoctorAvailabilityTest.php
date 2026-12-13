@@ -46,7 +46,7 @@ class DoctorAvailabilityTest extends TestCase
         $this->actingAs($this->doctor)->patch(route('admin.doctors.visibility', $this->profile), ['is_public' => 1])->assertForbidden();
         $admin = $this->makeUser('module7-admin@example.test', User::ROLE_ADMIN);
         $this->actingAs($admin)->patch(route('admin.doctors.visibility', $this->profile), ['is_public' => 1])->assertRedirect();
-        $this->get(route('doctors.show', $this->profile))->assertOk()->assertSee('Amina Doctor')->assertSee('Verified doctor');
+        $this->get(route('doctors.show', $this->profile))->assertOk()->assertSee('Amina Doctor')->assertSee('Verified professional');
 
         $this->profile->update(['status' => DoctorProfile::STATUS_SUSPENDED]);
         $this->get(route('doctors.show', $this->profile))->assertNotFound();

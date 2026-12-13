@@ -46,12 +46,16 @@ class AppointmentBookingController extends Controller
         $seatsLeft = DoctorAppointmentSlot::seatsLeftSql();
         $slots = DoctorAppointmentSlot::query()
             ->with(['doctorProfile.user', 'doctorProfile.specialties', 'consultationOption'])
-            ->select('doctor_appointment_slots.*')->selectRaw($seatsLeft.' as seats_left', [$now])
+            ->select('doctor_appointment_slots.*')->selectRaw($seatsLeft.' as seats_left', [$now, $now])
             ->where('doctor_appointment_slots.status', DoctorAppointmentSlot::OPEN)
             ->where('doctor_appointment_slots.starts_at', '>', $now)
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('doctor_unavailable_periods')
+                ->whereColumn('doctor_unavailable_periods.doctor_profile_id', 'doctor_appointment_slots.doctor_profile_id')
+                ->whereColumn('doctor_unavailable_periods.starts_at', '<', 'doctor_appointment_slots.ends_at')
+                ->whereColumn('doctor_unavailable_periods.ends_at', '>', 'doctor_appointment_slots.starts_at'))
             ->whereHas('doctorProfile', fn ($q) => $q->publiclyBookable())
             ->whereHas('consultationOption', fn ($q) => $q->where('is_active', true)->when($filters['type'] ?? null, fn ($t, $type) => $t->where('type', $type)))
-            ->whereRaw($seatsLeft.' >= ?', [$now, max(1, (int) ($filters['seats'] ?? 1))])
+            ->whereRaw($seatsLeft.' >= ?', [$now, $now, max(1, (int) ($filters['seats'] ?? 1))])
             ->when($filters['doctor'] ?? null, fn ($q, $id) => $q->where('doctor_profile_id', $id))
             ->when($filters['specialty'] ?? null, fn ($q, $id) => $q->whereHas('doctorProfile.specialties', fn ($sp) => $sp->where('medical_specialties.id', $id)))
             ->when($filters['date'] ?? null, function ($q, string $date): void {
@@ -80,6 +84,10 @@ class AppointmentBookingController extends Controller
         $booking->expireOverdue(null, $appointment->id);
         $appointment->refresh()->load(['doctorProfile.user', 'payments', 'doctorSlot']);
 
+        if ($appointment->status === Appointment::PENDING_CONFIRMATION) {
+            return redirect()->route('appointments.show', $appointment);
+        }
+
         if (in_array($appointment->status, [Appointment::CONFIRMED, Appointment::RESCHEDULED], true)) {
             return redirect()->route('appointments.show', $appointment)->with('status', 'Payment received. Your appointment is confirmed.');
         }
@@ -103,11 +111,12 @@ class AppointmentBookingController extends Controller
     {
         abort_unless($request->user()->id === $appointment->patient_user_id, 404);
         \Illuminate\Support\Facades\DB::transaction(function () use ($appointment, $booking): void {
+            $appointment->payments()->lockForUpdate()->get();
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             if ($locked->status === Appointment::PENDING_PAYMENT) {
                 $booking->release($locked, 'payment_abandoned_seat_released', PaymentTransaction::CANCELLED);
             }
-        });
+        }, attempts: 3);
 
         return redirect()->route('appointments.browse')->with('status', 'Your seat was released. Choose another seat whenever you are ready.');
     }

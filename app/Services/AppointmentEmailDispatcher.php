@@ -49,8 +49,10 @@ class AppointmentEmailDispatcher
         ];
 
         foreach ($users as $user) {
+            $revision = in_array($type, ['appointment_rescheduled', 'reminder_24h', 'reminder_1h'], true)
+                ? ':revision:'.$appointment->reschedule_count : '';
             $message = AppointmentEmail::firstOrCreate([
-                'event_key' => 'appointment:'.$appointment->id.':'.$type.':user:'.$user->id,
+                'event_key' => 'appointment:'.$appointment->id.':'.$type.$revision.':user:'.$user->id,
             ], [
                 'appointment_id' => $appointment->id,
                 'recipient_user_id' => $user->id,

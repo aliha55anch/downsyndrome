@@ -9,6 +9,7 @@
         var input = root.querySelector('[data-chat-input]');
         var sendButton = root.querySelector('[data-chat-send]');
         var typing = root.querySelector('[data-chat-typing]');
+        var limitedUntil = 0;
         if (!panel || !launcher || !messages || !form || !input || !sendButton || !typing) return;
 
         function setOpen(open, focusInput) {
@@ -29,7 +30,14 @@
                 var sourceList = document.createElement('div');
                 sourceList.className = 'support-chatbot__sources';
                 sources.forEach(function (source) {
-                    if (!source || typeof source.title !== 'string' || typeof source.url !== 'string' || !source.url.startsWith('/') || source.url.startsWith('//')) return;
+                    if (!source || typeof source.title !== 'string' || typeof source.url !== 'string') return;
+                    const local = source.url.startsWith('/') && !source.url.startsWith('//') && !source.url.includes('\\');
+                    let trusted = false;
+                    try {
+                        const url = new URL(source.url);
+                        trusted = url.protocol === 'https:' && !url.username && !url.password && !url.port && ['www.cdc.gov', 'www.nichd.nih.gov', 'health.nih.gov'].includes(url.hostname);
+                    } catch (_) {}
+                    if (!local && !trusted) return;
                     var link = document.createElement('a');
                     link.href = source.url;
                     link.textContent = source.title;
@@ -60,7 +68,7 @@
         form.addEventListener('submit', async function (event) {
             event.preventDefault();
             var message = input.value.trim();
-            if (!message || sendButton.disabled) return;
+            if (!message || sendButton.disabled || Date.now() < limitedUntil) return;
 
             addMessage(message, 'user');
             input.value = '';
@@ -83,15 +91,24 @@
                     body: JSON.stringify({ message: message })
                 });
                 var result = await response.json().catch(function () { return {}; });
+                if (response.status === 429) {
+                    var retry = Number(result.retry_after || response.headers.get('Retry-After') || 60);
+                    limitedUntil = Date.now() + Math.max(1, Number.isFinite(retry) ? retry : 60) * 1000;
+                }
                 if (!response.ok) throw new Error(typeof result.message === 'string' ? result.message : 'Support Buddy is unavailable right now. Please try again later.');
                 addMessage(typeof result.message === 'string' ? result.message : 'I could not prepare a reply just now. Please try again.', 'buddy', result.sources);
             } catch (error) {
                 addMessage(error.message || 'Support Buddy is unavailable right now. Please try again later.', 'error');
             } finally {
                 typing.hidden = true;
-                input.disabled = false;
-                sendButton.disabled = false;
-                input.focus();
+                var delay = Math.max(0, limitedUntil - Date.now());
+                if (delay > 0) {
+                    window.setTimeout(function () { input.disabled = false; sendButton.disabled = false; }, delay);
+                } else {
+                    input.disabled = false;
+                    sendButton.disabled = false;
+                    input.focus();
+                }
             }
         });
     });

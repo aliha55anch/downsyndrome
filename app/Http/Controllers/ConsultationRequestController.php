@@ -104,10 +104,12 @@ class ConsultationRequestController extends Controller
                 return redirect()->away($payment->checkout_url);
             }
 
-            $consultationRequest->update(['payment_status' => ConsultationRequest::PAYMENT_FAILED]);
+            if ($payment->status === PaymentTransaction::PAID) {
+                return redirect()->route('consultations.mine')->with('status', 'Your consultation payment was verified.');
+            }
 
             return redirect()->route('consultations.mine')->withErrors([
-                'payment' => 'We could not start secure card checkout. No payment was taken. You can try submitting the request again or contact support.',
+                'payment' => 'We could not start secure card checkout. Check the payment status before submitting another request or contact support.',
             ]);
         }
 

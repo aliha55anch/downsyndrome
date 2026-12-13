@@ -36,20 +36,24 @@ class SafepayWebhookController extends Controller
         $tracker = is_array($trackerValue) ? (string) ($trackerValue['token'] ?? '') : (string) ($trackerValue ?? '');
         if ($eventId === '' || strlen($eventId) > 120) return response('Missing event id', 400);
 
+        // Retry delivery metadata may change without changing the underlying event.
+        $eventPayload = $payload;
+        unset($eventPayload['delivery_attempts'], $eventPayload['next_attempt_at']);
+        $bodyHash = hash('sha256', json_encode($this->canonicalPayload($eventPayload), JSON_THROW_ON_ERROR));
         try {
             $event = PaymentWebhookEvent::firstOrCreate(['provider' => 'safepay', 'event_id' => $eventId], [
                 'event_type' => $eventType, 'provider_reference' => $tracker ?: null,
-                'body_sha256' => hash('sha256', $raw), 'processing_status' => 'received',
+                'body_sha256' => $bodyHash, 'processing_status' => 'received',
             ]);
         } catch (\Illuminate\Database\UniqueConstraintViolationException) {
             return response('Already received', 200);
         }
         if (! $event->wasRecentlyCreated) {
-            if (! hash_equals((string) $event->body_sha256, hash('sha256', $raw))) {
+            if (! hash_equals((string) $event->body_sha256, $bodyHash) && ! hash_equals((string) $event->body_sha256, hash('sha256', $raw))) {
                 Log::warning('Safepay reused an event id with a different payload.', ['event_id' => $eventId]);
                 return response('Event payload mismatch', 400);
             }
-            if ($event->processing_status !== 'received') return response('Already received', 200);
+            if (! in_array($event->processing_status, ['received', 'unmatched'], true)) return response('Already received', 200);
         }
 
         $notice = null;
@@ -57,7 +61,7 @@ class SafepayWebhookController extends Controller
         $paidConsultationRequest = null;
         $result = DB::transaction(function () use ($event, $eventType, $tracker, $payload, &$notice, &$changedAppointment, &$paidConsultationRequest): string {
             $event = PaymentWebhookEvent::whereKey($event->id)->lockForUpdate()->firstOrFail();
-            if ($event->processing_status !== 'received') return 'duplicate';
+            if (! in_array($event->processing_status, ['received', 'unmatched'], true)) return 'duplicate';
 
             if ($tracker === '') {
                 $event->update(['processing_status' => 'ignored', 'rejection_reason' => 'missing_tracker', 'processed_at' => now()]);
@@ -122,7 +126,9 @@ class SafepayWebhookController extends Controller
                 PaymentRefund::create([
                     'payment_transaction_id' => $payment->id, 'provider_event_id' => $event->event_id,
                     'provider_reference' => $tracker, 'amount_minor' => $refundAmount, 'currency' => $refundCurrency,
-                    'status' => 'succeeded', 'refunded_at' => data_get($payload, 'data.refunded_at') ?: now(),
+                    'status' => 'succeeded', 'refunded_at' => is_numeric(data_get($payload, 'data.refunded_at.seconds'))
+                        ? \Carbon\CarbonImmutable::createFromTimestampUTC((int) data_get($payload, 'data.refunded_at.seconds'))
+                        : (is_string(data_get($payload, 'data.refunded_at')) ? data_get($payload, 'data.refunded_at') : now()),
                 ]);
                 $totalRefunded = $alreadyRefunded + $refundAmount;
                 $payment->update(['status' => $totalRefunded >= $payment->amount_minor ? 'refunded' : 'partially_refunded']);
@@ -146,15 +152,17 @@ class SafepayWebhookController extends Controller
                     'gateway_fee_minor' => data_get($payload, 'data.fee') !== null ? (int) data_get($payload, 'data.fee') : $payment->gateway_fee_minor,
                     'gateway_net_minor' => data_get($payload, 'data.net') !== null ? (int) data_get($payload, 'data.net') : $payment->gateway_net_minor,
                 ]);
-                if ($appointment->status === Appointment::PENDING_PAYMENT && $appointment->holdExpiresAtUtc()?->greaterThan(\Carbon\CarbonImmutable::now('UTC'))) {
+                if ($appointment->status === Appointment::PENDING_PAYMENT && $appointment->startsAtUtc()->isFuture()
+                    && $appointment->holdExpiresAtUtc()?->greaterThan(\Carbon\CarbonImmutable::now('UTC'))) {
                     // The original slot lock remains active; the hold now represents a confirmed booking.
                     $appointment->update(['status' => Appointment::CONFIRMED, 'hold_expires_at' => null]);
                     $appointment->events()->create(['event_type' => 'payment_verified_and_appointment_confirmed', 'from_status' => Appointment::PENDING_PAYMENT, 'to_status' => Appointment::CONFIRMED, 'details' => ['payment_id' => $payment->id], 'created_at' => now()]);
                     $notice = 'payment_succeeded';
                 } else {
                     // Payment is genuine but the slot expired or booking ended; admin must reconcile it.
-                    $appointment->update(['status' => Appointment::PENDING_CONFIRMATION, 'slot_lock_key' => null, 'hold_expires_at' => null]);
-                    $appointment->events()->create(['event_type' => 'late_payment_requires_admin_review', 'from_status' => $appointment->status, 'to_status' => Appointment::PENDING_CONFIRMATION, 'details' => ['payment_id' => $payment->id], 'created_at' => now()]);
+                    $from = $appointment->status;
+                    $appointment->update(['status' => Appointment::PENDING_CONFIRMATION, 'slot_lock_key' => null, 'hold_expires_at' => null, 'meeting_link' => null]);
+                    $appointment->events()->create(['event_type' => 'late_payment_requires_admin_review', 'from_status' => $from, 'to_status' => Appointment::PENDING_CONFIRMATION, 'details' => ['payment_id' => $payment->id], 'created_at' => now()]);
                     $notice = 'payment_requires_review';
                 }
             } elseif (in_array($eventType, ['payment.failed', 'payment.cancelled'], true) && $payment->status === PaymentTransaction::PENDING) {
@@ -179,7 +187,7 @@ class SafepayWebhookController extends Controller
             }
             $event->update(['processing_status' => 'processed', 'processed_at' => now()]);
             return 'processed';
-        });
+        }, attempts: 3);
 
         if ($paidConsultationRequest) {
             $consultationEmails->dispatch($paidConsultationRequest->fresh(), 'consultation_payment_succeeded');
@@ -202,7 +210,16 @@ class SafepayWebhookController extends Controller
             }
             if (str_starts_with($notice, 'payment_refunded_')) $notifier->notify($changedAppointment, 'payment_refunded', 'Refund verified', 'Safepay confirmed a refund for appointment LS-APT-'.$changedAppointment->id.'.', true);
         }
-        return response($result === 'duplicate' ? 'Already received' : $result, 200);
+        return response($result === 'duplicate' ? 'Already received' : $result, $result === 'unmatched' ? 503 : 200);
+    }
+
+    private function canonicalPayload(array $payload): array
+    {
+        if (! array_is_list($payload)) ksort($payload);
+        foreach ($payload as $key => $value) {
+            if (is_array($value)) $payload[$key] = $this->canonicalPayload($value);
+        }
+        return $payload;
     }
 }
 

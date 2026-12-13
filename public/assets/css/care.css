@@ -412,14 +412,6 @@ body.care-page {
   line-height: 1.3;
 }
 
-.care-kicker::before {
-  width: 14px;
-  height: 10px;
-  flex: 0 0 14px;
-  border-radius: 0;
-  background: var(--step-mark) no-repeat center / contain;
-  content: "";
-}
 
 .care-btn {
   display: inline-flex;

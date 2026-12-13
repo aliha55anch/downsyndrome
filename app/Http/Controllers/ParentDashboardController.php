@@ -12,6 +12,7 @@ class ParentDashboardController extends Controller
 {
     public function __invoke(Request $request): RedirectResponse|View
     {
+        app(\App\Services\AppointmentBookingService::class)->expireOverdue(patientId: $request->user()->id);
         if ($request->boolean('later')) {
             $request->session()->put('profile_deferred', true);
         }
@@ -34,7 +35,7 @@ class ParentDashboardController extends Controller
             : 0;
         $appointmentHistory = Appointment::with(['doctorProfile.user', 'payments'])
             ->where('patient_user_id', $user->id)
-            ->whereNotIn('status', Appointment::BLOCKING_STATUSES)
+            ->whereNotIn('status', [Appointment::PENDING_PAYMENT, Appointment::PENDING_CONFIRMATION, Appointment::PENDING_CANCELLATION])
             ->where(function ($query): void {
                 $query->where('starts_at', '<', now('UTC'))
                     ->orWhereIn('status', [Appointment::CANCELLED, Appointment::EXPIRED]);
@@ -42,7 +43,7 @@ class ParentDashboardController extends Controller
             ->orderByDesc('starts_at')->limit(5)->get();
         $upcomingAppointments = Appointment::with(['doctorProfile.user', 'payments'])
             ->where('patient_user_id', $user->id)
-            ->whereIn('status', [Appointment::PENDING_PAYMENT, Appointment::PENDING_CONFIRMATION, Appointment::CONFIRMED, Appointment::RESCHEDULED])
+            ->whereIn('status', [Appointment::PENDING_PAYMENT, Appointment::PENDING_CONFIRMATION, Appointment::PENDING_CANCELLATION, Appointment::CONFIRMED, Appointment::RESCHEDULED])
             ->where('starts_at', '>=', now('UTC'))
             ->orderBy('starts_at')->limit(3)->get();
         $unreadNotifications = $user->unreadNotifications()->count();

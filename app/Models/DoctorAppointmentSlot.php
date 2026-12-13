@@ -45,7 +45,7 @@ class DoctorAppointmentSlot extends Model
     /** SQL fragment for "seats still free", usable in WHERE clauses on this table. */
     public static function seatsLeftSql(): string
     {
-        return "(doctor_appointment_slots.seats - (select count(*) from appointments where appointments.doctor_appointment_slot_id = doctor_appointment_slots.id and (appointments.status in ('pending_confirmation','pending_cancellation','confirmed','rescheduled') or (appointments.status = 'pending_payment' and appointments.hold_expires_at > ?))))";
+        return "(doctor_appointment_slots.seats - (select count(*) from appointments where appointments.doctor_appointment_slot_id = doctor_appointment_slots.id and (appointments.status in ('pending_cancellation','confirmed','rescheduled') or (appointments.status = 'pending_confirmation' and appointments.slot_lock_key is not null) or (appointments.status = 'pending_payment' and appointments.hold_expires_at > ?))) - (select count(*) from appointment_slot_holds where appointment_slot_holds.doctor_appointment_slot_id = doctor_appointment_slots.id and appointment_slot_holds.status = 'held' and appointment_slot_holds.expires_at > ?))";
     }
 
     public function localStartsAt(): CarbonImmutable { return CarbonImmutable::parse($this->getRawOriginal('starts_at'), 'UTC')->setTimezone($this->timezone); }

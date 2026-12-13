@@ -42,7 +42,9 @@ class AppointmentAvailabilityService
                     $start = CarbonImmutable::parse($slot->getRawOriginal('starts_at'), 'UTC')->setTimezone($timezone);
                     $end = CarbonImmutable::parse($slot->getRawOriginal('ends_at'), 'UTC')->setTimezone($timezone);
                     $seatsLeft = $slot->seatsLeft($ignoreAppointmentId, $ignoreHoldId);
-                    if ($start->lessThanOrEqualTo(CarbonImmutable::now($timezone)) || $seatsLeft < 1) return null;
+                    if ($profile->unavailablePeriods()->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists()) return null;
+                    if ($start->lessThanOrEqualTo(CarbonImmutable::now($timezone)) || $seatsLeft < 1
+                        || (int) $start->diffInMinutes($end) !== (int) $option->duration_minutes) return null;
                     return [
                         'seats_left' => $seatsLeft, 'seats_total' => (int) $slot->seats,
                         'value' => $start->format('Y-m-d\\TH:i'), 'label' => $start->format('g:i A'),
@@ -51,7 +53,7 @@ class AppointmentAvailabilityService
                     ];
                 })->filter()->sortBy(fn (array $slot) => $slot['starts_at']->timestamp)->values();
         }
-        if (! $profile->hasPublishedAvailability()) return collect();
+        if ($profile->availability_published_at === null) return collect();
         $nowUtc = CarbonImmutable::now('UTC');
         $slots = collect();
         foreach ($this->schedule->intervalsForDate($profile, $localDate) as $interval) {
@@ -87,13 +89,7 @@ class AppointmentAvailabilityService
             ->when($ignoreAppointmentId, fn ($query) => $query->where('id', '!=', $ignoreAppointmentId))
             ->where('starts_at', '<', $end->utc())
             ->where('ends_at', '>', $start->utc())
-            ->where(function ($query): void {
-                $query->whereIn('status', [Appointment::PENDING_CONFIRMATION, Appointment::PENDING_CANCELLATION, Appointment::CONFIRMED, Appointment::RESCHEDULED])
-                    ->orWhere(function ($pending): void {
-                        $pending->where('status', Appointment::PENDING_PAYMENT)
-                            ->where('hold_expires_at', '>', now('UTC'));
-                    });
-            })->exists();
+            ->holdingSeat()->exists();
         if ($appointmentBlocks) return true;
 
         return AppointmentSlotHold::query()->where('doctor_profile_id', $profile->id)

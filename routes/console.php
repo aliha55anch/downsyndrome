@@ -28,7 +28,7 @@ Artisan::command('appointments:send-reminders', function (): void {
     $dispatcher = app(AppointmentEmailDispatcher::class);
     $appointments = Appointment::with(['patient', 'doctorProfile.user', 'payments'])
         ->whereIn('status', [Appointment::CONFIRMED, Appointment::RESCHEDULED])
-        ->where('starts_at', '>', now('UTC'))->where('starts_at', '<=', now('UTC')->addHours(25))->get();
+        ->where('starts_at', '>', now('UTC'))->where('starts_at', '<=', now('UTC')->addHours(25))->lazyById(100);
     foreach ($appointments as $appointment) {
         $minutes = now('UTC')->diffInMinutes($appointment->startsAtUtc(), false);
         $column = $minutes <= 90 ? 'reminder_1h_sent_at' : ($minutes <= 1440 ? 'reminder_24h_sent_at' : null);

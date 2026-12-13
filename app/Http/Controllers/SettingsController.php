@@ -34,6 +34,8 @@ class SettingsController extends Controller
         abort_unless($request->hasValidSignature(), 403);
         $user = User::findOrFail($id);
         abort_unless($user->email_change_token_expires_at?->isFuture() && Hash::check($token, $user->email_change_token_hash ?? ''), 403);
+        // The target address may have been registered since the link was issued.
+        validator(['email' => $user->pending_email], ['email' => ['required', 'email', 'unique:users,email,'.$user->id]])->validate();
         $user->forceFill(['email' => $user->pending_email, 'pending_email' => null, 'email_change_token_hash' => null, 'email_change_token_expires_at' => null, 'email_verified_at' => now()])->save();
         return redirect()->route('login')->with('status', 'Email updated. Please log in with your new email.');
     }
@@ -49,6 +51,14 @@ class SettingsController extends Controller
         return back()->with('status', 'A deletion confirmation link was sent to your email.');
     }
 
+    public function deletionConfirmation(Request $request, int $id, string $token): View
+    {
+        abort_unless($request->hasValidSignature(), 403);
+        $user = User::findOrFail($id);
+        abort_unless($user->deletion_token_expires_at?->isFuture() && Hash::check($token, $user->deletion_token_hash ?? ''), 403);
+        return view('auth.confirm-deletion', ['confirmationUrl' => $request->fullUrl()]);
+    }
+
     public function confirmDeletion(Request $request, int $id, string $token): RedirectResponse
     {
         abort_unless($request->hasValidSignature(), 403);
@@ -58,7 +68,14 @@ class SettingsController extends Controller
         if ($user->patientAppointments()->exists() || $user->sentAppointmentPayments()->exists()) {
             return redirect('/')->withErrors(['account' => 'This account has appointment or payment history that must be retained. Contact an administrator for account privacy options.']);
         }
-        if (Auth::id() === $user->id) Auth::logout();
+        if ($user->doctorProfile()->exists() || $user->doctorVerificationEvents()->exists() || $user->reviewedDoctorProfiles()->exists() || $user->reviewedDoctorDocuments()->exists()) {
+            return redirect('/')->withErrors(['account' => 'Doctor and verification records must be retained. Contact an administrator.']);
+        }
+        if (Auth::id() === $user->id) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
         $user->delete();
         return redirect()->route('login')->with('status', 'Your account was permanently deleted.');
     }

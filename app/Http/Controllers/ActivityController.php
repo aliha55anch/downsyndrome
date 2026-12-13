@@ -144,8 +144,13 @@ class ActivityController extends Controller
      */
     public function lessonPage(Activity $activity, ActivityLesson $lesson, bool $preview = false): View
     {
-        $this->loadActivity($activity);
         abort_unless(($preview || $activity->isPublished()) && $lesson->activity_id === $activity->id, 404);
+        // Only load outline/progress metadata for other sections, not every lesson's media/content.
+        $columns = ['id', 'activity_id', 'lesson_id', 'title', 'content_type', 'position'];
+        $activity->load([
+            'sections' => fn ($q) => $q->whereNull('lesson_id')->select($columns),
+            'lessons.sections' => fn ($q) => $q->select($columns),
+        ]);
         $lesson = $activity->lessons->firstWhere('id', $lesson->id);
 
         $sections = $lesson->sections->values();
@@ -165,6 +170,7 @@ class ActivityController extends Controller
         }
         $number = max(1, min(max(1, $total), $number));
         $section = $sections->get($number - 1);
+        if ($section) $section = $lesson->sections()->whereKey($section->id)->firstOrFail();
 
         if ($enrollment) {
             $enrollment->forceFill([

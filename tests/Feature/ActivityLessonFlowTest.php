@@ -58,6 +58,28 @@ class ActivityLessonFlowTest extends TestCase
         return $user;
     }
 
+    public function test_reader_has_titled_outline_without_duplicate_decorative_heading_and_only_loads_current_content(): void
+    {
+        $response = $this->get(route('activities.lessons.show', [$this->activity, $this->first, 'section' => 2]));
+        $response->assertOk()->assertSee('id="lesson-outline"', false)
+            ->assertSee('aria-controls="lesson-outline"', false)->assertSee('Hide outline')
+            ->assertSee('Point and say')->assertSee('Body of Point and say')
+            ->assertDontSee('Body of Look around')->assertDontSee('activity-section-bar')
+            ->assertSee('lesson-reader.js')->assertSee('aria-current="step"', false);
+        foreach ($response->viewData('sections') as $outlineSection) {
+            $this->assertArrayNotHasKey('content', $outlineSection->getAttributes());
+        }
+        $this->assertNotEmpty($response->viewData('section')->content);
+    }
+
+    public function test_reader_video_uses_responsive_frame_and_allows_youtube_progress_api(): void
+    {
+        $this->first->sections()->first()->update(['content_type' => 'youtube', 'content' => ['url' => 'https://www.youtube.com/embed/example']]);
+        $response = $this->get(route('activities.lessons.show', [$this->activity, $this->first]));
+        $response->assertOk()->assertSee('class="video-frame"', false)->assertSee('enablejsapi=1');
+        $this->assertStringContainsString('https://www.youtube.com https://s.ytimg.com', $response->headers->get('Content-Security-Policy'));
+    }
+
     public function test_activity_page_lists_lessons_without_dumping_every_section(): void
     {
         $this->get(route('activities.show', $this->activity))->assertOk()

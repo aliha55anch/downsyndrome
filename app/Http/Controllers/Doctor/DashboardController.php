@@ -17,6 +17,7 @@ class DashboardController extends Controller
             'currentDocuments' => fn ($query) => $query->orderBy('document_type'),
             'history.actor',
         ])->firstOrFail();
+        app(\App\Services\AppointmentBookingService::class)->expireOverdue(doctorProfileId: $profile->id);
 
         $missingRequirements = $profile->missingRequirements();
         $profileComplete = collect(DoctorProfile::REQUIRED_PROFILE_FIELDS)->keys()

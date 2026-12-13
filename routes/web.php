@@ -65,7 +65,6 @@ Route::get('/api/health', function () {
 }); 
 
 Route::post('/support-chatbot/message', SupportChatbotController::class)
-    ->middleware('throttle:6,1')
     ->name('chatbot.message');
 
 Route::get('/api/session', function () {
@@ -237,7 +236,7 @@ Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 've
 Route::get('/settings/email/verify/{id}/{token}', [SettingsController::class, 'verifyEmail'])
     ->middleware(['signed', 'throttle:6,1'])
     ->name('settings.email.verify');
-Route::get('/settings/delete/{id}/{token}', [SettingsController::class, 'confirmDeletion'])
+Route::get('/settings/delete/{id}/{token}', [SettingsController::class, 'deletionConfirmation'])
     ->middleware(['signed', 'throttle:6,1'])
     ->name('settings.delete.confirm');
 
@@ -386,3 +385,5 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
         Route::put('/users/{user}/permissions', [UserManagementController::class, 'updatePermissions'])->name('users.permissions');
     });
 });
+
+Route::post('/settings/delete/{id}/{token}', [SettingsController::class, 'confirmDeletion'])->middleware('throttle:6,1')->name('settings.delete.execute');

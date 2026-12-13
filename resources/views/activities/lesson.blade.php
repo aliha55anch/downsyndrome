@@ -5,18 +5,18 @@
 @section('content')
 @php
     $overviewUrl = $isPreview ? route('admin.activities.preview', $activity) : route('activities.show', array_merge([$activity], $selectedChild ? ['child_id' => $selectedChild->id] : []));
-    $sectionUrl = fn (int $number) => $lessonUrl($lesson, ['section' => $number]);
+    $sectionUrl = fn (int $number) => $lessonUrl($lesson, ['section' => $number]).'#lesson-content';
     $prev = null;
     $next = null;
     if ($sectionNumber > 1) {
         $prev = [$sectionUrl($sectionNumber - 1), 'Previous'];
     } elseif ($previousLesson) {
-        $prev = [$lessonUrl($previousLesson, ['section' => 'last']), 'Previous lesson'];
+        $prev = [$lessonUrl($previousLesson, ['section' => 'last']).'#lesson-content', 'Previous lesson'];
     }
     if ($sectionNumber < $sectionTotal) {
         $next = [$sectionUrl($sectionNumber + 1), 'Next'];
     } elseif ($nextLesson) {
-        $next = [$lessonUrl($nextLesson, ['section' => 1]), 'Next lesson'];
+        $next = [$lessonUrl($nextLesson, ['section' => 1]).'#lesson-content', 'Next lesson'];
     } else {
         $next = [$overviewUrl, 'Finish'];
     }
@@ -57,27 +57,25 @@
             <a class="btn btn-outline" href="{{ $overviewUrl }}"><span aria-hidden="true">←</span> Back to all lessons</a>
         </section>
     @else
-        <div class="ap-position" aria-label="Your position in this lesson">
-            <div class="ap-position-top">
-                <strong>Section {{ $sectionNumber }} of {{ $sectionTotal }}</strong>
-                @if ($isTracking)<span class="ap-status ap-status--{{ $lessonStatus }}">{{ $lessonStatus === 'completed' ? 'Lesson completed' : 'Tracking '.$selectedChild->name }}</span>@endif
-            </div>
-            <div class="progress-track ap-position-track" role="progressbar" aria-label="Lesson sections viewed" aria-valuemin="1" aria-valuemax="{{ $sectionTotal }}" aria-valuenow="{{ $sectionNumber }}"><span style="width:{{ round(($sectionNumber / $sectionTotal) * 100) }}%"></span></div>
-            @if ($sectionTotal > 1)
-                <nav class="ap-steps" aria-label="Sections in this lesson">
-                    <ol>
-                        @foreach ($sections as $item)
-                            @php($done = $isTracking && ($sectionStates->get($item->id)?->status ?? '') === 'completed')
-                            <li>
-                                <a href="{{ $sectionUrl($loop->iteration) }}" class="{{ $loop->iteration === $sectionNumber ? 'is-current' : '' }} {{ $done ? 'is-done' : '' }}" @if ($loop->iteration === $sectionNumber) aria-current="step" @endif title="{{ $item->title ?: 'Section '.$loop->iteration }}" aria-label="Section {{ $loop->iteration }}{{ $item->title ? ': '.$item->title : '' }}{{ $done ? ' (completed)' : '' }}">{{ $loop->iteration }}</a>
-                            </li>
-                        @endforeach
-                    </ol>
-                </nav>
-            @endif
+        <div class="lesson-reader-toolbar">
+            <strong>Section {{ $sectionNumber }} of {{ $sectionTotal }}</strong>
+            @if ($isTracking)<span class="ap-status ap-status--{{ $lessonStatus }}">{{ $lessonStatus === 'completed' ? 'Lesson completed' : 'Tracking '.$selectedChild->name }}</span>@endif
+            <button type="button" class="btn btn-outline btn-small" data-outline-toggle aria-controls="lesson-outline" aria-expanded="true" hidden>Hide outline</button>
         </div>
-
-        @include('activities._section', ['section' => $section])
+        <div class="lesson-reader" data-lesson-reader data-reading-key="{{ auth()->id() ?? 'guest' }}:{{ $selectedChild?->id ?? 0 }}:{{ $lesson->id }}:{{ $section->id }}:{{ $section->updated_at?->timestamp }}">
+            <nav id="lesson-outline" class="lesson-outline" aria-label="Sections in this lesson">
+                <ol>
+                    @foreach ($sections as $item)
+                        @php($done = $isTracking && ($sectionStates->get($item->id)?->status ?? '') === 'completed')
+                        <li><a href="{{ $sectionUrl($loop->iteration) }}" @if ($loop->iteration === $sectionNumber) aria-current="step" @endif>
+                            <span>{{ $loop->iteration }}.</span>
+                            <span>{{ $item->title ?: 'Section '.$loop->iteration }}@if ($done)<small>Completed</small>@endif</span>
+                        </a></li>
+                    @endforeach
+                </ol>
+            </nav>
+            <div id="lesson-content" class="lesson-reader-content" tabindex="-1">
+                @include('activities._section', ['section' => $section, 'readerMode' => true])
 
         @include('activities._pager', ['current' => $sectionNumber, 'total' => $sectionTotal, 'prev' => $prev, 'next' => $next])
 
@@ -97,6 +95,8 @@
             </div>
         @endif
 
+            </div>
+        </div>
         <p class="ap-back"><a href="{{ $overviewUrl }}"><span aria-hidden="true">←</span> Back to all lessons</a></p>
     @endif
 </div>
@@ -106,5 +106,6 @@
 @endif
 @push('scripts')
     @include('activities._scripts')
+    <script src="{{ asset('assets/js/lesson-reader.js') }}" defer></script>
 @endpush
 @endsection
