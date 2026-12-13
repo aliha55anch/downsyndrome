@@ -86,8 +86,16 @@ class SafepayWebhookController extends Controller
             $appointment = $payment->payable;
             if ($appointment instanceof ConsultationRequest) {
                 if ($eventType === 'payment.refunded') {
-                    $event->update(['processing_status' => 'unsupported', 'rejection_reason' => 'consultation_refunds_not_configured', 'processed_at' => now()]);
-                    return 'unsupported';
+                    $refund = $this->recordRefund($payment, $event, $payload, $tracker);
+                    if ($refund === null) return 'rejected';
+                    $appointment = ConsultationRequest::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+                    $changes = ['payment_status' => $payment->status];
+                    if ($payment->status === 'refunded' && $appointment->status !== ConsultationRequest::STATUS_COMPLETED) {
+                        $changes['status'] = ConsultationRequest::STATUS_CANCELLED;
+                    }
+                    $appointment->update($changes);
+                    $event->update(['processing_status' => 'processed', 'processed_at' => now()]);
+                    return 'processed';
                 }
 
                 if ($success && ! in_array($payment->status, [PaymentTransaction::PAID, 'partially_refunded', 'refunded'], true)) {
@@ -113,25 +121,9 @@ class SafepayWebhookController extends Controller
             $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             $changedAppointment = $appointment;
             if ($eventType === 'payment.refunded') {
-                $refundAmountValue = data_get($payload, 'data.refund_amount');
-                $refundAmountIsMinorInteger = is_int($refundAmountValue) || (is_string($refundAmountValue) && ctype_digit($refundAmountValue));
-                $refundAmount = $refundAmountIsMinorInteger ? (int) $refundAmountValue : 0;
-                $refundCurrency = strtoupper((string) data_get($payload, 'data.currency', ''));
-                $alreadyRefunded = (int) PaymentRefund::where('payment_transaction_id', $payment->id)->where('status', 'succeeded')->sum('amount_minor');
-                if ($payment->paid_at === null || ! $refundAmountIsMinorInteger || $refundAmount < 1
-                    || $refundCurrency !== strtoupper($payment->currency) || $alreadyRefunded + $refundAmount > $payment->amount_minor) {
-                    $event->update(['processing_status' => 'rejected', 'rejection_reason' => 'invalid_refund_amount_or_currency', 'processed_at' => now()]);
-                    return 'rejected';
-                }
-                PaymentRefund::create([
-                    'payment_transaction_id' => $payment->id, 'provider_event_id' => $event->event_id,
-                    'provider_reference' => $tracker, 'amount_minor' => $refundAmount, 'currency' => $refundCurrency,
-                    'status' => 'succeeded', 'refunded_at' => is_numeric(data_get($payload, 'data.refunded_at.seconds'))
-                        ? \Carbon\CarbonImmutable::createFromTimestampUTC((int) data_get($payload, 'data.refunded_at.seconds'))
-                        : (is_string(data_get($payload, 'data.refunded_at')) ? data_get($payload, 'data.refunded_at') : now()),
-                ]);
-                $totalRefunded = $alreadyRefunded + $refundAmount;
-                $payment->update(['status' => $totalRefunded >= $payment->amount_minor ? 'refunded' : 'partially_refunded']);
+                $refund = $this->recordRefund($payment, $event, $payload, $tracker);
+                if ($refund === null) return 'rejected';
+                [$refundAmount, $totalRefunded] = $refund;
                 $refundCase = AppointmentRefundCase::where('payment_transaction_id', $payment->id)
                     ->where('status', AppointmentRefundCase::PROCESSING)->lockForUpdate()->first();
                 if ($refundCase && ($totalRefunded - $refundCase->amount_previously_refunded_minor) >= $refundCase->amount_minor) {
@@ -211,6 +203,31 @@ class SafepayWebhookController extends Controller
             if (str_starts_with($notice, 'payment_refunded_')) $notifier->notify($changedAppointment, 'payment_refunded', 'Refund verified', 'Safepay confirmed a refund for appointment LS-APT-'.$changedAppointment->id.'.', true);
         }
         return response($result === 'duplicate' ? 'Already received' : $result, $result === 'unmatched' ? 503 : 200);
+    }
+
+    /** Shared verified refund accounting, called while the payment row is locked. */
+    private function recordRefund(PaymentTransaction $payment, PaymentWebhookEvent $event, array $payload, string $tracker): ?array
+    {
+        $refundAmountValue = data_get($payload, 'data.refund_amount');
+        $refundAmountIsMinorInteger = is_int($refundAmountValue) || (is_string($refundAmountValue) && ctype_digit($refundAmountValue));
+        $refundAmount = $refundAmountIsMinorInteger ? (int) $refundAmountValue : 0;
+        $refundCurrency = strtoupper((string) data_get($payload, 'data.currency', ''));
+        $alreadyRefunded = (int) PaymentRefund::where('payment_transaction_id', $payment->id)->where('status', 'succeeded')->sum('amount_minor');
+        if ($payment->paid_at === null || ! $refundAmountIsMinorInteger || $refundAmount < 1
+            || $refundCurrency !== strtoupper($payment->currency) || $alreadyRefunded + $refundAmount > $payment->amount_minor) {
+            $event->update(['processing_status' => 'rejected', 'rejection_reason' => 'invalid_refund_amount_or_currency', 'processed_at' => now()]);
+            return null;
+        }
+        PaymentRefund::create([
+            'payment_transaction_id' => $payment->id, 'provider_event_id' => $event->event_id,
+            'provider_reference' => $tracker, 'amount_minor' => $refundAmount, 'currency' => $refundCurrency,
+            'status' => 'succeeded', 'refunded_at' => is_numeric(data_get($payload, 'data.refunded_at.seconds'))
+                ? \Carbon\CarbonImmutable::createFromTimestampUTC((int) data_get($payload, 'data.refunded_at.seconds'))
+                : (is_string(data_get($payload, 'data.refunded_at')) ? data_get($payload, 'data.refunded_at') : now()),
+        ]);
+        $totalRefunded = $alreadyRefunded + $refundAmount;
+        $payment->update(['status' => $totalRefunded >= $payment->amount_minor ? 'refunded' : 'partially_refunded']);
+        return [$refundAmount, $totalRefunded];
     }
 
     private function canonicalPayload(array $payload): array

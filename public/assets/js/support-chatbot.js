@@ -78,10 +78,13 @@
             typing.hidden = false;
             messages.scrollTop = messages.scrollHeight;
 
+            var controller = new AbortController();
+            var timeout = window.setTimeout(function () { controller.abort(); }, 35000);
             try {
                 var token = document.querySelector('meta[name="csrf-token"]');
                 var response = await fetch(root.dataset.endpoint, {
                     method: 'POST',
+                    signal: controller.signal,
                     credentials: 'same-origin',
                     headers: {
                         'Accept': 'application/json',
@@ -98,8 +101,9 @@
                 if (!response.ok) throw new Error(typeof result.message === 'string' ? result.message : 'Support Buddy is unavailable right now. Please try again later.');
                 addMessage(typeof result.message === 'string' ? result.message : 'I could not prepare a reply just now. Please try again.', 'buddy', result.sources);
             } catch (error) {
-                addMessage(error.message || 'Support Buddy is unavailable right now. Please try again later.', 'error');
+                addMessage((error.name === 'AbortError' ? 'The request timed out. Please try again shortly.' : error.message) || 'Support Buddy is unavailable right now. Please try again later.', 'error');
             } finally {
+                window.clearTimeout(timeout);
                 typing.hidden = true;
                 var delay = Math.max(0, limitedUntil - Date.now());
                 if (delay > 0) {

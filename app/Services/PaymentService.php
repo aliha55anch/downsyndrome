@@ -50,6 +50,23 @@ class PaymentService
 
     public function startSafepayCheckout(PaymentTransaction $payment, string $returnUrl, string $cancelUrl): PaymentTransaction
     {
+        // Serialize provider initialization without holding a database transaction
+        // across network calls. All web nodes must share the configured cache.
+        $lock = \Illuminate\Support\Facades\Cache::lock('payment:checkout:'.$payment->id, 45);
+        if (! $lock->get()) return $payment->fresh();
+        try {
+            $payment = $payment->fresh();
+            if ($payment->status !== PaymentTransaction::PENDING || $payment->provider_reference || $payment->checkout_url) {
+                return $payment;
+            }
+            return $this->initializeSafepayCheckout($payment, $returnUrl, $cancelUrl);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function initializeSafepayCheckout(PaymentTransaction $payment, string $returnUrl, string $cancelUrl): PaymentTransaction
+    {
         $payment->loadMissing('payable');
         $reference = 'LS-'.$payment->id.'-'.Str::upper(Str::random(10));
 

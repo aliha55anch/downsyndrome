@@ -54,6 +54,7 @@ class ConsultationRequestController extends Controller
                 ConsultationRequest::PAYMENT_PAID,
                 ConsultationRequest::PAYMENT_FAILED,
                 ConsultationRequest::PAYMENT_NOT_REQUIRED,
+                'partially_refunded', 'refunded',
             ])],
             'admin_notes' => ['nullable', 'string', 'max:2000'],
         ]);
@@ -64,6 +65,7 @@ class ConsultationRequestController extends Controller
                 throw \Illuminate\Validation\ValidationException::withMessages(['payment_status' => 'Card payment status is updated only by verified Safepay notifications.']);
             }
             if ($locked->payment_method === 'card' && in_array($data['status'], [ConsultationRequest::STATUS_APPROVED, ConsultationRequest::STATUS_COMPLETED], true)
+                && $data['status'] !== $locked->status
                 && $locked->payment_status !== ConsultationRequest::PAYMENT_PAID) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'Wait for verified payment before approving this paid consultation.']);
             }

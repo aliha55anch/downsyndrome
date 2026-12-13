@@ -443,7 +443,8 @@ class AppointmentBookingService
             ->when($appointmentId, fn ($q) => $q->whereKey($appointmentId))
             ->when($doctorProfileId, fn ($q) => $q->where('doctor_profile_id', $doctorProfileId))
             ->when($patientId, fn ($q) => $q->where('patient_user_id', $patientId))
-            ->orderBy('id')->pluck('id')->each(function (int $id) use (&$expired): void {
+            ->select('id')->lazyById(100)->each(function (Appointment $candidate) use (&$expired): void {
+                $id = $candidate->id;
                 DB::transaction(function () use ($id, &$expired): void {
                     PaymentTransaction::where('payable_type', (new Appointment())->getMorphClass())->where('payable_id', $id)->lockForUpdate()->get();
                     $appointment = Appointment::whereKey($id)->lockForUpdate()->first();

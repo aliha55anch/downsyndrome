@@ -41,7 +41,7 @@
 
             <label for="payment_status">Payment status</label>
             <select id="payment_status" name="payment_status" required>
-                @foreach(['pending','paid','failed','not_required'] as $s)
+                @foreach(['pending','paid','failed','not_required','partially_refunded','refunded'] as $s)
                     <option value="{{ $s }}" @selected(old('payment_status', $requestItem->payment_status)===$s)>{{ ucwords(str_replace('_', ' ', $s)) }}</option>
                 @endforeach
             </select>

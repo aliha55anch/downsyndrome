@@ -11,8 +11,11 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
+            'busy_timeout' => 10000,
+            'journal_mode' => 'WAL',
+            // Acquire the write reservation before transactional reads, avoiding
+            // deferred read-to-write upgrade races (Laravel on PHP 8.4+).
+            'transaction_mode' => 'IMMEDIATE',
             'synchronous' => null,
         ],
         'mysql' => [

@@ -54,6 +54,7 @@
 
         <form method="POST" action="{{ route('consultations.store', $profile) }}" class="pc-filters consult-request-form">
             @csrf
+            <input type="hidden" name="submission_key" value="{{ old('submission_key', (string) \Illuminate\Support\Str::uuid()) }}">
             <div class="pc-filters__grid">
                 <div class="pc-field">
                     <label for="consultation_type">Consultation type</label>

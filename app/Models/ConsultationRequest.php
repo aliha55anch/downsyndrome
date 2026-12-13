@@ -19,6 +19,7 @@ class ConsultationRequest extends Model
     public const PAYMENT_NOT_REQUIRED = 'not_required';
 
     protected $fillable = [
+        'submission_key',
         'doctor_profile_id',
         'patient_user_id',
         'consultation_type',

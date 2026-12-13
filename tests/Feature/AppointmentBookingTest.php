@@ -49,6 +49,60 @@ class AppointmentBookingTest extends TestCase
         ]);
     }
 
+    public function test_consultation_submission_is_idempotent_and_failure_return_is_accurate(): void
+    {
+        Http::preventStrayRequests();
+        config(['services.safepay.api_key' => 'test', 'services.safepay.secret_key' => 'test', 'services.safepay.webhook_secret' => 'test']);
+        Http::fakeSequence()->push(['data' => ['tracker' => ['token' => 'track_unique']]])->push(['data' => 'test-token']);
+        $this->profile->update(['consultation_fee' => 2500]);
+        $payload = ['submission_key' => (string) Str::uuid(), 'consultation_type' => 'online', 'payment_choice' => 'pay_now', 'request_date' => now()->addDay()->toDateString()];
+        $this->actingAs($this->patient)->post(route('consultations.store', $this->profile), $payload)->assertRedirect();
+        $this->post(route('consultations.store', $this->profile), $payload)->assertRedirect(route('consultations.mine'));
+        $this->assertDatabaseCount('consultation_requests', 1);
+        $this->assertDatabaseCount('payment_transactions', 1);
+        Http::assertSentCount(2);
+        $consultation = ConsultationRequest::firstOrFail();
+        $payment = $consultation->payments()->firstOrFail();
+        app(PaymentService::class)->startSafepayCheckout($payment, url('/return'), url('/cancel'));
+        Http::assertSentCount(2);
+        $consultation->update(['payment_status' => ConsultationRequest::PAYMENT_FAILED]);
+        $this->get(route('consultations.payment.return', $consultation))->assertSessionHas('status', 'Your payment was not completed. Check the request details or contact support.');
+    }
+
+    public function test_missing_consultation_key_creates_no_request_or_payment(): void
+    {
+        Http::fake();
+        $this->actingAs($this->patient)->post(route('consultations.store', $this->profile), ['consultation_type' => 'online', 'payment_choice' => 'pay_now', 'request_date' => now()->addDay()->toDateString()])->assertSessionHasErrors('submission_key');
+        $this->assertDatabaseCount('consultation_requests', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_consultation_refunds_are_verified_bounded_idempotent_and_synchronized(): void
+    {
+        config(['services.safepay.webhook_secret' => 'refund-test']);
+        $consultation = ConsultationRequest::create(['doctor_profile_id' => $this->profile->id, 'patient_user_id' => $this->patient->id, 'consultation_type' => 'online', 'consultation_fee' => 2500, 'payment_method' => 'card', 'payment_status' => 'paid', 'request_date' => now()->addDay(), 'status' => 'approved']);
+        $payment = $consultation->payments()->create(['payer_user_id' => $this->patient->id, 'provider' => 'safepay', 'status' => 'paid', 'paid_at' => now(), 'amount_minor' => 250000, 'currency' => 'PKR', 'provider_reference' => 'track_refund_consult', 'idempotency_key' => (string) Str::uuid()]);
+        $send = function ($id, $amount) {
+            $body = json_encode(['token' => $id, 'type' => 'payment.refunded', 'data' => ['tracker' => 'track_refund_consult', 'refund_amount' => $amount, 'currency' => 'PKR']]);
+            return $this->call('POST', route('webhooks.safepay'), [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SFPY_SIGNATURE' => hash_hmac('sha512', $body, 'refund-test')], $body);
+        };
+        $send('refund-one', 10000)->assertOk();
+        $this->assertSame('partially_refunded', $consultation->fresh()->payment_status);
+        $this->actingAs($this->makeUser('refund-admin', User::ROLE_ADMIN))
+            ->patch(route('admin.consultations.update', $consultation), ['status' => 'approved', 'payment_status' => 'partially_refunded', 'admin_notes' => 'Refund reviewed.'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('Refund reviewed.', $consultation->fresh()->admin_notes);
+        $send('refund-one', 10000)->assertOk();
+        $this->assertDatabaseCount('payment_refunds', 1);
+        $send('refund-too-much', 250000)->assertOk()->assertSee('rejected');
+        $this->assertDatabaseCount('payment_refunds', 1);
+        $send('refund-rest', 240000)->assertOk();
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertSame('refunded', $consultation->fresh()->payment_status);
+        $this->assertSame('cancelled', $consultation->fresh()->status);
+        $this->actingAs($this->patient)->get(route('consultations.payment.return', $consultation))->assertSessionHas('status', 'Safepay verified a full refund for this consultation.');
+    }
+
     public function test_free_booking_uses_module_seven_schedule_and_patient_ownership(): void
     {
         $start = CarbonImmutable::now('Asia/Karachi')->addDays(3)->setTime(10, 0);
@@ -312,6 +366,7 @@ class AppointmentBookingTest extends TestCase
         $this->profile->forceFill(['consultation_fee' => 2500])->save();
 
         $this->actingAs($this->patient)->post(route('consultations.store', $this->profile), [
+            'submission_key' => (string) Str::uuid(),
             'consultation_type' => 'online',
             'payment_choice' => 'pay_now',
             'request_date' => now()->addDays(3)->toDateString(),

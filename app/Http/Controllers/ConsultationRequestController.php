@@ -10,6 +10,7 @@ use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -44,6 +45,7 @@ class ConsultationRequestController extends Controller
         abort_unless($user && $user->hasRole(\App\Models\User::ROLE_PARENT), 403);
 
         $data = $request->validate([
+            'submission_key' => ['required', 'uuid'],
             'consultation_type' => ['required', Rule::in(['online', 'in_person'])],
             'payment_choice' => ['required', Rule::in($request->input('consultation_type') === 'in_person' ? ['pay_now', 'pay_later'] : ['pay_now'])],
             'request_date' => ['required', 'date', 'after_or_equal:today'],
@@ -70,30 +72,46 @@ class ConsultationRequestController extends Controller
         $requiresPayment = $fee > 0;
         $payNow = $data['payment_choice'] === 'pay_now' && $requiresPayment;
 
-        $consultationRequest = ConsultationRequest::create([
-            'doctor_profile_id' => $doctorProfile->id,
-            'patient_user_id' => $user->id,
-            'consultation_type' => $data['consultation_type'],
-            'consultation_fee' => $fee,
-            'payment_method' => $payNow ? 'card' : ($data['payment_choice'] === 'pay_later' ? 'pay_later' : 'not_required'),
-            'payment_status' => $requiresPayment ? ConsultationRequest::PAYMENT_PENDING : ConsultationRequest::PAYMENT_NOT_REQUIRED,
-            'request_date' => $data['request_date'],
-            'status' => ConsultationRequest::STATUS_PENDING,
-            'patient_notes' => $data['patient_notes'] ?? null,
-        ]);
-        $emails->dispatch($consultationRequest, 'consultation_request_received');
-
-        if ($payNow) {
-            $payment = $consultationRequest->payments()->create([
-                'payer_user_id' => $user->id,
-                'provider' => 'safepay',
-                'status' => PaymentTransaction::PENDING,
-                'amount_minor' => (int) round($fee * 100),
-                'currency' => strtoupper((string) config('app.currency', 'PKR')),
-                'idempotency_key' => (string) Str::uuid(),
-                'metadata' => ['purpose' => 'consultation_request'],
+        [$consultationRequest, $payment, $created] = DB::transaction(function () use ($user, $doctorProfile, $data, $fee, $payNow, $requiresPayment): array {
+            \App\Models\User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $existing = ConsultationRequest::where('patient_user_id', $user->id)->where('submission_key', $data['submission_key'])->first();
+            if ($existing) return [$existing, $existing->payments()->first(), false];
+            $profile = DoctorProfile::whereKey($doctorProfile->id)->lockForUpdate()->firstOrFail();
+            abort_unless($profile->isPubliclyBookable(), 404);
+            $consultationRequest = ConsultationRequest::create([
+                'submission_key' => $data['submission_key'],
+                'doctor_profile_id' => $doctorProfile->id,
+                'patient_user_id' => $user->id,
+                'consultation_type' => $data['consultation_type'],
+                'consultation_fee' => $fee,
+                'payment_method' => $payNow ? 'card' : ($data['payment_choice'] === 'pay_later' ? 'pay_later' : 'not_required'),
+                'payment_status' => $requiresPayment ? ConsultationRequest::PAYMENT_PENDING : ConsultationRequest::PAYMENT_NOT_REQUIRED,
+                'request_date' => $data['request_date'],
+                'status' => ConsultationRequest::STATUS_PENDING,
+                'patient_notes' => $data['patient_notes'] ?? null,
             ]);
 
+
+            $payment = null;
+            if ($payNow) {
+                $payment = $consultationRequest->payments()->create([
+                    'payer_user_id' => $user->id,
+                    'provider' => 'safepay',
+                    'status' => PaymentTransaction::PENDING,
+                    'amount_minor' => (int) round($fee * 100),
+                    'currency' => strtoupper((string) config('app.currency', 'PKR')),
+                    'idempotency_key' => (string) Str::uuid(),
+                    'metadata' => ['purpose' => 'consultation_request'],
+                ]);
+
+            }
+            return [$consultationRequest, $payment, true];
+        }, attempts: 3);
+        if (! $created) {
+            return redirect()->route('consultations.mine')->with('status', 'This request was already submitted. Check its payment status before trying again.');
+        }
+        $emails->dispatch($consultationRequest, 'consultation_request_received');
+        if ($payment) {
             $payment = $payments->startSafepayCheckout(
                 $payment,
                 route('consultations.payment.return', $consultationRequest, absolute: true),
@@ -120,9 +138,14 @@ class ConsultationRequestController extends Controller
     {
         abort_unless($consultationRequest->patient_user_id === $request->user()->id, 404);
 
-        $message = $consultationRequest->payment_status === ConsultationRequest::PAYMENT_PAID
-            ? 'Your consultation payment was verified.'
-            : 'Your consultation request is saved. We are waiting for Safepay to verify the payment.';
+        $message = match ($consultationRequest->payment_status) {
+            'refunded' => 'Safepay verified a full refund for this consultation.',
+            'partially_refunded' => 'Safepay verified a partial refund for this consultation.',
+            ConsultationRequest::PAYMENT_PAID => 'Your consultation payment was verified.',
+            ConsultationRequest::PAYMENT_FAILED => 'Your payment was not completed. Check the request details or contact support.',
+            ConsultationRequest::PAYMENT_NOT_REQUIRED => 'Your consultation request is saved. No online payment is required.',
+            default => 'Your consultation request is saved. We are waiting for Safepay to verify the payment.',
+        };
 
         return redirect()->route('consultations.mine')->with('status', $message);
     }
