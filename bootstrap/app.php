@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Uppcoder terminates TLS at its reverse proxy; trust forwarded HTTPS headers.
+        $middleware->trustProxies(at: '*');
         $middleware->web(append: [\Illuminate\Session\Middleware\AuthenticateSession::class, SecurityHeaders::class, PreventAuthenticatedPageCaching::class]);
         $middleware->validateCsrfTokens(except: ['webhooks/safepay']);
         // Signed-in users who open a guest page (login, register) go to their own portal.
