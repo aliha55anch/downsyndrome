@@ -36,6 +36,8 @@
 *.sqlite-journal
 /database/*.sqlite
 /database/*.sqlite-journal
+# Database dumps and backups (contain real user data)
+*.sql
 
 # Test and editor artifacts
 /.phpunit.cache/

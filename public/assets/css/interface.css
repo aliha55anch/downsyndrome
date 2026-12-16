@@ -16,6 +16,8 @@ html { scroll-padding-top: 84px; }
 body { color: var(--ui-ink); background: var(--ui-page); font-size: 16px; line-height: 1.55; }
 body, button, input, select, textarea { font-family: var(--font-body); }
 img, video, iframe { max-width: 100%; }
+input, select, textarea { max-width: 100%; }
+select { min-width: 0; text-overflow: ellipsis; }
 a { color: var(--teal); font-weight: 500; }
 button, input, select, textarea { font-size: 1rem; }
 button, a, summary { -webkit-tap-highlight-color: transparent; }
@@ -1691,3 +1693,43 @@ button[aria-busy="true"] { cursor: progress; opacity: .7; }
 .refund-facts dt { font-size: .78rem; font-weight: 700; color: var(--text-2, #5b6b73); text-transform: uppercase; letter-spacing: .04em; }
 .refund-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 .admin-panel .form-error { color: #a12626; font-weight: 600; }
+
+/* Responsive guards: small-phone header spacing and long-text safety shared by every portal. */
+@media (max-width: 360px) {
+  .nav-inner { gap: 6px; padding-inline: 14px; }
+  .nav-account > a { padding-inline: 6px; }
+}
+@media (max-width: 400px) {
+  .doctor-consultation-option { grid-template-columns: 40px minmax(0, 1fr); }
+  .doctor-consultation-option .dco-fee { grid-column: 2; }
+}
+.dco-text strong, .dco-text span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 400px) {
+  .nav-account > a[data-short-label] { font-size: 0; }
+  .nav-account > a[data-short-label]::after { content: attr(data-short-label); font-size: .84rem; }
+  .nav-logout button { width: 36px; min-width: 36px; padding: 0; font-size: 0; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%2315283a%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4%27/%3E%3Cpath d=%27m16 17 5-5-5-5%27/%3E%3Cpath d=%27M21 12H9%27/%3E%3C/svg%3E") center / 18px no-repeat; }
+  .menu-btn { padding-inline: 10px; }
+}
+/* Section editor: long words or URLs typed into the editor must wrap instead of widening the form. */
+.section-editor[data-section-builder], .section-type-panel { grid-template-columns: minmax(0, 1fr); }
+.section-editor[data-section-builder] > *, .section-type-panel > * { min-width: 0; }
+.section-type-panel .rich-editor, [contenteditable="true"] { overflow-wrap: anywhere; }
+/* Consultation requests table: the generic 760px table minimum outranked this table's own 1260px minimum,
+   squeezing status badges and buttons out of their cells. Restore it and give badge columns more room. */
+@media (min-width: 721px) {
+  .admin-workspace-main .table-wrap table.admin-consultations-table { min-width: 1260px; }
+  .admin-consultations-table th:nth-child(2) { width: 12%; }
+  .admin-consultations-table th:nth-child(3) { width: 14%; }
+  .admin-consultations-table th:nth-child(4) { width: 10%; }
+  .admin-consultations-table th:nth-child(8) { width: 10%; }
+  .admin-consultations-table th:nth-child(9) { width: 9%; }
+  .admin-consultations-table th:nth-child(10) { width: 10%; }
+}
+.admin-consultations-table td .doctor-status { max-width: 100%; }
+/* Doctor review: the two peer panels in the second row (visibility, fee and availability) share one height. */
+.doctor-review-secondary-grid { align-items: stretch; }
+/* Short landscape screens: the sticky sidebar must fit the visible height and scroll inside itself,
+   otherwise its last links sit below the fold and can never be reached. */
+@media (min-width: 901px) and (max-height: 560px) {
+  .dashboard-rail, .doctor-workspace .dashboard-rail, .admin-rail { min-height: 0; }
+}

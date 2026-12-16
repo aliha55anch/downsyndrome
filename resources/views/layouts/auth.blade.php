@@ -14,7 +14,7 @@
     <header class="navbar auth-navbar">
         <div class="container nav-inner">
             <a class="logo" href="{{ url('/') }}">Little <span>Steps</span></a>
-            <button class="menu-btn" type="button" aria-label="Open menu" data-menu-toggle>Menu</button>
+            <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" data-menu-toggle>Menu</button>
             <nav class="nav-links" data-main-nav aria-label="Main navigation">
                 <a href="{{ url('/') }}">Home</a>
                 <a href="{{ route('about') }}">About</a>

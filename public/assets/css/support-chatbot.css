@@ -36,4 +36,6 @@
 .support-chatbot__privacy{margin:0;padding:0 15px 12px;background:#fff;color:#6d7e83;font-size:11px;line-height:1.4}
 .support-chatbot__sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:600px){.support-chatbot__launcher{right:14px;bottom:14px;padding:8px}.support-chatbot__launcher-art{width:46px;height:46px}.support-chatbot__launcher-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.support-chatbot__panel{right:10px;bottom:10px;width:calc(100vw - 20px);height:min(650px,calc(100dvh - 20px));min-height:min(420px,calc(100dvh - 20px));border-radius:20px}.support-chatbot__header{padding:12px 14px}.support-chatbot__messages{padding:15px 12px 9px}.support-chatbot__message{max-width:92%}}
+/* Landscape phones and other short screens: fit the panel to the viewport so its header and close button stay visible. */
+@media(max-height:560px) and (min-width:601px){.support-chatbot__panel{bottom:10px;height:calc(100dvh - 20px);min-height:0}}
 @media(prefers-reduced-motion:reduce){.support-chatbot__launcher,.support-chatbot__typing span{animation:none;transition:none}}

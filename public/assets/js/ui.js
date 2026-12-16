@@ -70,6 +70,31 @@
     if (link.closest('nav[role="navigation"], .pagination, [data-preserve-scroll]')) remember();
   });
 
+  // Header pop-ups (notification panel and account menu) share the top bar, so on small screens they
+  // would overlap: keep only one open, and close the notification panel on an outside click or Escape
+  // the same way the account menu already closes.
+  var POPUPS = 'details.notification-bell, details.profile-menu';
+  document.addEventListener('toggle', function (event) {
+    var opened = event.target;
+    if (!(opened instanceof HTMLDetailsElement) || !opened.open || !opened.matches(POPUPS)) return;
+    document.querySelectorAll(POPUPS).forEach(function (other) {
+      if (other !== opened && other.open) other.removeAttribute('open');
+    });
+  }, true);
+  document.addEventListener('click', function (event) {
+    document.querySelectorAll('details.notification-bell[open]').forEach(function (panel) {
+      if (!panel.contains(event.target)) panel.removeAttribute('open');
+    });
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll('details.notification-bell[open]').forEach(function (panel) {
+      panel.removeAttribute('open');
+      var summary = panel.querySelector('summary');
+      if (summary) summary.focus();
+    });
+  });
+
   // Pages restored from the back/forward cache must not keep buttons disabled.
   window.addEventListener('pageshow', function () {
     document.querySelectorAll('button[aria-busy="true"]').forEach(function (button) {
