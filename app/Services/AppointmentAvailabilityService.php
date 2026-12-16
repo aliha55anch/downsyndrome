@@ -41,12 +41,12 @@ class AppointmentAvailabilityService
                 ->map(function (DoctorAppointmentSlot $slot) use ($profile, $option, $ignoreAppointmentId, $ignoreHoldId, $timezone): ?array {
                     $start = CarbonImmutable::parse($slot->getRawOriginal('starts_at'), 'UTC')->setTimezone($timezone);
                     $end = CarbonImmutable::parse($slot->getRawOriginal('ends_at'), 'UTC')->setTimezone($timezone);
-                    $seatsLeft = $slot->seatsLeft($ignoreAppointmentId, $ignoreHoldId);
-                    if ($profile->unavailablePeriods()->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists()) return null;
-                    if ($start->lessThanOrEqualTo(CarbonImmutable::now($timezone)) || $seatsLeft < 1
+                    if ($start->lessThanOrEqualTo(CarbonImmutable::now($timezone))
                         || (int) $start->diffInMinutes($end) !== (int) $option->duration_minutes) return null;
+                    if ($profile->unavailablePeriods()->where('starts_at', '<', $end->utc())->where('ends_at', '>', $start->utc())->exists()) return null;
+                    // One patient per slot: a slot that is booked or reserved by anyone is not offered.
+                    if (! $slot->isAvailable($ignoreAppointmentId, $ignoreHoldId)) return null;
                     return [
-                        'seats_left' => $seatsLeft, 'seats_total' => (int) $slot->seats,
                         'value' => $start->format('Y-m-d\\TH:i'), 'label' => $start->format('g:i A'),
                         'starts_at' => $start, 'ends_at' => $end, 'doctor_appointment_slot_id' => $slot->id,
                         'meeting_link' => $slot->meeting_url, 'clinic_location' => $slot->clinic_location,
@@ -89,7 +89,7 @@ class AppointmentAvailabilityService
             ->when($ignoreAppointmentId, fn ($query) => $query->where('id', '!=', $ignoreAppointmentId))
             ->where('starts_at', '<', $end->utc())
             ->where('ends_at', '>', $start->utc())
-            ->holdingSeat()->exists();
+            ->holdingSlot()->exists();
         if ($appointmentBlocks) return true;
 
         return AppointmentSlotHold::query()->where('doctor_profile_id', $profile->id)

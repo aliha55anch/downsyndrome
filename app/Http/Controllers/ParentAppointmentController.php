@@ -92,7 +92,7 @@ class ParentAppointmentController extends Controller
         abort_unless($appointment->patient_user_id === $request->user()->id, 404);
         app(\App\Services\AppointmentBookingService::class)->expireOverdue(appointmentId: $appointment->id);
         $appointment->refresh();
-        return view('appointments.show', ['appointment' => $appointment->load(['doctorProfile.user', 'doctorSlot', 'payments', 'events', 'cancellationRequest', 'prescription'])]);
+        return view('appointments.show', ['appointment' => $appointment->load(['doctorProfile.user', 'doctorSlot', 'payments', 'events', 'cancellationRequest', 'prescription', 'refundCases'])]);
     }
 
     public function slots(Request $request, Appointment $appointment, AppointmentAvailabilityService $availability)

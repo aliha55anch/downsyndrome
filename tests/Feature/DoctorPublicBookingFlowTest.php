@@ -152,7 +152,7 @@ class DoctorPublicBookingFlowTest extends TestCase
         $appointment = Appointment::firstOrFail();
         $this->assertSame($slot->id, $appointment->doctor_appointment_slot_id);
         $this->assertSame('https://meet.example.test/doctor-slot', $appointment->meeting_link);
-        $this->assertSame(0, $slot->fresh()->seatsLeft());
+        $this->assertSame(\App\Models\DoctorAppointmentSlot::STATE_BOOKED, $slot->fresh()->bookingState());
         $other = $this->user('other slot patient', User::ROLE_PARENT);
         $this->actingAs($other)->post(route('appointments.review', $profile), array_merge($payload, ['idempotency_key' => (string) Str::uuid()]))->assertSessionHasErrors('slot');
     }

@@ -121,13 +121,16 @@ class SafepayWebhookController extends Controller
             $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             $changedAppointment = $appointment;
             if ($eventType === 'payment.refunded') {
-                $refund = $this->recordRefund($payment, $event, $payload, $tracker);
+                // A refund sent from the admin dashboard is processing; a failed one may still be settled late by Safepay.
+                $refundCase = AppointmentRefundCase::where('payment_transaction_id', $payment->id)
+                    ->whereIn('status', [AppointmentRefundCase::PROCESSING, AppointmentRefundCase::FAILED])
+                    ->orderByRaw("case when status = 'processing' then 0 else 1 end")->lockForUpdate()->first();
+                $refund = $this->recordRefund($payment, $event, $payload, $tracker, $refundCase?->id);
                 if ($refund === null) return 'rejected';
                 [$refundAmount, $totalRefunded] = $refund;
-                $refundCase = AppointmentRefundCase::where('payment_transaction_id', $payment->id)
-                    ->where('status', AppointmentRefundCase::PROCESSING)->lockForUpdate()->first();
                 if ($refundCase && ($totalRefunded - $refundCase->amount_previously_refunded_minor) >= $refundCase->amount_minor) {
-                    $refundCase->update(['status' => \App\Models\AppointmentRefundCase::SUCCEEDED, 'completed_at' => now()]);
+                    $refundCase->update(['status' => AppointmentRefundCase::SUCCEEDED, 'completed_at' => now(), 'failure_reason' => null,
+                        'provider_state' => is_string(data_get($payload, 'data.state')) ? \Illuminate\Support\Str::limit((string) data_get($payload, 'data.state'), 60, '') : $refundCase->provider_state]);
                     $appointment->events()->create(['event_type' => 'refund_case_verified_succeeded', 'details' => ['refund_case_id' => $refundCase->id, 'verified_refund_minor' => $refundAmount], 'created_at' => now()]);
                 }
                 $appointment->events()->create(['event_type' => 'verified_payment_refund_recorded', 'details' => ['payment_id' => $payment->id, 'refund_amount_minor' => $refundAmount, 'total_refunded_minor' => $totalRefunded], 'created_at' => now()]);
@@ -206,7 +209,7 @@ class SafepayWebhookController extends Controller
     }
 
     /** Shared verified refund accounting, called while the payment row is locked. */
-    private function recordRefund(PaymentTransaction $payment, PaymentWebhookEvent $event, array $payload, string $tracker): ?array
+    private function recordRefund(PaymentTransaction $payment, PaymentWebhookEvent $event, array $payload, string $tracker, ?int $refundCaseId = null): ?array
     {
         $refundAmountValue = data_get($payload, 'data.refund_amount');
         $refundAmountIsMinorInteger = is_int($refundAmountValue) || (is_string($refundAmountValue) && ctype_digit($refundAmountValue));
@@ -219,7 +222,7 @@ class SafepayWebhookController extends Controller
             return null;
         }
         PaymentRefund::create([
-            'payment_transaction_id' => $payment->id, 'provider_event_id' => $event->event_id,
+            'payment_transaction_id' => $payment->id, 'appointment_refund_case_id' => $refundCaseId, 'provider_event_id' => $event->event_id,
             'provider_reference' => $tracker, 'amount_minor' => $refundAmount, 'currency' => $refundCurrency,
             'status' => 'succeeded', 'refunded_at' => is_numeric(data_get($payload, 'data.refunded_at.seconds'))
                 ? \Carbon\CarbonImmutable::createFromTimestampUTC((int) data_get($payload, 'data.refunded_at.seconds'))

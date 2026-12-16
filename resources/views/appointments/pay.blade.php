@@ -5,24 +5,23 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('assets/css/care.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/seats.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/appointment-slots.css') }}">
 @endpush
 
 @php
     $holding = $appointment->status === \App\Models\Appointment::PENDING_PAYMENT && $appointment->holdExpiresAtUtc()?->isFuture();
     $window = max(1, (int) config('services.appointments.payment_window_minutes', 3)) * 60;
     $remaining = $holding ? max(0, (int) ceil(now('UTC')->floatDiffInSeconds($appointment->holdExpiresAtUtc(), false))) : 0;
-    $slot = $appointment->doctorSlot;
     $paid = $payment?->status === \App\Models\PaymentTransaction::PAID;
-    $released = ! $holding && $appointment->events->contains('event_type', 'payment_abandoned_seat_released');
+    $released = ! $holding && $appointment->events->contains(fn ($event) => in_array($event->event_type, ['payment_abandoned_slot_released', 'payment_abandoned_seat_released'], true));
 @endphp
 
 @section('content')
-<div class="container seat-page">
+<div class="container appt-slot-page">
 <div class="pay-wrap">
     <section class="pay-card" aria-labelledby="pay-title">
-        <h1 id="pay-title">{{ $holding ? 'Complete your payment' : 'Seat not confirmed' }}</h1>
-        <p class="seat-card__sub">{{ $appointment->doctorProfile->professional_title }} {{ $appointment->doctorProfile->user->name }}</p>
+        <h1 id="pay-title">{{ $holding ? 'Complete your payment' : 'Appointment not confirmed' }}</h1>
+        <p class="appt-slot-card__sub">{{ $appointment->doctorProfile->professional_title }} {{ $appointment->doctorProfile->user->name }}</p>
 
         <dl class="pay-summary">
             <div><dt>Date</dt><dd>{{ $appointment->localStartsAt()->format('D, M j, Y') }}</dd></div>
@@ -32,9 +31,7 @@
         </dl>
 
         @if ($holding)
-            @if ($slot)
-                <p class="seat-row"><span class="seat-dots" aria-label="Your seat is highlighted">@for ($i = 1; $i <= min($slot->seats, 12); $i++)<i class="seat-dot {{ $i === 1 ? 'seat-dot--yours' : 'seat-dot--taken' }}"></i>@endfor</span><span class="seat-count">Your seat is reserved</span></p>
-            @endif
+            <p class="appt-slot-row"><span class="appt-slot-state appt-slot-state--reserved"><i class="appt-slot-dot appt-slot-dot--yours" aria-hidden="true"></i>This time is reserved for you</span></p>
             <div class="pay-timer" id="pay-timer" role="timer" aria-live="off" data-remaining="{{ $remaining }}" data-window="{{ $window }}" data-status-url="{{ route('appointments.pay.status', $appointment) }}">
                 <span class="pay-timer__label">Time left to pay</span>
                 <span class="pay-timer__clock" id="pay-clock">{{ sprintf('%d:%02d', intdiv($remaining, 60), $remaining % 60) }}</span>
@@ -46,21 +43,21 @@
                 @else
                     <form method="POST" action="{{ route('appointments.payment.retry', $appointment) }}">@csrf<button class="btn btn-blue" type="submit">Pay securely with Safepay</button></form>
                 @endif
-                <form method="POST" action="{{ route('appointments.pay.release', $appointment) }}" onsubmit="return confirm('Give this seat back?')">@csrf<button class="btn btn-outline" type="submit">Cancel and release seat</button></form>
+                <form method="POST" action="{{ route('appointments.pay.release', $appointment) }}" onsubmit="return confirm('Give this time back?')">@csrf<button class="btn btn-outline" type="submit">Cancel and release this time</button></form>
             </div>
-            <p class="pay-note">Pay as a guest on Safepay; saving your card and creating a Safepay password are optional. Your appointment is confirmed only after payment is verified. If the timer reaches zero, the seat is released.</p>
+            <p class="pay-note">Pay as a guest on Safepay; saving your card and creating a Safepay password are optional. Your appointment is confirmed only after payment is verified. If the timer reaches zero, the time is released for other parents.</p>
         @else
             <div class="pay-result {{ $released ? 'pay-result--released' : (in_array($payment?->status, ['failed', 'cancelled'], true) ? 'pay-result--failed' : 'pay-result--timeout') }}" role="alert">
                 @if ($released)
-                    <strong>You gave this seat back.</strong> If you already submitted a payment, check payment history before paying again.
+                    <strong>You gave this time back.</strong> If you already submitted a payment, check payment history before paying again.
                 @elseif (in_array($payment?->status, ['failed', 'cancelled'], true))
-                    <strong>The payment did not go through.</strong> The seat was released and no appointment was booked.
+                    <strong>The payment did not go through.</strong> The time was released and no appointment was booked.
                 @else
-                    <strong>Time ran out.</strong> The {{ $window / 60 }}-minute payment window ended, so the seat was released and nothing was booked.
+                    <strong>Time ran out.</strong> The {{ $window / 60 }}-minute payment window ended, so the time was released and nothing was booked.
                 @endif
             </div>
             <div class="pay-actions">
-                <a class="btn btn-blue" href="{{ route('appointments.browse', ['doctor' => $appointment->doctor_profile_id]) }}">Choose a seat again</a>
+                <a class="btn btn-blue" href="{{ route('appointments.browse', ['doctor' => $appointment->doctor_profile_id]) }}">Choose a time again</a>
                 <a class="btn btn-outline" href="{{ route('appointments.history') }}">Appointment history</a>
             </div>
         @endif

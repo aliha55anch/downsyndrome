@@ -19,7 +19,7 @@
             <a class="btn btn-blue" href="{{ route('appointments.show', $appointment) }}">View appointment</a>
         @elseif($payment?->status === \App\Models\PaymentTransaction::FAILED || $payment?->status === \App\Models\PaymentTransaction::CANCELLED)
             <p role="alert">This payment attempt did not complete. The appointment is not confirmed. Choose another available time to book again.</p>
-            <a class="btn btn-blue" href="{{ route('appointments.browse', ['doctor' => $appointment->doctor_profile_id]) }}">Choose another seat</a>
+            <a class="btn btn-blue" href="{{ route('appointments.browse', ['doctor' => $appointment->doctor_profile_id]) }}">Choose another time</a>
         @elseif($appointment->status === \App\Models\Appointment::PENDING_PAYMENT && $appointment->holdExpiresAtUtc()?->isFuture())
             <p><a class="btn btn-outline btn-small" href="{{ route('appointments.pay', $appointment) }}">Back to payment page and timer</a></p>
             <p role="status">

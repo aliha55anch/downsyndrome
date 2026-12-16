@@ -18,7 +18,7 @@ return [
     ],
     'appointments' => [
         'selection_hold_minutes' => (int) env('APPOINTMENT_SELECTION_HOLD_MINUTES', 10),
-        // How long a selected seat is reserved while the parent pays. Enforced on the server.
+        // How long a selected appointment slot is reserved while the parent pays. Enforced on the server.
         'payment_window_minutes' => max(1, (int) env('APPOINTMENT_PAYMENT_WINDOW_MINUTES', 3)),
     ],
     'safepay' => [
@@ -29,6 +29,8 @@ return [
         'webhook_secret' => env('SAFEPAY_WEBHOOK_SECRET'),
         'intent' => env('SAFEPAY_INTENT', 'CYBERSOURCE'),
         'hold_minutes' => (int) env('SAFEPAY_HOLD_MINUTES', 55),
+        // Refund API path on the Safepay API host; {tracker} is replaced with the payment tracker.
+        'refund_path' => env('SAFEPAY_REFUND_PATH', '/order/payments/v3/{tracker}/refund'),
         'api_host' => env('SAFEPAY_ENV', 'sandbox') === 'production'
             ? 'https://api.getsafepay.com'
             : 'https://sandbox.api.getsafepay.com',

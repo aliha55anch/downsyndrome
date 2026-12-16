@@ -43,7 +43,7 @@ class AppointmentCareWorkflowTest extends TestCase
         $appointment = $this->appointment(Appointment::CONFIRMED, CarbonImmutable::now('UTC')->addDays(5));
         $payment = $appointment->payments()->create([
             'payer_user_id' => $this->patient->id, 'provider' => 'safepay', 'status' => PaymentTransaction::PAID,
-            'amount_minor' => 250000, 'currency' => 'PKR', 'idempotency_key' => (string) Str::uuid(), 'paid_at' => now(), 'provider_reference' => 'care-payment-tracker',
+            'amount_minor' => 250000, 'currency' => 'PKR', 'idempotency_key' => (string) Str::uuid(), 'paid_at' => now(), 'provider_reference' => 'track_care-payment-tracker',
         ]);
 
         $this->actingAs($this->patient)->post(route('appointments.cancel', $appointment), ['reason' => 'Family schedule changed'])->assertRedirect();
@@ -70,11 +70,15 @@ class AppointmentCareWorkflowTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.refunds.index'))->assertOk()->assertSee('LS-APT-'.$appointment->id);
         $this->actingAs($this->admin)->get(route('admin.notifications.index'))->assertOk()->assertSee('Cancellation approved');
 
-        config(['services.safepay.webhook_secret' => 'care-webhook-secret']);
+        config(['services.safepay.webhook_secret' => 'care-webhook-secret', 'services.safepay.api_key' => 'sec_test', 'services.safepay.secret_key' => 'secret_test']);
+        \Illuminate\Support\Facades\Http::fake([
+            '*/client/passport/v1/token' => \Illuminate\Support\Facades\Http::response(['data' => 'tbt-token']),
+            '*/order/payments/v3/track_care-payment-tracker/refund' => \Illuminate\Support\Facades\Http::response(['data' => ['tracker' => ['state' => 'TRACKER_REFUNDED']], 'status' => ['errors' => [], 'message' => 'success']]),
+        ]);
         $refundCase = AppointmentRefundCase::firstOrFail();
-        $this->actingAs($this->admin)->patch(route('admin.refunds.update', $refundCase), [
-            'status' => 'processing', 'provider_reference' => 'refund-ref-care', 'admin_note' => 'Submitted in Safepay sandbox.',
-        ])->assertRedirect();
+        $this->actingAs($this->admin)->post(route('admin.refunds.approve', $refundCase), ['admin_note' => 'Approved for sandbox refund.'])->assertRedirect();
+        $this->assertSame(AppointmentRefundCase::PROCESSING, $refundCase->fresh()->status);
+        $this->assertSame('TRACKER_REFUNDED', $refundCase->fresh()->provider_state);
         $payload = ['token' => 'care-refund-event', 'type' => 'payment.refunded', 'data' => ['tracker' => $payment->provider_reference, 'refund_amount' => 250000, 'currency' => 'PKR']];
         $body = json_encode($payload, JSON_THROW_ON_ERROR);
         $signature = hash_hmac('sha512', $body, 'care-webhook-secret');

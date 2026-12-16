@@ -15,6 +15,9 @@
     @if($payment?->provider_reference)
         <p>Payment reference: {{ $payment->provider_reference }}</p>
     @endif
+    @foreach($appointment->refundCases as $refundCase)
+        <p>Refund: <strong>{{ $refundCase->currency }} {{ number_format($refundCase->amount_minor / 100, 2) }}</strong> · {{ ['pending_review' => 'Waiting for review', 'processing' => 'Sent to Safepay, waiting for confirmation', 'succeeded' => 'Refunded (confirmed by Safepay)', 'failed' => 'Delayed, our team will retry', 'rejected' => 'Not approved'][$refundCase->status] ?? $refundCase->status }}@if($refundCase->completed_at) · {{ $refundCase->completed_at->setTimezone($appointment->timezone)->format('M j, Y g:i A') }}@endif</p>
+    @endforeach
     @if($appointment->status === \App\Models\Appointment::PENDING_PAYMENT)
         <p>Waiting for Safepay's verified server notification. Returning from checkout does not confirm payment.</p>
         <p><a class="btn btn-outline" href="{{ route('appointments.payment.cancel', $appointment) }}">Open payment status and retry options</a></p>

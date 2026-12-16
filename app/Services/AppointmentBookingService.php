@@ -69,13 +69,8 @@ class AppointmentBookingService
             if ($existing) {
                 return ['appointment' => $existing, 'payment' => $existing->payments()->first(), 'reused' => true];
             }
+            // Free reservations whose time already ran out before checking the slot.
             $this->expireOverdue($datedSlot?->id, null, $lockedProfile->id);
-            if ($datedSlot) {
-                // Free the seats of unpaid reservations that already ran out before counting what is left.
-                if ($datedSlot->appointments()->holdingSeat()->where('patient_user_id', $patient->id)->exists()) {
-                    throw ValidationException::withMessages(['slot' => 'You already have a seat in this time slot.']);
-                }
-            }
 
             $activeHolds = Appointment::where('patient_user_id', $patient->id)
                 ->where('status', Appointment::PENDING_PAYMENT)->where('hold_expires_at', '>', now('UTC'))->count();
@@ -90,7 +85,8 @@ class AppointmentBookingService
 
             $end = $localStart->addMinutes($lockedOption->duration_minutes);
             $holdExpires = $amountMinor > 0 ? CarbonImmutable::now('UTC')->addMinutes($this->paymentWindowMinutes())->min($localStart->utc()) : null;
-            $slotLockKey = $datedSlot ? $this->seatLockKey($datedSlot) : $this->slotLockKey($lockedProfile->id, $localStart);
+            // Same key for every booking of this doctor at this time, so the unique index allows only one.
+            $slotLockKey = $this->slotLockKey($lockedProfile->id, $localStart);
             try {
                 $appointment = Appointment::create([
                     'patient_user_id' => $patient->id,
@@ -111,7 +107,7 @@ class AppointmentBookingService
                     'meeting_link' => $datedSlot?->meeting_url,
                 ]);
             } catch (\Illuminate\Database\UniqueConstraintViolationException) {
-                throw ValidationException::withMessages(['slot' => 'Another patient just took that seat. Please choose another one.']);
+                throw ValidationException::withMessages(['slot' => 'Another patient just booked that time. Please choose another one.']);
             }
 
             $payment = null;
@@ -206,11 +202,6 @@ class AppointmentBookingService
                 throw ValidationException::withMessages(['slot' => 'This time selection expired. Choose an available time again.']);
             }
 
-            if ($datedSlot && ($datedSlot->appointments()->holdingSeat()->where('patient_user_id', $patient->id)->exists()
-                || AppointmentSlotHold::where('doctor_appointment_slot_id', $datedSlot->id)->where('patient_user_id', $patient->id)
-                    ->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', $now)->exists())) {
-                throw ValidationException::withMessages(['slot' => 'You already have a seat or a review hold in this time slot.']);
-            }
 
             $activeCount = Appointment::where('patient_user_id', $patient->id)->where('status', Appointment::PENDING_PAYMENT)
                 ->where('hold_expires_at', '>', $now)->count();
@@ -236,7 +227,7 @@ class AppointmentBookingService
                     'starts_at' => $localStart->utc(),
                     'ends_at' => $localStart->addMinutes($lockedOption->duration_minutes)->utc(),
                     'timezone' => $lockedProfile->timezone,
-                    'slot_lock_key' => $datedSlot ? 'slot:'.$datedSlot->id.':hold:'.$idempotencyKey : $this->slotLockKey($lockedProfile->id, $localStart),
+                    'slot_lock_key' => $this->slotLockKey($lockedProfile->id, $localStart),
                     'status' => AppointmentSlotHold::HELD,
                     'expires_at' => $expiresAt,
                 ]);
@@ -291,9 +282,6 @@ class AppointmentBookingService
             if ($amountMinor > 0) $this->gateway->assertReadyFor($currency);
             $datedSlot = $lockedHold->doctor_appointment_slot_id ? DoctorAppointmentSlot::whereKey($lockedHold->doctor_appointment_slot_id)->where('doctor_profile_id', $lockedProfile->id)->lockForUpdate()->firstOrFail() : null;
             if ($datedSlot && ($datedSlot->consultation_option_id !== $lockedOption->id || $datedSlot->status !== DoctorAppointmentSlot::OPEN)) return null;
-            if ($datedSlot && $datedSlot->appointments()->holdingSeat()->where('patient_user_id', $patient->id)->exists()) {
-                throw ValidationException::withMessages(['slot' => 'You already have a seat in this time slot.']);
-            }
             if (! $this->availability->slotIsAvailable($lockedProfile, $lockedOption, $localStart, null, $lockedHold->id, $lockedHold->doctor_appointment_slot_id)) return null;
 
             $now = CarbonImmutable::now('UTC');
@@ -308,7 +296,7 @@ class AppointmentBookingService
                     'ends_at' => $localStart->addMinutes($lockedOption->duration_minutes)->utc(), 'timezone' => $lockedProfile->timezone,
                     'amount_minor' => $amountMinor, 'currency' => $currency,
                     'status' => $amountMinor > 0 ? Appointment::PENDING_PAYMENT : Appointment::CONFIRMED,
-                    'hold_expires_at' => $paymentExpires, 'slot_lock_key' => $datedSlot ? $this->seatLockKey($datedSlot) : $this->slotLockKey($lockedProfile->id, $localStart),
+                    'hold_expires_at' => $paymentExpires, 'slot_lock_key' => $this->slotLockKey($lockedProfile->id, $localStart),
                     'idempotency_key' => $lockedHold->idempotency_key,
                     'meeting_link' => $datedSlot?->meeting_url,
                 ]);
@@ -394,39 +382,21 @@ class AppointmentBookingService
         if (! $this->availability->slotIsAvailable($profile, $option, $start, $appointment->id, null, $slot?->id)) {
             throw ValidationException::withMessages(['starts_at' => 'That replacement time is no longer available.']);
         }
-        if ($slot && $slot->appointments()->holdingSeat()->whereKeyNot($appointment->id)
-            ->where('patient_user_id', $appointment->patient_user_id)->exists()) {
-            throw ValidationException::withMessages(['starts_at' => 'This patient already has a seat in that time slot.']);
-        }
 
         return [
             'doctor_appointment_slot_id' => $slot?->id,
             'consultation_option_id' => $option->id,
             'starts_at' => $start->utc(), 'ends_at' => $start->addMinutes($appointment->duration_minutes)->utc(),
             'timezone' => $profile->timezone,
-            'slot_lock_key' => $slot
-                ? ($appointment->doctor_appointment_slot_id === $slot->id && $appointment->slot_lock_key
-                    ? $appointment->slot_lock_key : $this->seatLockKey($slot))
-                : $this->slotLockKey($profile->id, $start),
+            'slot_lock_key' => $this->slotLockKey($profile->id, $start),
             'meeting_link' => $slot?->meeting_url,
         ];
     }
 
-    /** First free seat of a dated slot as a unique lock key, so two parents can never get the same seat. */
-    public function seatLockKey(DoctorAppointmentSlot $slot): string
-    {
-        $used = Appointment::where('doctor_appointment_slot_id', $slot->id)->whereNotNull('slot_lock_key')->pluck('slot_lock_key')->all();
-        for ($seat = 1; $seat <= (int) $slot->seats; $seat++) {
-            $key = 'slot:'.$slot->id.':seat:'.$seat;
-            if (! in_array($key, $used, true)) return $key;
-        }
-
-        throw ValidationException::withMessages(['slot' => 'All seats for that time were just taken. Choose another time.']);
-    }
 
     /**
-     * Releases every seat whose payment window has run out. Safe to call at any time (the scheduler,
-     * a page load or a booking), so seats come back even if the parent closed the browser.
+     * Releases every reservation whose payment window has run out. Safe to call at any time (the scheduler,
+     * a page load or a booking), so the time slot comes back even if the parent closed the browser.
      */
     public function expireOverdue(?int $slotId = null, ?int $appointmentId = null, ?int $doctorProfileId = null, ?int $patientId = null): int
     {
@@ -457,7 +427,7 @@ class AppointmentBookingService
         return $expired;
     }
 
-    /** Ends an unpaid reservation: the seat is freed and any open payment attempt is marked expired. */
+    /** Ends an unpaid reservation: the time slot is freed and any open payment attempt is marked expired. */
     public function release(Appointment $appointment, string $event, string $paymentStatus = PaymentTransaction::EXPIRED): void
     {
         $from = $appointment->status;
@@ -466,6 +436,7 @@ class AppointmentBookingService
         $appointment->events()->create(['event_type' => $event, 'from_status' => $from, 'to_status' => Appointment::EXPIRED, 'created_at' => now()]);
     }
 
+    /** One lock key per doctor and start time; the unique index on slot_lock_key stops double booking. */
     public function slotLockKey(int $doctorProfileId, CarbonImmutable $localStart): string
     {
         return 'doctor:'.$doctorProfileId.':'.$localStart->utc()->format('YmdHis');

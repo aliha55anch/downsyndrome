@@ -120,7 +120,8 @@ Route::redirect('/doctors.html', '/doctors');
 Route::redirect('/doctor_detail.html', '/doctors');
 Route::redirect('/admin_doctors.html', '/admin/doctors');
 Route::get('/doctors', [PublicDoctorController::class, 'index'])->name('doctors.index');
-Route::get('/doctors/seats', [AppointmentBookingController::class, 'browse'])->name('appointments.browse');
+Route::get('/doctors/slots', [AppointmentBookingController::class, 'browse'])->name('appointments.browse');
+Route::redirect('/doctors/seats', '/doctors/slots', 301);
 Route::get('/doctors/{doctorProfile}', [PublicDoctorController::class, 'show'])->name('doctors.show');
 Route::get('/doctors/{doctorProfile}/photo', [PublicDoctorController::class, 'photo'])->name('doctors.photo');
 Route::get('/doctors/{doctorProfile}/availability/slots', [AppointmentBookingController::class, 'slots'])->name('doctors.slots');
@@ -203,7 +204,6 @@ Route::middleware(['auth', 'role:pending_doctor,approved_doctor'])->prefix('doct
     Route::post('/availability/publish', [DoctorAvailabilityController::class, 'publishWeekly'])->name('availability.publish');
     Route::post('/availability/slots', [DoctorAvailabilityController::class, 'storeAppointmentSlot'])->name('availability.slots.store');
     Route::put('/availability/slots/{slot}', [DoctorAvailabilityController::class, 'updateAppointmentSlot'])->name('availability.slots.update');
-    Route::put('/availability/slots/{slot}/seats', [DoctorAvailabilityController::class, 'updateSlotSeats'])->name('availability.slots.seats');
     Route::delete('/availability/slots/{slot}', [DoctorAvailabilityController::class, 'closeAppointmentSlot'])->name('availability.slots.close');
     Route::post('/availability/unavailable', [DoctorAvailabilityController::class, 'storeUnavailable'])->name('availability.unavailable.store');
     Route::delete('/availability/unavailable/{period}', [DoctorAvailabilityController::class, 'destroyUnavailable'])->name('availability.unavailable.destroy');
@@ -307,6 +307,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
         Route::get('/appointments/{appointment}', [AppointmentManagementController::class, 'show'])->name('appointments.show');
         Route::post('/appointments/{appointment}/resolve', [AppointmentManagementController::class, 'resolve'])->name('appointments.resolve');
         Route::get('/refunds', [RefundManagementController::class, 'index'])->name('refunds.index');
+        Route::post('/refunds/{refundCase}/approve', [RefundManagementController::class, 'approve'])->middleware('throttle:10,1')->name('refunds.approve');
         Route::patch('/refunds/{refundCase}', [RefundManagementController::class, 'update'])->name('refunds.update');
         Route::get('/prescriptions/{appointment}', [AppointmentPrescriptionController::class, 'show'])->name('prescriptions.show');
         Route::get('/prescriptions/{appointment}/download', [AppointmentPrescriptionController::class, 'download'])->name('prescriptions.download');

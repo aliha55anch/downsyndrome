@@ -50,7 +50,7 @@ class VisitDetailsTest extends TestCase
         $option = $this->profile->consultationOptions()->create(['type' => $type, 'duration_minutes' => 30, 'fee' => 2500, 'is_active' => true]);
         $start = CarbonImmutable::now('Asia/Karachi')->addDays(3)->setTime(10, 0);
         $slot = DoctorAppointmentSlot::create([
-            'doctor_profile_id' => $this->profile->id, 'consultation_option_id' => $option->id, 'seats' => 1,
+            'doctor_profile_id' => $this->profile->id, 'consultation_option_id' => $option->id,
             'starts_at' => $start->utc(), 'ends_at' => $start->addMinutes(30)->utc(), 'timezone' => 'Asia/Karachi',
             'meeting_url' => $link, 'clinic_location' => $clinic, 'status' => DoctorAppointmentSlot::OPEN,
         ]);
@@ -59,7 +59,7 @@ class VisitDetailsTest extends TestCase
             'doctor_appointment_slot_id' => $slot->id, 'consultation_type' => $type, 'duration_minutes' => 30,
             'starts_at' => $start->utc(), 'ends_at' => $start->addMinutes(30)->utc(), 'timezone' => 'Asia/Karachi',
             'amount_minor' => 250000, 'currency' => 'PKR', 'status' => Appointment::PENDING_PAYMENT, 'hold_expires_at' => now('UTC')->addMinutes(3),
-            'slot_lock_key' => 'slot:'.$slot->id.':seat:1', 'idempotency_key' => (string) Str::uuid(), 'meeting_link' => $link,
+            'slot_lock_key' => 'doctor:'.$this->profile->id.':'.$start->utc()->format('YmdHis'), 'idempotency_key' => (string) Str::uuid(), 'meeting_link' => $link,
         ]);
         $this->assertNull($appointment->fresh()->check_in_code, 'No code before payment.');
         $payment = $appointment->payments()->create([
@@ -133,7 +133,7 @@ class VisitDetailsTest extends TestCase
             ->assertSee('Clinic location for this slot')->assertSee('Sunrise Clinic, 12 Garden Road, Lahore');
 
         $this->actingAs($this->doctor)->post(route('doctor.availability.slots.store'), [
-            'consultation_option_id' => $option->id, 'date' => $date, 'starts_at' => '15:00', 'seats' => 2, 'clinic_location' => 'Branch Clinic, Model Town, Lahore',
+            'consultation_option_id' => $option->id, 'date' => $date, 'starts_at' => '15:00', 'clinic_location' => 'Branch Clinic, Model Town, Lahore',
         ])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('doctor_appointment_slots', ['consultation_option_id' => $option->id, 'clinic_location' => 'Branch Clinic, Model Town, Lahore']);
     }

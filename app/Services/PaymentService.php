@@ -135,7 +135,7 @@ class PaymentService
             if ($locked->status !== PaymentTransaction::PENDING) {
                 return $locked;
             }
-            // The payment window is fixed when the seat is reserved; starting checkout never extends it.
+            // The payment window is fixed when the time slot is reserved; starting checkout never extends it.
             $payable = $locked->payable;
             $window = $payable instanceof \App\Models\Appointment && $payable->status === \App\Models\Appointment::PENDING_PAYMENT
                 ? $payable->holdExpiresAtUtc() : null;

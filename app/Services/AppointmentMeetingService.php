@@ -7,6 +7,7 @@ use App\Models\Appointment;
 use App\Models\PaymentTransaction;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Throwable;
 
 class AppointmentMeetingService
 {
@@ -23,10 +24,18 @@ class AppointmentMeetingService
         $payment = $appointment->payments()->latest('id')->first();
         if ($payment && $payment->status !== PaymentTransaction::PAID) return false;
 
-        $url = $this->provider->provision($appointment);
-        if ($url === null) return false;
-        if (filter_var($url, FILTER_VALIDATE_URL) === false || ! str_starts_with(strtolower($url), 'https://')) {
-            throw new RuntimeException('The configured meeting provider returned an invalid secure URL.');
+        try {
+            $url = $this->provider->provision($appointment);
+            if ($url === null) return false;
+            if (filter_var($url, FILTER_VALIDATE_URL) === false || ! str_starts_with(strtolower($url), 'https://')) {
+                throw new RuntimeException('The configured meeting provider returned an invalid secure URL.');
+            }
+        } catch (Throwable $exception) {
+            // A provider outage must not undo a confirmed, paid booking. The failure is logged and
+            // the next call (or the doctor adding a link by hand) can try again.
+            report($exception);
+            $appointment->events()->create(['event_type' => 'meeting_provider_failed', 'details' => ['provider' => config('services.meeting.provider', 'manual')], 'created_at' => now()]);
+            return false;
         }
 
         return DB::transaction(function () use ($appointment, $url): bool {

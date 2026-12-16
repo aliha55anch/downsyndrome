@@ -11,6 +11,9 @@
         $message->email_type === 'meeting_link_added' => 'Your consultation link is ready',
         $message->email_type === 'prescription_published' => 'Your prescription is available',
         str_starts_with($message->email_type, 'payment_refunded') => 'Your refund is confirmed',
+        $message->email_type === 'refund_processing' => 'Your refund is on its way',
+        $message->email_type === 'refund_failed' => 'Your refund is delayed',
+        $message->email_type === 'refund_rejected' => 'Refund decision',
         str_contains($message->email_type, 'cancellation') => 'Appointment cancellation update',
         $message->email_type === 'appointment_rescheduled' => 'Your appointment time changed',
         $message->email_type === 'appointment_completed' => 'Your consultation is complete',
@@ -29,6 +32,9 @@
         $message->email_type === 'meeting_link_added' => 'Your doctor shared the details you need to join your online consultation.',
         $message->email_type === 'prescription_published' => 'Your doctor published a prescription for this appointment.',
         str_starts_with($message->email_type, 'payment_refunded') => 'A refund update was verified for this appointment.',
+        $message->email_type === 'refund_processing' => 'We sent your refund to Safepay. We will email you again when Safepay confirms the money was returned.',
+        $message->email_type === 'refund_failed' => 'Safepay could not process your refund yet. Our team has been told and will retry it.',
+        $message->email_type === 'refund_rejected' => 'The refund for this appointment was reviewed and not approved. Contact us if you have questions.',
         default => 'There is an update to your Little Steps appointment. The latest details are below.',
     };
 @endphp

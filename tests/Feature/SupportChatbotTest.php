@@ -86,7 +86,7 @@ class SupportChatbotTest extends TestCase
             ['How do I book an appointment on Downstream?', '/doctors', 'verified patient account'],
             ['How can I find published learning activities?', '/activities', 'Filter by age group'],
             ['What services does Downstream offer?', '/', 'published learning activities'],
-            ['How can I check available appointment slots?', '/doctors/seats', 'Availability changes'],
+            ['How can I check available appointment slots?', '/doctors/slots', 'Availability changes'],
             ['How do I view my appointment history?', '/appointments', 'private booking records'],
             ['How does Safepay work?', '/payment-history', 'server must verify'],
             ['How do I cancel my appointment?', '/appointments', '24 hours'],

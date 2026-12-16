@@ -22,10 +22,10 @@
                     Book appointment
                 </span>
                 <h1>Choose a time. <span>We&rsquo;ll take care of the rest.</span></h1>
-                <p>Select a consultation type and an available time with {{ $profile->professional_title }} {{ $profile->user->name }}. Your seat is held for {{ config('services.appointments.payment_window_minutes', 3) }} minutes while you pay.</p>
+                <p>Select a consultation type and an available time with {{ $profile->professional_title }} {{ $profile->user->name }}. Each time is for one patient and is held for you for {{ config('services.appointments.payment_window_minutes', 3) }} minutes while you pay.</p>
 
                 <ol class="bk-steps" aria-label="Booking steps">
-                    <li class="is-current"><span>1</span><strong>Choose a seat</strong></li>
+                    <li class="is-current"><span>1</span><strong>Choose a time</strong></li>
                     <li><span>2</span><strong>Pay</strong></li>
                     <li><span>3</span><strong>Confirmed</strong></li>
                 </ol>
@@ -89,7 +89,7 @@
                         <div>
                             <span class="care-kicker">Appointment scheduling</span>
                             <h2>Choose a consultation and time</h2>
-                            <p>Three quick steps. Tapping a time holds your seat and takes you to payment ({{ config('services.appointments.payment_window_minutes', 3) }} minutes to pay).</p>
+                            <p>Three quick steps. Tapping a time holds it for you and takes you to payment ({{ config('services.appointments.payment_window_minutes', 3) }} minutes to pay).</p>
                         </div>
                     </div>
 
@@ -175,8 +175,8 @@
                     <h3>What happens next</h3>
                 </header>
                 <ol class="bk-next-list bk-timeline">
-                    <li><span>1</span><div><strong>Choose a seat</strong><p>Pick a consultation and an available time.</p></div></li>
-                    <li><span>2</span><div><strong>Pay within {{ config('services.appointments.payment_window_minutes', 3) }} minutes</strong><p>The seat is held for you while you pay.</p></div></li>
+                    <li><span>1</span><div><strong>Choose a time</strong><p>Pick a consultation and an available time.</p></div></li>
+                    <li><span>2</span><div><strong>Pay within {{ config('services.appointments.payment_window_minutes', 3) }} minutes</strong><p>The time is held for you while you pay.</p></div></li>
                     <li><span>3</span><div><strong>Booking confirmed</strong><p>Your appointment is booked once payment succeeds.</p></div></li>
                 </ol>
             </section>
@@ -250,13 +250,7 @@
         button.dataset.slotId = slot.slot_id ?? ''; button.dataset.clinicLocation = slot.clinic_location ?? '';
         button.className = 'booking-slot-button';
         const time = document.createElement('strong'); time.textContent = slot.label; button.appendChild(time);
-        if (slot.seats_left) {
-            const left = document.createElement('small');
-            left.className = slot.seats_left === 1 ? 'is-last' : '';
-            left.textContent = slot.seats_left === 1 ? 'Last seat' : `${slot.seats_left} seats left`;
-            button.appendChild(left);
-        }
-        button.setAttribute('aria-label', `Reserve a seat at ${slot.label}`);
+        button.setAttribute('aria-label', `Reserve the ${slot.label} appointment time`);
         button.addEventListener('focus', () => {
             slotDetail.textContent = type.selectedOptions[0]?.textContent.startsWith('Online')
                 ? 'Meeting link will be shared after the appointment is confirmed.'
@@ -294,7 +288,7 @@
                 return;
             }
             slots.forEach(slot => addSlotButton(grid, slot));
-            status.textContent = `${slots.length} available ${slots.length === 1 ? 'time' : 'times'}. Click one to reserve a seat.`;
+            status.textContent = `${slots.length} available ${slots.length === 1 ? 'time' : 'times'}. Click one to reserve it.`;
         } catch (error) {
             if (request !== requestNumber) return;
             grid.innerHTML = '<p class="booking-slot-placeholder is-error">We could not load times. Please try again.</p>';
@@ -342,7 +336,7 @@
         selectedStart.value = submitter.dataset.startsAt;
         selectedSlot.value = submitter?.dataset.slotId || '';
         grid.querySelectorAll('button').forEach(button => { button.disabled = true; });
-        status.textContent = 'Reserving your seat…';
+        status.textContent = 'Reserving your time…';
     });
 })();
 </script>

@@ -62,14 +62,13 @@
                 <div class="slot-add-form__grid">
                     <div class="slot-field"><label for="slot-date">Date</label><input id="slot-date" type="date" name="date" min="{{ $today }}" value="{{ old('date') }}" required></div>
                     <div class="slot-field"><label for="slot-start">Start time</label><input id="slot-start" type="time" name="starts_at" value="{{ old('starts_at') }}" required><small class="hint">Ends after {{ $option->duration_minutes }} minutes</small></div>
-                    <div class="slot-field"><label for="slot-seats">Seats</label><input id="slot-seats" type="number" name="seats" min="1" max="50" value="{{ old('seats', 1) }}" required><small class="hint">Patients who can book this time</small></div>
                     @if($isOnline)
                         <div class="slot-field slot-field--wide"><label for="slot-meeting-url">Meeting link</label><input id="slot-meeting-url" type="url" name="meeting_url" value="{{ old('meeting_url') }}" placeholder="https://" required><small class="hint">Shared with the patient once the booking is confirmed.</small></div>
                     @else
                         <div class="slot-field slot-field--wide"><label for="slot-clinic">Clinic location for this slot</label><input id="slot-clinic" type="text" name="clinic_location" maxlength="500" value="{{ old('clinic_location', $defaultClinic) }}" placeholder="Clinic name, street, city" required><small class="hint">Printed on the patient's receipt and email. Change it if you see patients somewhere else on this day.</small></div>
                     @endif
                 </div>
-                <div class="slot-add-form__actions"><button class="btn btn-blue" type="submit">Add slot</button></div>
+                <div class="slot-add-form__actions"><small class="hint">Each slot is for one patient. Once it is booked, other parents can no longer choose it.</small><button class="btn btn-blue" type="submit">Add slot</button></div>
             </form>
         @endif
 
@@ -77,25 +76,16 @@
             @forelse($openSlots->groupBy(fn ($slot) => $slot->localStartsAt()->toDateString()) as $date => $daySlots)
                 <h3 class="slot-day">{{ \Carbon\CarbonImmutable::parse($date)->format('l, M j, Y') }}</h3>
                 @foreach($daySlots as $slot)
-                    @php($taken = $seatsTaken[$slot->id] ?? 0)
                     <article class="slot-card">
                         <div class="slot-card__time">
                             <strong>{{ $slot->localStartsAt()->format('g:i A') }}</strong>
                             <span>to {{ $slot->localEndsAt()->format('g:i A') }}</span>
                         </div>
-                        <div class="slot-card__seats">
-                            <span class="slot-dots" aria-hidden="true">@for($i = 1; $i <= min($slot->seats, 12); $i++)<i class="slot-dot {{ $i <= $taken ? 'is-taken' : '' }}"></i>@endfor</span>
+                        <div class="slot-card__state">
+                            <span class="slot-card__count"><i class="slot-dot" aria-hidden="true"></i> <strong>Available</strong></span>
                             @if(! $isOnline && $slot->clinic_location)<span class="slot-card__place">{{ $slot->clinic_location }}</span>@endif
-                            <span class="slot-card__count"><strong>{{ $slot->seats - $taken }}</strong> of {{ $slot->seats }} {{ $slot->seats === 1 ? 'seat' : 'seats' }} free</span>
                         </div>
                         <div class="slot-card__actions">
-                            <form method="POST" action="{{ route('doctor.availability.slots.seats', $slot) }}" class="slot-seat-form">
-                                @csrf @method('PUT')
-                                <label class="sr-only" for="seats-{{ $slot->id }}">Seats for {{ $slot->localStartsAt()->format('M j g:i A') }}</label>
-                                <span class="slot-seat-form__label" aria-hidden="true">Seats</span>
-                                <input id="seats-{{ $slot->id }}" type="number" name="seats" min="{{ max(1, $taken) }}" max="50" value="{{ $slot->seats }}" required>
-                                <button class="btn btn-outline btn-small" type="submit">Update</button>
-                            </form>
                             <details class="slot-edit">
                                 <summary class="btn btn-outline btn-small">Edit time</summary>
                                 <form method="POST" action="{{ route('doctor.availability.slots.update', $slot) }}" class="slot-edit__form">
@@ -122,7 +112,7 @@
     </section>
 
     <section class="doctor-panel" aria-labelledby="reserved-title">
-        <div class="panel-heading"><div><h2 id="reserved-title">Reserved slots</h2><p class="muted">Slots with every seat taken. Manage a booking from its appointment page.</p></div></div>
+        <div class="panel-heading"><div><h2 id="reserved-title">Reserved slots</h2><p class="muted">Slots a patient has booked or is paying for right now. Manage a booking from its appointment page.</p></div></div>
         <div class="slot-day-list">
             @forelse($reservedSlots as $slot)
                 <article class="slot-card slot-card--reserved">
@@ -130,10 +120,10 @@
                         <strong>{{ $slot->localStartsAt()->format('g:i A') }}</strong>
                         <span>to {{ $slot->localEndsAt()->format('g:i A') }}</span>
                     </div>
-                    <div class="slot-card__seats">
+                    @php($booked = ($slotStates[$slot->id] ?? null) === \App\Models\DoctorAppointmentSlot::STATE_BOOKED)
+                    <div class="slot-card__state">
                         <span class="slot-card__date">{{ $slot->localStartsAt()->format('D, M j, Y') }}</span>
-                        <span class="slot-dots" aria-hidden="true">@for($i = 1; $i <= min($slot->seats, 12); $i++)<i class="slot-dot is-taken"></i>@endfor</span>
-                        <span class="slot-card__count"><strong>Full</strong> · {{ $slot->seats }} of {{ $slot->seats }} {{ $slot->seats === 1 ? 'seat' : 'seats' }} taken</span>
+                        <span class="slot-card__count"><i class="slot-dot is-taken" aria-hidden="true"></i> <strong>{{ $booked ? 'Booked' : 'Temporarily reserved' }}</strong>@unless($booked)<span> · a patient is reviewing or paying</span>@endunless</span>
                     </div>
                     @if(($activeAppointments[$slot->id] ?? collect())->isNotEmpty())
                         <ul class="slot-bookings">

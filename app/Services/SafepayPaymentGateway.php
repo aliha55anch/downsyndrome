@@ -103,6 +103,62 @@ class SafepayPaymentGateway
         ], '', '&', PHP_QUERY_RFC3986);
     }
 
+    /**
+     * Asks Safepay to refund part or all of a captured payment (Safepay "Refund API").
+     * Safepay answers with the tracker state TRACKER_REFUNDED (full) or TRACKER_PARTIAL_REFUND (partial).
+     * The money movement itself is recorded only from the signed payment.refunded webhook.
+     *
+     * @return array{outcome: 'accepted'|'rejected'|'unknown', state: ?string, error_codes: list<string>, http_status: ?int}
+     */
+    public function refund(string $tracker, int $amountMinor, string $currency): array
+    {
+        $this->assertReadyFor($currency);
+        if (! preg_match('/^track_[A-Za-z0-9-]+$/', $tracker)) {
+            throw new RuntimeException('Safepay payment reference is not valid for a refund.');
+        }
+        if ($amountMinor < 1) {
+            throw new RuntimeException('A refund needs a positive amount.');
+        }
+
+        $base = rtrim(config('services.safepay.api_host'), '/');
+        $secret = ['X-SFPY-MERCHANT-SECRET' => config('services.safepay.secret_key')];
+        try {
+            // Safepay's refund guide authenticates with a time-based token (TBT) created from the secret key.
+            $auth = Http::acceptJson()->asJson()->withHeaders($secret)->withOptions(['allow_redirects' => false])
+                ->connectTimeout(5)->timeout(12)->post($base.'/client/passport/v1/token', []);
+            if (! $auth->successful() || ! is_string($auth->json('data'))) {
+                $this->logProviderFailure('refund_auth_token', $auth);
+                // No refund request was sent, so the admin can safely try again.
+                return ['outcome' => 'rejected', 'state' => null, 'error_codes' => ['auth_token_unavailable'], 'http_status' => $auth->status()];
+            }
+
+            $path = str_replace('{tracker}', rawurlencode($tracker), (string) config('services.safepay.refund_path'));
+            $response = Http::acceptJson()->asJson()->withHeaders($secret)->withToken($auth->json('data'))
+                ->withOptions(['allow_redirects' => false])->connectTimeout(5)->timeout(20)
+                ->post($base.'/'.ltrim($path, '/'), ['amount' => $amountMinor, 'currency' => strtoupper($currency)]);
+        } catch (\Illuminate\Http\Client\ConnectionException) {
+            // Safepay may or may not have received the request. Its guide says to check the payment before retrying.
+            return ['outcome' => 'unknown', 'state' => null, 'error_codes' => ['connection_error'], 'http_status' => null];
+        }
+
+        $state = $response->json('data.tracker.state');
+        $state = is_string($state) ? Str::limit(preg_replace('/[^A-Z0-9_]/', '', strtoupper($state)) ?? '', 60, '') : null;
+        if ($response->successful() && in_array($state, ['TRACKER_REFUNDED', 'TRACKER_PARTIAL_REFUND'], true)) {
+            return ['outcome' => 'accepted', 'state' => $state, 'error_codes' => [], 'http_status' => $response->status()];
+        }
+
+        $this->logProviderFailure('refund', $response);
+        $codes = collect((array) $response->json('status.errors', []))
+            ->map(fn ($error) => is_string($error) ? $error : (is_array($error) ? ($error['code'] ?? $error['type'] ?? null) : null))
+            ->filter(fn ($code) => is_string($code))
+            ->map(fn (string $code) => Str::limit(preg_replace('/[^A-Za-z0-9_. -]/', '', $code) ?? '', 80, ''))
+            ->filter()->unique()->take(5)->values()->all();
+        // A clear 4xx means Safepay refused the request and moved no money. Anything else is uncertain.
+        $outcome = $response->clientError() ? 'rejected' : 'unknown';
+
+        return ['outcome' => $outcome, 'state' => $state ?: null, 'error_codes' => $codes, 'http_status' => $response->status()];
+    }
+
     public function verifiesWebhook(string $rawBody, ?string $signature): bool
     {
         $secret = (string) config('services.safepay.webhook_secret');

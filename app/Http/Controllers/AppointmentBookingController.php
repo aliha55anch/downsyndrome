@@ -33,20 +33,21 @@ class AppointmentBookingController extends Controller
     }
 
 
-    /** Parents browse every open seat and filter by doctor, specialty, date, seats and consultation type. */
-    public function browse(Request $request)
+    /** Parents browse upcoming appointment slots (one patient each) and filter by doctor, specialty, date and consultation type. */
+    public function browse(Request $request, AppointmentBookingService $booking)
     {
         $filters = $request->validate([
             'doctor' => ['nullable', 'integer'], 'specialty' => ['nullable', 'integer'],
-            'date' => ['nullable', 'date_format:Y-m-d'], 'seats' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
             'type' => ['nullable', 'in:online,in_person'],
         ]);
+        // Free reservations whose payment time ran out, so their slots show as available again.
+        $booking->expireOverdue();
         $now = now('UTC');
-        $seatsLeft = DoctorAppointmentSlot::seatsLeftSql();
         $slots = DoctorAppointmentSlot::query()
             ->with(['doctorProfile.user', 'doctorProfile.specialties', 'consultationOption'])
-            ->select('doctor_appointment_slots.*')->selectRaw($seatsLeft.' as seats_left', [$now, $now])
-            ->where('doctor_appointment_slots.status', DoctorAppointmentSlot::OPEN)
+            ->select('doctor_appointment_slots.*')
+            ->whereIn('doctor_appointment_slots.status', [DoctorAppointmentSlot::OPEN, DoctorAppointmentSlot::BOOKED])
             ->where('doctor_appointment_slots.starts_at', '>', $now)
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('doctor_unavailable_periods')
                 ->whereColumn('doctor_unavailable_periods.doctor_profile_id', 'doctor_appointment_slots.doctor_profile_id')
@@ -54,7 +55,6 @@ class AppointmentBookingController extends Controller
                 ->whereColumn('doctor_unavailable_periods.ends_at', '>', 'doctor_appointment_slots.starts_at'))
             ->whereHas('doctorProfile', fn ($q) => $q->publiclyBookable())
             ->whereHas('consultationOption', fn ($q) => $q->where('is_active', true)->when($filters['type'] ?? null, fn ($t, $type) => $t->where('type', $type)))
-            ->whereRaw($seatsLeft.' >= ?', [$now, $now, max(1, (int) ($filters['seats'] ?? 1))])
             ->when($filters['doctor'] ?? null, fn ($q, $id) => $q->where('doctor_profile_id', $id))
             ->when($filters['specialty'] ?? null, fn ($q, $id) => $q->whereHas('doctorProfile.specialties', fn ($sp) => $sp->where('medical_specialties.id', $id)))
             ->when($filters['date'] ?? null, function ($q, string $date): void {
@@ -68,6 +68,7 @@ class AppointmentBookingController extends Controller
                 });
             })
             ->orderBy('doctor_appointment_slots.starts_at')->paginate(12)->withQueryString();
+        $slots->getCollection()->each(fn (DoctorAppointmentSlot $slot) => $slot->setAttribute('booking_state', $slot->bookingState()));
 
         return view('appointments.browse', [
             'slots' => $slots, 'filters' => $filters,
@@ -76,7 +77,7 @@ class AppointmentBookingController extends Controller
         ]);
     }
 
-    /** Payment page with the server-controlled countdown for a reserved seat. */
+    /** Payment page with the server-controlled countdown for a reserved time slot. */
     public function pay(Request $request, Appointment $appointment, AppointmentBookingService $booking)
     {
         abort_unless($request->user()->id === $appointment->patient_user_id, 404);
@@ -94,7 +95,7 @@ class AppointmentBookingController extends Controller
         return view('appointments.pay', ['appointment' => $appointment, 'payment' => $appointment->payments->sortByDesc('id')->first()]);
     }
 
-    /** Small JSON endpoint the countdown uses; it also releases the seat the moment the time is up. */
+    /** Small JSON endpoint the countdown uses; it also releases the slot the moment the time is up. */
     public function payStatus(Request $request, Appointment $appointment, AppointmentBookingService $booking)
     {
         abort_unless($request->user()->id === $appointment->patient_user_id, 404);
@@ -105,7 +106,7 @@ class AppointmentBookingController extends Controller
         return response()->json(['status' => $appointment->status, 'remaining_seconds' => $remaining]);
     }
 
-    /** The parent gives the reserved seat back before paying. */
+    /** The parent gives the reserved time slot back before paying. */
     public function releasePayment(Request $request, Appointment $appointment, AppointmentBookingService $booking)
     {
         abort_unless($request->user()->id === $appointment->patient_user_id, 404);
@@ -113,11 +114,11 @@ class AppointmentBookingController extends Controller
             $appointment->payments()->lockForUpdate()->get();
             $locked = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
             if ($locked->status === Appointment::PENDING_PAYMENT) {
-                $booking->release($locked, 'payment_abandoned_seat_released', PaymentTransaction::CANCELLED);
+                $booking->release($locked, 'payment_abandoned_slot_released', PaymentTransaction::CANCELLED);
             }
         }, attempts: 3);
 
-        return redirect()->route('appointments.browse')->with('status', 'Your seat was released. Choose another seat whenever you are ready.');
+        return redirect()->route('appointments.browse')->with('status', 'Your reserved time was released. Choose another time whenever you are ready.');
     }
 
     public function slots(Request $request, DoctorProfile $doctorProfile, AppointmentAvailabilityService $availability)
@@ -126,7 +127,7 @@ class AppointmentBookingController extends Controller
         $data = $request->validate(['date' => ['required', 'date_format:Y-m-d'], 'consultation_option_id' => ['required', 'integer']]);
         $option = DoctorConsultationOption::whereKey($data['consultation_option_id'])->where('doctor_profile_id', $doctorProfile->id)->where('is_active', true)->firstOrFail();
         $date = CarbonImmutable::createFromFormat('!Y-m-d', $data['date'], $doctorProfile->timezone);
-        return response()->json(['slots' => $availability->slotsForDate($doctorProfile, $option, $date)->map(fn ($slot) => ['value' => $slot['value'], 'label' => $slot['label'], 'slot_id' => $slot['doctor_appointment_slot_id'], 'clinic_location' => $slot['clinic_location'], 'seats_left' => $slot['seats_left'] ?? null, 'seats_total' => $slot['seats_total'] ?? null])]);
+        return response()->json(['slots' => $availability->slotsForDate($doctorProfile, $option, $date)->map(fn ($slot) => ['value' => $slot['value'], 'label' => $slot['label'], 'slot_id' => $slot['doctor_appointment_slot_id'], 'clinic_location' => $slot['clinic_location']])]);
     }
 
     public function review(Request $request, DoctorProfile $doctorProfile, AppointmentBookingService $booking): View

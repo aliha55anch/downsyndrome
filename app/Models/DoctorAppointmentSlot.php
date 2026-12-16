@@ -13,7 +13,11 @@ class DoctorAppointmentSlot extends Model
     public const BOOKED = 'booked';
     public const CLOSED = 'closed';
 
-    protected $fillable = ['doctor_profile_id', 'consultation_option_id', 'starts_at', 'ends_at', 'timezone', 'seats', 'meeting_url', 'clinic_location', 'status'];
+    public const STATE_AVAILABLE = 'available';
+    public const STATE_RESERVED = 'reserved';
+    public const STATE_BOOKED = 'booked';
+
+    protected $fillable = ['doctor_profile_id', 'consultation_option_id', 'starts_at', 'ends_at', 'timezone', 'meeting_url', 'clinic_location', 'status'];
 
     protected function casts(): array
     {
@@ -25,27 +29,35 @@ class DoctorAppointmentSlot extends Model
     public function appointment(): \Illuminate\Database\Eloquent\Relations\HasOne { return $this->hasOne(Appointment::class, 'doctor_appointment_slot_id'); }
     public function appointments(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(Appointment::class, 'doctor_appointment_slot_id'); }
 
-    /** Seats taken by confirmed bookings and by payments still inside their reservation window. */
-    public function seatsTaken(?int $ignoreAppointmentId = null, ?int $ignoreHoldId = null): int
+    /**
+     * One slot is one appointment for one patient. The state shown to parents and the doctor:
+     * booked (an appointment holds it), reserved (a patient is reviewing or paying) or available.
+     * Any overlapping booking for the same doctor counts, so online and physical times never collide.
+     */
+    public function bookingState(?int $ignoreAppointmentId = null, ?int $ignoreHoldId = null): string
     {
-        $appointments = $this->appointments()->holdingSeat()
-            ->when($ignoreAppointmentId, fn ($q) => $q->where('id', '!=', $ignoreAppointmentId))->count();
-        $holds = AppointmentSlotHold::where('doctor_appointment_slot_id', $this->id)
-            ->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', now('UTC'))
-            ->when($ignoreHoldId, fn ($q) => $q->where('id', '!=', $ignoreHoldId))->count();
+        $start = CarbonImmutable::parse($this->getRawOriginal('starts_at'), 'UTC');
+        $end = CarbonImmutable::parse($this->getRawOriginal('ends_at'), 'UTC');
+        $now = CarbonImmutable::now('UTC');
+        $sameTime = fn ($query) => $query->where(fn ($q) => $q->where('doctor_appointment_slot_id', $this->id)
+            ->orWhere(fn ($overlap) => $overlap->where('doctor_profile_id', $this->doctor_profile_id)
+                ->where('starts_at', '<', $end)->where('ends_at', '>', $start)));
 
-        return $appointments + $holds;
+        $appointments = Appointment::query()->tap($sameTime)
+            ->when($ignoreAppointmentId, fn ($q) => $q->whereKeyNot($ignoreAppointmentId));
+        if ((clone $appointments)->firmlyBooked()->exists()) {
+            return self::STATE_BOOKED;
+        }
+        $paying = (clone $appointments)->where('status', Appointment::PENDING_PAYMENT)->where('hold_expires_at', '>', $now)->exists();
+        $reviewing = AppointmentSlotHold::query()->tap($sameTime)->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', $now)
+            ->when($ignoreHoldId, fn ($q) => $q->whereKeyNot($ignoreHoldId))->exists();
+
+        return $paying || $reviewing ? self::STATE_RESERVED : self::STATE_AVAILABLE;
     }
 
-    public function seatsLeft(?int $ignoreAppointmentId = null, ?int $ignoreHoldId = null): int
+    public function isAvailable(?int $ignoreAppointmentId = null, ?int $ignoreHoldId = null): bool
     {
-        return max(0, (int) $this->seats - $this->seatsTaken($ignoreAppointmentId, $ignoreHoldId));
-    }
-
-    /** SQL fragment for "seats still free", usable in WHERE clauses on this table. */
-    public static function seatsLeftSql(): string
-    {
-        return "(doctor_appointment_slots.seats - (select count(*) from appointments where appointments.doctor_appointment_slot_id = doctor_appointment_slots.id and (appointments.status in ('pending_cancellation','confirmed','rescheduled') or (appointments.status = 'pending_confirmation' and appointments.slot_lock_key is not null) or (appointments.status = 'pending_payment' and appointments.hold_expires_at > ?))) - (select count(*) from appointment_slot_holds where appointment_slot_holds.doctor_appointment_slot_id = doctor_appointment_slots.id and appointment_slot_holds.status = 'held' and appointment_slot_holds.expires_at > ?))";
+        return $this->bookingState($ignoreAppointmentId, $ignoreHoldId) === self::STATE_AVAILABLE;
     }
 
     public function localStartsAt(): CarbonImmutable { return CarbonImmutable::parse($this->getRawOriginal('starts_at'), 'UTC')->setTimezone($this->timezone); }

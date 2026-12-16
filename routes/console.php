@@ -17,8 +17,8 @@ Artisan::command('app:info', function () {
 
 Artisan::command('appointments:expire-pending', function (AppointmentBookingService $booking): void {
     $expired = $booking->expireOverdue();
-    $this->info("Released {$expired} unpaid seat reservations whose payment time ran out.");
-})->purpose('Release seats whose 3-minute payment window has expired');
+    $this->info("Released {$expired} unpaid appointment reservations whose payment time ran out.");
+})->purpose('Release appointment slots whose 3-minute payment window has expired');
 
 Artisan::command('appointments:send-reminders', function (): void {
     $dispatcher = app(AppointmentEmailDispatcher::class);
