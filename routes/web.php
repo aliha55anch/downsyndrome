@@ -117,6 +117,8 @@ Route::redirect('/admin_activities.html', '/admin/activities');
 Route::redirect('/parent_dashboard.html', '/dashboard');
 Route::redirect('/parent_child.html', '/dashboard/children');
 Route::redirect('/doctors.html', '/doctors');
+Route::redirect('/doctor_detail.html', '/doctors');
+Route::redirect('/admin_doctors.html', '/admin/doctors');
 Route::get('/doctors', [PublicDoctorController::class, 'index'])->name('doctors.index');
 Route::get('/doctors/seats', [AppointmentBookingController::class, 'browse'])->name('appointments.browse');
 Route::get('/doctors/{doctorProfile}', [PublicDoctorController::class, 'show'])->name('doctors.show');

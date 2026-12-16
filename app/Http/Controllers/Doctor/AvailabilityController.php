@@ -7,7 +7,6 @@ use App\Models\DoctorProfile;
 use App\Models\DoctorAppointmentSlot;
 use App\Models\Appointment;
 use App\Models\AppointmentSlotHold;
-use App\Services\DoctorAvailabilityService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

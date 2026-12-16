@@ -7,7 +7,6 @@ use App\Models\ActivityCategory;
 use App\Models\Child;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ChildController extends Controller

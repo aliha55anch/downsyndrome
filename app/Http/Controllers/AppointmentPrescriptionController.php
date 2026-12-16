@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Appointment;
 use App\Models\AppointmentPrescription;
-use App\Models\User;
 use App\Services\AppointmentEmailDispatcher;
 use App\Services\AppointmentLifecycleNotifier;
 use App\Services\PrescriptionPdf;

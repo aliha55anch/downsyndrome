@@ -5,14 +5,10 @@ use App\Jobs\SendConsultationRequestEmail;
 use App\Models\Appointment;
 use App\Models\AppointmentEmail;
 use App\Models\ConsultationRequestEmail;
-use App\Models\AppointmentSlotHold;
-use App\Models\DoctorAppointmentSlot;
-use App\Models\PaymentTransaction;
 use App\Services\AppointmentBookingService;
 use App\Services\AppointmentEmailDispatcher;
 use App\Services\GoogleAppsScriptMailer;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('app:info', function () {

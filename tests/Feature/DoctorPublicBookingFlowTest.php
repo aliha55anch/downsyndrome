@@ -157,17 +157,15 @@ class DoctorPublicBookingFlowTest extends TestCase
         $this->actingAs($other)->post(route('appointments.review', $profile), array_merge($payload, ['idempotency_key' => (string) Str::uuid()]))->assertSessionHasErrors('slot');
     }
 
-    public function test_old_static_doctor_pages_no_longer_contain_demo_profiles(): void
+    public function test_old_static_doctor_pages_are_removed_and_redirect_to_live_pages(): void
     {
-        $directory = file_get_contents(public_path('doctors.html'));
-        $detail = file_get_contents(public_path('doctor_detail.html'));
-        $admin = file_get_contents(public_path('admin_doctors.html'));
+        foreach (['doctors.html', 'doctor_detail.html', 'admin_doctors.html', 'assets/js/data.js'] as $legacy) {
+            $this->assertFileDoesNotExist(public_path($legacy));
+        }
 
-        $this->assertStringContainsString('/doctors', $directory);
-        $this->assertStringNotContainsString('Dr. Ayesha Khan', $directory);
-        $this->assertStringNotContainsString('Dr. Ayesha Khan', $detail);
-        $this->assertStringNotContainsString('Dr. Ayesha Khan', $admin);
-        $this->assertStringNotContainsString('defaultDoctors', file_get_contents(public_path('assets/js/data.js')));
+        $this->get('/doctors.html')->assertRedirect('/doctors');
+        $this->get('/doctor_detail.html')->assertRedirect('/doctors');
+        $this->get('/admin_doctors.html')->assertRedirect('/admin/doctors');
     }
 
     private function doctor(string $prefix, string $role, string $status, bool $published): User

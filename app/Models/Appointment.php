@@ -112,9 +112,4 @@ class Appointment extends Model
                 ->orWhere(fn ($pending) => $pending->where('status', self::PENDING_PAYMENT)->where('hold_expires_at', '>', now('UTC')));
         });
     }
-
-    public function isActive(): bool
-    {
-        return in_array($this->status, self::BLOCKING_STATUSES, true);
-    }
 }

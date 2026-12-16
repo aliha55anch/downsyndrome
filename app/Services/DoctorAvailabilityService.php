@@ -77,30 +77,6 @@ class DoctorAvailabilityService
         return $open->sortBy(fn (array $interval) => $interval['start']->timestamp)->values();
     }
 
-    /** @return Collection<int, array{date: string, intervals: Collection}> */
-    public function intervalsForRange(DoctorProfile $profile, CarbonImmutable $from, CarbonImmutable $through): Collection
-    {
-        if ($through->lessThan($from)) {
-            throw new InvalidArgumentException('The availability range end must be on or after its start.');
-        }
-        $timezone = $profile->timezone ?: config('app.timezone', 'UTC');
-        $first = $from->setTimezone($timezone)->startOfDay();
-        $last = $through->setTimezone($timezone)->startOfDay();
-        if ($first->diffInDays($last) > 92) {
-            throw new InvalidArgumentException('Availability ranges may cover at most 93 days.');
-        }
-        // Load the weekly schedule and the overlapping unavailable periods once for the whole range.
-        $periods = $profile->availabilityPeriods()->with('breaks')->get();
-        $unavailable = $profile->unavailablePeriods()
-            ->where('starts_at', '<=', $last->endOfDay()->utc())
-            ->where('ends_at', '>=', $first->utc())->get();
-        $days = collect();
-        for ($day = $first; $day->lessThanOrEqualTo($last); $day = $day->addDay()) {
-            $days->push(['date' => $day->toDateString(), 'intervals' => $this->intervalsForDate($profile, $day, $periods, $unavailable)]);
-        }
-        return $days;
-    }
-
     /** @param Collection<int, array{start: CarbonImmutable, end: CarbonImmutable}> $segments */
     private function subtract(Collection $segments, CarbonImmutable $blockedStart, CarbonImmutable $blockedEnd): Collection
     {

@@ -132,9 +132,4 @@ class DoctorProfile extends Model
 
         return $missing;
     }
-
-    public function hasRequiredDocuments(): bool
-    {
-        return $this->currentDocuments()->whereIn('document_type', ['license', 'qualification'])->whereIn('status', ['pending', 'approved'])->distinct('document_type')->count('document_type') === 2;
-    }
 }
