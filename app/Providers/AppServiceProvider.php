@@ -12,6 +12,9 @@ use App\Models\Child;
 use App\Policies\ChildPolicy;
 use App\Contracts\MeetingProvider;
 use App\Services\ManualMeetingProvider;
+use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
+use Symfony\Component\Mailer\Transport\Dsn;
 use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
@@ -31,6 +34,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Child::class, ChildPolicy::class);
         // The site does not load Tailwind, so use the project's own pagination markup by default.
         Paginator::defaultView('pagination.care');
+
+        // Brevo's HTTPS API as an extra mail transport (MAIL_MAILER=brevo), for hosts that block outbound SMTP.
+        Mail::extend('brevo', function () {
+            $dsn = new Dsn('brevo+api', 'default', (string) config('services.brevo.key'));
+
+            return (new BrevoTransportFactory())->create($dsn);
+        });
 
         VerifyEmail::toMailUsing(function (object $notifiable, string $url): MailMessage {
             return (new MailMessage)

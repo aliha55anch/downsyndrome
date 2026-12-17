@@ -38,4 +38,7 @@ return [
             ? 'https://getsafepay.com'
             : 'https://sandbox.api.getsafepay.com',
     ],
+    'brevo' => [
+        'key' => env('BREVO_API_KEY'),
+    ],
 ];

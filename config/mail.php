@@ -31,6 +31,10 @@ return [
             'timeout' => 30,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
+        // Brevo over its HTTPS API (registered in AppServiceProvider); used where outbound SMTP is blocked.
+        'brevo' => [
+            'transport' => 'brevo',
+        ],
         'array' => [
             'transport' => 'array',
         ],

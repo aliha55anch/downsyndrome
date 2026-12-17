@@ -13,10 +13,19 @@ use InvalidArgumentException;
 
 class GoogleAppsScriptMailer
 {
+    /**
+     * Mailers that deliver the outbox through Laravel Mail, mapped to the config key holding their API key.
+     * Any other mailer falls back to the Google Apps Script web app.
+     */
+    private const API_MAILERS = [
+        'resend' => ['services.resend.api_key', 'RESEND_API_KEY', 'Resend'],
+        'brevo' => ['services.brevo.key', 'BREVO_API_KEY', 'Brevo'],
+    ];
+
     public function isConfigured(): bool
     {
-        if (config('mail.default') === 'resend') {
-            return filled(config('services.resend.api_key'));
+        if ($mailer = self::API_MAILERS[config('mail.default')] ?? null) {
+            return filled(config($mailer[0]));
         }
 
         return filled(config('services.google_apps_script.web_app_url'))
@@ -113,10 +122,11 @@ class GoogleAppsScriptMailer
 
     private function deliver(array $payload, int $outboxId, string $messageType): void
     {
-        if (config('mail.default') === 'resend') {
-            if (! filled(config('services.resend.api_key'))) {
-                Log::error('Resend email is selected but its API key is missing.', ['outbox_id' => $outboxId]);
-                throw new RuntimeException('Resend email delivery is selected but RESEND_API_KEY is not configured.');
+        if ($mailer = self::API_MAILERS[config('mail.default')] ?? null) {
+            [$keyConfig, $keyEnv, $label] = $mailer;
+            if (! filled(config($keyConfig))) {
+                Log::error($label.' email is selected but its API key is missing.', ['outbox_id' => $outboxId]);
+                throw new RuntimeException($label.' email delivery is selected but '.$keyEnv.' is not configured.');
             }
 
             try {
@@ -128,7 +138,7 @@ class GoogleAppsScriptMailer
                     $message->getSymfonyMessage()->html($payload['html'])->text($payload['text']);
                 });
             } catch (\Throwable $exception) {
-                Log::warning('Resend SMTP rejected or failed an email request.', [
+                Log::warning($label.' rejected or failed an email request.', [
                     'outbox_id' => $outboxId,
                     'message_type' => $messageType,
                     'exception' => get_class($exception),
@@ -143,7 +153,7 @@ class GoogleAppsScriptMailer
         $secret = (string) config('services.google_apps_script.shared_secret');
         if ($url === '' || $secret === '') {
             Log::error('Email delivery is not configured for the selected mailer.', ['outbox_id' => $outboxId, 'message_type' => $messageType]);
-            throw new RuntimeException('Configure Resend or Google Apps Script email delivery before sending outbox messages.');
+            throw new RuntimeException('Configure Brevo, Resend or Google Apps Script email delivery before sending outbox messages.');
         }
 
         $payloadJson = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
