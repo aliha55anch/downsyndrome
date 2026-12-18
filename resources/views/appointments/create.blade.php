@@ -22,7 +22,7 @@
                     Book appointment
                 </span>
                 <h1>Choose a time. <span>We&rsquo;ll take care of the rest.</span></h1>
-                <p>Select a consultation type and an available time with {{ $profile->professional_title }} {{ $profile->user->name }}. Each time is for one patient and is held for you for {{ config('services.appointments.payment_window_minutes', 3) }} minutes while you pay.</p>
+                <p>Select a consultation type and an available time with {{ $profile->professional_title }} {{ $profile->user->name }}. Each time is for one patient and is held for you for {{ config('services.appointments.payment_window_minutes', 15) }} minutes while you pay.</p>
 
                 <ol class="bk-steps" aria-label="Booking steps">
                     <li class="is-current"><span>1</span><strong>Choose a time</strong></li>
@@ -89,7 +89,7 @@
                         <div>
                             <span class="care-kicker">Appointment scheduling</span>
                             <h2>Choose a consultation and time</h2>
-                            <p>Three quick steps. Tapping a time holds it for you and takes you to payment ({{ config('services.appointments.payment_window_minutes', 3) }} minutes to pay).</p>
+                            <p>Three quick steps. Tapping a time holds it for you and takes you to payment ({{ config('services.appointments.payment_window_minutes', 15) }} minutes to pay).</p>
                         </div>
                     </div>
 
@@ -176,7 +176,7 @@
                 </header>
                 <ol class="bk-next-list bk-timeline">
                     <li><span>1</span><div><strong>Choose a time</strong><p>Pick a consultation and an available time.</p></div></li>
-                    <li><span>2</span><div><strong>Pay within {{ config('services.appointments.payment_window_minutes', 3) }} minutes</strong><p>The time is held for you while you pay.</p></div></li>
+                    <li><span>2</span><div><strong>Pay within {{ config('services.appointments.payment_window_minutes', 15) }} minutes</strong><p>The time is held for you while you pay.</p></div></li>
                     <li><span>3</span><div><strong>Booking confirmed</strong><p>Your appointment is booked once payment succeeds.</p></div></li>
                 </ol>
             </section>

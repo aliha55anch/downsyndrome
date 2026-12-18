@@ -132,7 +132,7 @@ class AppointmentSlotBookingTest extends TestCase
         $patient = $this->user('Late Paid Parent', User::ROLE_PARENT);
         $this->book($patient, $slot);
         $appointment = Appointment::firstOrFail();
-        $this->travel(4)->minutes();
+        $this->travel(16)->minutes();
         $payment = $appointment->payments()->first();
         $this->webhook(['token' => 'late-slot', 'type' => 'payment.succeeded', 'data' => [
             'tracker' => $payment->provider_reference, 'amount' => $payment->amount_minor, 'currency' => 'PKR',
@@ -155,7 +155,7 @@ class AppointmentSlotBookingTest extends TestCase
         $late = $this->user('Too Late Parent', User::ROLE_PARENT);
         $this->book($late, $slot);
         $appointment = Appointment::firstOrFail();
-        $this->travel(4)->minutes();
+        $this->travel(16)->minutes();
         $payment = $appointment->payments()->first();
         $this->webhook(['token' => 'late-slot-taken', 'type' => 'payment.succeeded', 'data' => [
             'tracker' => $payment->provider_reference, 'amount' => $payment->amount_minor, 'currency' => 'PKR',
@@ -200,7 +200,7 @@ class AppointmentSlotBookingTest extends TestCase
         $patient = $this->user('History Parent', User::ROLE_PARENT);
         $this->book($patient, $this->slot());
         $appointment = Appointment::firstOrFail();
-        $this->travel(4)->minutes();
+        $this->travel(16)->minutes();
         $this->get(route('appointments.history'))->assertViewHas('appointments', fn ($rows) => $rows->contains('id', $appointment->id));
         $this->assertSame(PaymentTransaction::EXPIRED, $appointment->payments()->first()->status);
         $appointment->update(['status' => Appointment::CONFIRMED, 'starts_at' => now('UTC')->subHour(), 'ends_at' => now('UTC')->subMinutes(30)]);
@@ -316,7 +316,7 @@ class AppointmentSlotBookingTest extends TestCase
             ->assertJsonCount(1, 'slots')->assertJsonMissingPath('slots.0.seats_left');
     }
 
-    public function test_selecting_a_slot_reserves_it_and_sends_the_parent_to_the_three_minute_payment_page(): void
+    public function test_selecting_a_slot_reserves_it_and_sends_the_parent_to_the_fifteen_minute_payment_page(): void
     {
         $this->fakeSafepay(1);
         $slot = $this->slot();
@@ -326,13 +326,13 @@ class AppointmentSlotBookingTest extends TestCase
         $appointment = Appointment::firstOrFail();
         $response->assertRedirect(route('appointments.pay', $appointment));
         $this->assertSame(Appointment::PENDING_PAYMENT, $appointment->status); // never confirmed before payment
-        $this->assertEqualsWithDelta(180, now('UTC')->diffInSeconds($appointment->holdExpiresAtUtc(), false), 5);
+        $this->assertEqualsWithDelta(900, now('UTC')->diffInSeconds($appointment->holdExpiresAtUtc(), false), 5);
         $this->assertSame(DoctorAppointmentSlot::STATE_RESERVED, $slot->fresh()->bookingState());
 
         $this->get(route('appointments.pay', $appointment))->assertOk()
             ->assertSee('Time left to pay')->assertSee('This time is reserved for you')->assertSee('data-remaining=', false)->assertSee('Pay securely with Safepay');
         $this->getJson(route('appointments.pay.status', $appointment))->assertOk()->assertJson(['status' => 'pending_payment'])
-            ->assertJsonPath('remaining_seconds', fn ($seconds) => $seconds > 150 && $seconds <= 180);
+            ->assertJsonPath('remaining_seconds', fn ($seconds) => $seconds > 870 && $seconds <= 900);
         // Another parent cannot open this payment page.
         $other = $this->user('Other Parent', User::ROLE_PARENT);
         $this->actingAs($other)->get(route('appointments.pay', $appointment))->assertNotFound();
@@ -388,7 +388,7 @@ class AppointmentSlotBookingTest extends TestCase
             ->assertJsonMissing(['value' => $time]);
     }
 
-    public function test_unpaid_slot_is_released_after_three_minutes_even_if_nobody_returns(): void
+    public function test_unpaid_slot_is_released_after_fifteen_minutes_even_if_nobody_returns(): void
     {
         $this->fakeSafepay(2);
         $slot = $this->slot();
@@ -398,7 +398,7 @@ class AppointmentSlotBookingTest extends TestCase
         $appointment = Appointment::firstOrFail();
         $this->book($second, $slot)->assertSessionHasErrors('slot');
 
-        $this->travel(181)->seconds();
+        $this->travel(901)->seconds();
         // The slot is free for others immediately, with no page open and no scheduler run.
         $this->assertTrue($slot->fresh()->isAvailable());
         $this->get(route('appointments.browse'))->assertOk()->assertViewHas('slots', fn ($slots) => $slots->first()->booking_state === DoctorAppointmentSlot::STATE_AVAILABLE);
@@ -422,7 +422,7 @@ class AppointmentSlotBookingTest extends TestCase
         $parent = $this->user('Late Parent', User::ROLE_PARENT);
         $this->book($parent, $slot);
         $appointment = Appointment::firstOrFail();
-        $this->travel(4)->minutes();
+        $this->travel(16)->minutes();
 
         $this->getJson(route('appointments.pay.status', $appointment))->assertJson(['status' => 'expired', 'remaining_seconds' => 0]);
         $this->assertSame(Appointment::EXPIRED, $appointment->fresh()->status);

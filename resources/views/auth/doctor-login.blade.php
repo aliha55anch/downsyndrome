@@ -58,10 +58,5 @@
         <span><strong>Family sign in</strong><small>Access a parent or caregiver account</small></span>
         <span class="auth-role-arrow" aria-hidden="true">→</span>
     </a>
-    <a class="auth-role-link" href="{{ route('admin.login') }}">
-        <span class="auth-role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.4 3.1 7.8 7.5 9.5 4.4-1.7 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
-        <span><strong>Administrator sign in</strong><small>Access the platform administration</small></span>
-        <span class="auth-role-arrow" aria-hidden="true">→</span>
-    </a>
 </div>
 @endsection

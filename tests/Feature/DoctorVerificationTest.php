@@ -163,7 +163,7 @@ class DoctorVerificationTest extends TestCase
     public function test_existing_parent_activity_child_progress_and_admin_pages_still_respond(): void
     {
         $this->get(route('register'))->assertOk();
-        $this->get(route('activities.index'))->assertOk();
+        $this->get(route('activities.index'))->assertRedirect(route('login'));
         $parent = $this->makeUser('regression-parent@example.test', User::ROLE_PARENT);
         $this->actingAs($parent)->get(route('dashboard'))->assertRedirect(route('dashboard.profile'));
         $this->get(route('dashboard.children.index'))->assertOk();

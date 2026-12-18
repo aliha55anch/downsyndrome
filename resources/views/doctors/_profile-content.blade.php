@@ -72,7 +72,7 @@
                 @if($canBook)
                     <ol class="dco-steps">
                         <li><span>1</span> Pick a type and an open time</li>
-                        <li><span>2</span> Pay within {{ config('services.appointments.payment_window_minutes', 3) }} minutes to keep your time</li>
+                        <li><span>2</span> Pay within {{ config('services.appointments.payment_window_minutes', 15) }} minutes to keep your time</li>
                         <li><span>3</span> Get your confirmation</li>
                     </ol>
                     @if(!$profile->hasPublishedAvailability())<p class="doctor-profile-muted" role="status">Appointment times are not currently published. Booking will show the latest availability.</p>@endif

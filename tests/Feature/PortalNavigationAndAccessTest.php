@@ -36,7 +36,7 @@ class PortalNavigationAndAccessTest extends TestCase
 
     public function test_public_navigation_keeps_login_and_register_together_and_offers_logout(): void
     {
-        foreach (['/', route('login'), route('register'), route('doctor.login'), route('activities.index'), route('doctors.index')] as $url) {
+        foreach (['/', route('login'), route('register'), route('doctor.login'), route('doctors.index')] as $url) {
             $this->get($url)->assertOk()->assertSee('nav-login', false)->assertSee('nav-register', false)->assertDontSee('nav-logout', false);
         }
 
@@ -202,5 +202,41 @@ class PortalNavigationAndAccessTest extends TestCase
         $this->actingAs($this->account(User::ROLE_PENDING_DOCTOR, 'redirect-doctor@example.test'))->get(route('login'))->assertRedirect(route('doctor.dashboard'));
         $this->actingAs($this->account(User::ROLE_ADMIN, 'redirect-admin@example.test'))->get(route('login'))->assertRedirect(route('admin.dashboard'));
         $this->actingAs($this->account(User::ROLE_PARENT, 'redirect-parent@example.test'))->get(route('register'))->assertRedirect(route('dashboard'));
+    }
+    public function test_activities_require_sign_in_and_return_guests_to_them_after_login(): void
+    {
+        $activity = \App\Models\Activity::create(['title' => 'Guarded activity', 'short_description' => 'Only for members.', 'age_group' => '2 to 3 years',
+            'development_area' => 'Motor skills', 'status' => \App\Models\Activity::STATUS_PUBLISHED, 'published_at' => now()]);
+        $lesson = $activity->lessons()->create(['title' => 'First lesson', 'position' => 1]);
+        $section = $lesson->sections()->create(['activity_id' => $activity->id, 'title' => 'Intro', 'content_type' => 'text', 'position' => 1, 'content' => ['html' => '<p>Hi</p>']]);
+        foreach ([route('activities.index'), route('activities.show', $activity), route('activities.lessons.show', [$activity, $lesson]),
+            route('activities.slideshow', $activity), route('activities.icon', $activity), route('activities.video', $activity),
+            route('activities.section-icon', [$activity, $section]), route('activities.section-media', [$activity, $section])] as $url) {
+            $this->get($url)->assertRedirect(route('login'));
+        }
+        // The cover image stays public for the home page cards (404 here only because no image is stored).
+        $this->get(route('activities.image', $activity))->assertNotFound();
+
+        $this->get(route('activities.show', $activity))->assertRedirect(route('login'));
+        $parent = $this->account(User::ROLE_PARENT, 'guarded-parent@example.test');
+        $this->post('/login', ['email' => $parent->email, 'password' => 'StrongPassword123'])->assertRedirect(route('activities.show', $activity));
+        $this->get(route('activities.index'))->assertOk()->assertSee('Guarded activity')->assertDontSee('site-hero__inner', false);
+        $this->get(route('doctors.index'))->assertOk()->assertDontSee('site-hero__inner', false)->assertSee('pc-directory--direct', false);
+        $this->post(route('logout'));
+        $this->get(route('doctors.index'))->assertOk()->assertSee('site-hero__inner', false);
+    }
+
+    public function test_admin_sign_in_is_reached_through_admin_url_and_not_offered_publicly(): void
+    {
+        $this->get('/admin')->assertRedirect(route('admin.login'));
+        $this->get('/admin/activities')->assertRedirect(route('admin.login'));
+        $this->get(route('admin.login'))->assertOk()->assertSee('Administrator sign in');
+        $this->get(route('login'))->assertOk()->assertDontSee(route('admin.login'), false)->assertDontSee('Administrator sign in');
+        $this->get(route('doctor.login'))->assertOk()->assertDontSee(route('admin.login'), false);
+        $this->get(route('register'))->assertOk()->assertDontSee(route('admin.login'), false)->assertDontSee('name="role"', false);
+        // Registering can never create an admin, even with a forged role field.
+        $this->post(route('register'), ['first_name' => 'Sneaky', 'last_name' => 'User', 'email' => 'sneaky@example.test',
+            'password' => 'StrongPassword123', 'password_confirmation' => 'StrongPassword123', 'role' => User::ROLE_ADMIN]);
+        $this->assertSame(User::ROLE_PARENT, User::where('email', 'sneaky@example.test')->value('role'));
     }
 }

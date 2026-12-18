@@ -13,6 +13,8 @@
     $specialtyName = $specialty ? $specialties->firstWhere('id', (int) $specialty)?->name : null;
 @endphp
 
+{{-- Signed-in visitors go straight to the content; the hero is only for guests. --}}
+@guest
 @include('partials.site-hero', [
     'eyebrow' => 'Professional Consultancy',
     'title' => 'Care from professionals who',
@@ -21,8 +23,11 @@
     'image' => 'doctor.jpeg',
     'imageAlt' => 'A specialist playing with a child using hand puppets and blocks',
 ])
+@else
+    <h1 class="visually-hidden">Professional Consultancy</h1>
+@endguest
 
-<section class="pc-directory" id="find-a-professional">
+<section class="pc-directory{{ auth()->check() ? ' pc-directory--direct' : '' }}" id="find-a-professional">
     <div class="container">
         <div class="pc-toolbar">
             @include('partials.care-switcher', ['activeCarePage' => 'consultancy'])

@@ -20,7 +20,7 @@
     <div class="appt-slot-head">
         <span class="appt-slot-eyebrow">Book an appointment</span>
         <h1>Find an appointment time</h1>
-        <p>Pick a time with an approved doctor. Each time is for one patient, and it is held for you for {{ config('services.appointments.payment_window_minutes', 3) }} minutes while you pay.</p>
+        <p>Pick a time with an approved doctor. Each time is for one patient, and it is held for you for {{ config('services.appointments.payment_window_minutes', 15) }} minutes while you pay.</p>
     </div>
 
     @if (session('status'))<div class="site-feedback site-feedback--success" role="status">{{ session('status') }}</div>@endif

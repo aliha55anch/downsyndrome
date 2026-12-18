@@ -367,7 +367,7 @@ class AppointmentBookingService
 
     public function paymentWindowMinutes(): int
     {
-        return max(1, (int) config('services.appointments.payment_window_minutes', 3));
+        return max(1, (int) config('services.appointments.payment_window_minutes', 15));
     }
 
     /** Caller holds the doctor's profile lock, shared with new bookings and slot edits. */

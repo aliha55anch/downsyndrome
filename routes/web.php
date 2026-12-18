@@ -138,18 +138,23 @@ Route::post('/contact', [ContactController::class, 'store'])
     ->middleware('throttle:5,10')
     ->name('contact.store');
 
-Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index');
-Route::get('/activities/{activity}/slideshow', [ActivityController::class, 'slideshow'])->name('activities.slideshow');
-Route::get('/activities/{activity}', [ActivityController::class, 'show'])->name('activities.show');
-Route::get('/activities/{activity}/lessons/{lesson}', [ActivityController::class, 'lesson'])->name('activities.lessons.show');
+// The cover image stays public: the home page shows it on featured activity cards.
 Route::get('/activities/{activity}/image', [ActivityController::class, 'image'])->name('activities.image');
-Route::get('/activities/{activity}/icon', [ActivityController::class, 'icon'])->name('activities.icon');
-Route::get('/activities/{activity}/video', [ActivityController::class, 'video'])->name('activities.video');
-Route::get('/activities/{activity}/sections/{section}/icon', [ActivityController::class, 'sectionIcon'])->name('activities.section-icon');
-Route::get('/activities/{activity}/sections/{section}/media', [ActivityController::class, 'sectionMedia'])->name('activities.section-media');
-Route::get('/activities/{activity}/download/{type}', [ActivityResourceController::class, 'download'])
-    ->middleware(['auth', 'verified', 'role:parent,admin'])
-    ->name('activities.download');
+
+// Activities are for signed-in users only; guests are sent to the login page and returned here afterwards.
+Route::middleware('auth')->group(function (): void {
+    Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index');
+    Route::get('/activities/{activity}/slideshow', [ActivityController::class, 'slideshow'])->name('activities.slideshow');
+    Route::get('/activities/{activity}', [ActivityController::class, 'show'])->name('activities.show');
+    Route::get('/activities/{activity}/lessons/{lesson}', [ActivityController::class, 'lesson'])->name('activities.lessons.show');
+    Route::get('/activities/{activity}/icon', [ActivityController::class, 'icon'])->name('activities.icon');
+    Route::get('/activities/{activity}/video', [ActivityController::class, 'video'])->name('activities.video');
+    Route::get('/activities/{activity}/sections/{section}/icon', [ActivityController::class, 'sectionIcon'])->name('activities.section-icon');
+    Route::get('/activities/{activity}/sections/{section}/media', [ActivityController::class, 'sectionMedia'])->name('activities.section-media');
+    Route::get('/activities/{activity}/download/{type}', [ActivityResourceController::class, 'download'])
+        ->middleware(['auth', 'verified', 'role:parent,admin'])
+        ->name('activities.download');
+});
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');

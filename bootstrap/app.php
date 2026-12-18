@@ -26,6 +26,10 @@ return Application::configure(basePath: dirname(__DIR__))
             (bool) $request->user()?->canAccessAdminPortal() => route('admin.dashboard'),
             default => route('dashboard'),
         });
+        // The admin portal has its own entry point: guests opening /admin (or any admin page) get the administrator sign-in.
+        $middleware->redirectGuestsTo(fn (\Illuminate\Http\Request $request) => $request->is('admin', 'admin/*')
+            ? route('admin.login')
+            : route('login'));
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'doctor.approved' => EnsureApprovedDoctor::class,

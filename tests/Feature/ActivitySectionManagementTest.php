@@ -135,6 +135,7 @@ class ActivitySectionManagementTest extends TestCase
 
     public function test_published_activity_renders_ordered_rich_content_images_and_responsive_video_players(): void
     {
+        $this->actingAs($this->makeAdmin());
         $activity = $this->activity();
         $activity->forceFill(['status' => Activity::STATUS_PUBLISHED, 'published_at' => now()])->save();
         $first = $activity->sections()->create([

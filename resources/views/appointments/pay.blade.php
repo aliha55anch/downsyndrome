@@ -10,7 +10,7 @@
 
 @php
     $holding = $appointment->status === \App\Models\Appointment::PENDING_PAYMENT && $appointment->holdExpiresAtUtc()?->isFuture();
-    $window = max(1, (int) config('services.appointments.payment_window_minutes', 3)) * 60;
+    $window = max(1, (int) config('services.appointments.payment_window_minutes', 15)) * 60;
     $remaining = $holding ? max(0, (int) ceil(now('UTC')->floatDiffInSeconds($appointment->holdExpiresAtUtc(), false))) : 0;
     $paid = $payment?->status === \App\Models\PaymentTransaction::PAID;
     $released = ! $holding && $appointment->events->contains(fn ($event) => in_array($event->event_type, ['payment_abandoned_slot_released', 'payment_abandoned_seat_released'], true));

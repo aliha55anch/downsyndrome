@@ -37,6 +37,12 @@ class ActivityLessonFlowTest extends TestCase
             $this->section($this->first, $title, $i + 1);
         }
         $this->section($this->second, 'Use a gesture', 1);
+
+        // Activities are only for signed-in users.
+        $viewer = User::create(['first_name' => 'Reader', 'last_name' => 'Viewer', 'name' => 'Reader Viewer',
+            'email' => 'flow-viewer@example.test', 'password' => Hash::make('password-example')]);
+        $viewer->forceFill(['role' => User::ROLE_PARENT, 'email_verified_at' => now()])->save();
+        $this->actingAs($viewer);
     }
 
     private function section(ActivityLesson $lesson, string $title, int $position, array $attributes = []): ActivitySection

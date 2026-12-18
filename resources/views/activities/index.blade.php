@@ -27,6 +27,8 @@
     }
 @endphp
 
+{{-- Signed-in visitors go straight to the content; the hero is only for guests. --}}
+@guest
 @include('partials.site-hero', [
     'eyebrow' => 'Activities',
     'title' => 'Learning through',
@@ -36,8 +38,11 @@
     'imageAlt' => 'A child drawing with crayons at a low table',
     'actions' => auth()->check() ? [] : [['Log in to track progress', route('login'), 'ghost']],
 ])
+@else
+    <h1 class="visually-hidden">Activities</h1>
+@endguest
 
-<section class="al-library" id="activity-library">
+<section class="al-library{{ auth()->check() ? ' al-library--direct' : '' }}" id="activity-library">
     <div class="container">
         <div class="al-toolbar">
             <nav class="al-tabs" aria-label="Activity lists">

@@ -53,11 +53,27 @@ class ChatbotKnowledgeService
         return [];
     }
 
+    /** Every reviewed website guide, used as reference notes for the conversational assistant. */
+    public function platformGuides(): array
+    {
+        return array_map(fn ($intent) => $this->guide($intent), ['about', 'activities', 'lessons', 'booking', 'slots', 'payments', 'status', 'cancel', 'reschedule', 'refunds', 'doctor_portal', 'patient_portal', 'admin_portal', 'contact', 'account']);
+    }
+
+    public function publicDoctors(int $limit = 12): array
+    {
+        return $this->doctors(null, $limit);
+    }
+
+    public function publicActivities(int $limit = 12): array
+    {
+        return $this->activities(null, $limit);
+    }
+
     private function guide(string $intent): array
     {
         $guides = [
             'about' => ['Downstream services', '/', 'Downstream brings together published learning activities, child learning-progress tracking, public doctor profiles, and appointment booking. Browse the Activities and Doctors pages for current published information.'],
-            'activities' => ['Learning activities', '/activities', 'Browse published activities on the Activities page. Filter by age group or development area, then open an activity for its materials, instructions, and available lessons. Sign in as a parent to enroll and track progress for children you manage.'],
+            'activities' => ['Learning activities', '/activities', 'Sign in, then browse published activities on the Activities page. Filter by age group or development area, then open an activity for its materials, instructions, and available lessons. Sign in as a parent to enroll and track progress for children you manage.'],
             'lessons' => ['Lesson content', '/activities', 'Open an activity, select a lesson, then read its content one section per page. Use the section outline to jump to a section or Previous and Next to move through the lesson. You can hide the outline to give the content more space. Videos and images fit within the reader. Enrolled parents can resume their saved section; completion remains linked to their selected child.'],
             'booking' => ['Book an appointment', '/doctors', 'Find a doctor, open their public profile, choose an active consultation option and an available slot, and confirm your booking. Sign in with a verified patient account. Paid bookings are confirmed only after Safepay payment is verified; free bookings do not require payment.'],
             'slots' => ['Available appointment slots', '/doctors/slots', 'Use the appointment browser or a doctor’s booking page to check current times. Each time is for one patient and shows as available, temporarily reserved or booked. Availability changes as patients reserve times. A time shown earlier is not guaranteed until your booking is confirmed. Times are displayed in the doctor’s timezone.'],
