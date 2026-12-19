@@ -8,6 +8,7 @@
     <title>@yield('title', 'Admin') | Little Steps</title>
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/mobile.css') }}">
 </head>
 <body class="admin-workspace">
     <header class="dashboard-site-bar admin-site-bar">

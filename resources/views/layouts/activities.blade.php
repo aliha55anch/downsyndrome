@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/activities.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/support-chatbot.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/mobile.css') }}">
 </head>
 <body class="activity-page">
     <header class="navbar activity-navbar">

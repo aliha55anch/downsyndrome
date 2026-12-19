@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}">
     @stack('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/mobile.css') }}">
 </head>
 <body class="lms-body parent-workspace">
 <header class="dashboard-site-bar">

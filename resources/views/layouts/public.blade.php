@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/support-chatbot.css') }}">
     @stack('styles')
+    <link rel="stylesheet" href="{{ asset('assets/css/mobile.css') }}">
 </head>
 <body class="public-page @yield('body_class')">
     <header class="navbar public-navbar">

@@ -1,0 +1,120 @@
+/*
+ * Small-screen fixes only. Every rule in this file sits inside a max-width query no wider
+ * than 900px (the app's own mobile breakpoint), so the desktop layout is never affected.
+ * Linked last in every layout.
+ */
+
+/* ---------- Phones and tablets: workspace shell ---------- */
+@media (max-width: 900px) {
+  /* Short pages used to stretch the header row and leave a large gap above the content. */
+  .dashboard-shell, .admin-workspace-shell { grid-template-rows: auto 1fr; }
+
+  /* Brand and menu button share one row; the open menu takes the full width below. */
+  .dashboard-rail, .doctor-workspace .dashboard-rail, .admin-rail { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; }
+  .dashboard-rail .workspace-brand-block { flex: 1 1 130px; min-width: 0; padding: 0; border: 0; }
+  .dashboard-rail .dashboard-greeting { max-width: none; }
+  .dashboard-rail .workspace-sidebar-menu { flex: 0 0 auto; margin: 0; }
+  .dashboard-rail .workspace-sidebar-menu > summary { gap: 8px; min-height: 44px; }
+  .dashboard-rail .workspace-sidebar-menu[open] { flex: 1 0 100%; }
+
+  /* Long names, emails, links and references wrap instead of widening their box. */
+  .dashboard-main, .admin-workspace-main { min-width: 0; overflow-wrap: anywhere; }
+  /* ...but table headings, buttons and pills keep whole words. */
+  .dashboard-main :is(th, label, button, summary, .btn, .doctor-status, .status-pill),
+  .admin-workspace-main :is(th, label, button, summary, .btn, .doctor-status, .status-pill) { overflow-wrap: break-word; }
+
+  /* Lesson and section lists in the activity editor. */
+  .admin-lesson-list, .admin-workspace-main .admin-lesson-card { grid-template-columns: minmax(0, 1fr); }
+  .admin-workspace-main .admin-lesson-card { align-items: stretch; min-width: 0; padding: 16px; }
+  .admin-workspace-main .admin-lesson-card > * { min-width: 0; }
+}
+
+@media (max-width: 900px) {
+  /* Keep the smallest labels readable. */
+  .al-badge, .al-card__level, .bk-verified, .pc-verified, .pc-options__label, .bk-doctor-card__facts dt,
+  .contact-detail small, .appt-sample small, .bk-steps li > span, .bk-aside-head .care-kicker { font-size: 11px; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 720px) {
+  /* Admin card-style tables: values stay in the value column, rows sit closer together. */
+  .admin-workspace-main .table-wrap :is(.admin-users-table, .admin-activities-table, .admin-messages-table, .admin-consultations-table) td { height: auto; padding: 0; }
+  .admin-workspace-main .table-wrap :is(.admin-users-table, .admin-activities-table, .admin-messages-table, .admin-consultations-table) td:first-child { padding-bottom: 8px; }
+  .admin-workspace-main .table-wrap :is(.admin-users-table, .admin-activities-table, .admin-messages-table, .admin-consultations-table) :is(td[data-label$="ctions"], td[data-label="Action"]) { padding-top: 8px; }
+  .admin-workspace-main :is(.admin-users-table, .admin-activities-table, .admin-messages-table, .admin-consultations-table) td:not(:first-child):not([data-label$="ctions"]):not([data-label="Action"]) > * { grid-column: 2; justify-self: start; min-width: 0; }
+  .admin-workspace-main :is(.admin-users-table, .admin-activities-table, .admin-messages-table, .admin-consultations-table) .doctor-status { width: auto; min-width: 84px; justify-content: center; text-align: center; }
+  .admin-workspace-main .admin-users-table .admin-user-role-form { grid-template-columns: minmax(0, 1fr) auto; width: 100%; min-width: 0; }
+
+  /* Activity categories: each row becomes a card (the name field was cut off). */
+  .admin-workspace-main .table-wrap:has(> .admin-categories-table) { overflow: visible; border: 0; background: none; box-shadow: none; }
+  .admin-workspace-main .admin-categories-table { display: block; width: 100%; min-width: 0 !important; }
+  .admin-categories-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .admin-categories-table tbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .admin-categories-table tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .admin-workspace-main .admin-categories-table td { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; height: auto; padding: 0; border: 0; }
+  .admin-categories-table td[data-label]::before { content: attr(data-label); color: var(--text-3); font-size: .8125rem; font-weight: 500; }
+  .admin-categories-table td:first-child form, .admin-categories-table td:first-child input { width: 100%; }
+  .admin-categories-table td .btn-row { margin: 0; }
+}
+
+@media (max-width: 640px) {
+  /* Stops iOS from zooming the page when a field is focused. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea { font-size: 16px; }
+
+  .support-chatbot__form textarea { font-size: 16px; }
+
+  /* Tabs wrap so that none is cut off at the edge. */
+  .section-tabs { flex-wrap: wrap; overflow: visible; }
+
+  /* Page heading: keep the action button clear of the intro text. */
+  .admin-workspace-main .admin-dashboard-heading { gap: 14px; }
+  .admin-workspace-main .page-title > .btn { margin-top: 12px; }
+
+  /* Section editor: one field per row (the Font list was squeezed to a sliver). */
+  .admin-workspace-main .section-type-panel .form-row { grid-template-columns: minmax(0, 1fr); }
+
+  /* Formatted text inside lessons scrolls within its own box. */
+  .rich-content table { display: block; max-width: 100%; overflow-x: auto; }
+
+  /* Appointment, prescription, notification and revenue panels: space between stacked controls. */
+  .doctor-panel form > .btn { margin-top: 10px; }
+  .doctor-panel form > p { margin-top: 10px; }
+  .doctor-panel > a.btn, .doctor-panel > form > a.btn { margin: 4px 4px 12px 0; }
+  .doctor-panel form + :is(h3, form), .doctor-panel hr + h3, .doctor-panel > form ~ h3 { margin-top: 20px; }
+  .doctor-panel > .doctor-panel + .doctor-panel { margin-top: 12px; }
+  .doctor-panel > .btn + p { margin-top: 10px; }
+  .doctor-panel > form ~ p { margin-top: 12px; }
+  .doctor-panel hr { margin: 20px 0; }
+
+  /* Prescription medicines: one labelled field per line. */
+  .doctor-panel form > h3 { margin-top: 18px; }
+  .medicine-row { min-width: 0; margin: 0 0 12px; }
+  .medicine-row label { display: block; margin-top: 10px; }
+  .medicine-row input { display: block; width: 100%; min-width: 0; margin-top: 4px; }
+  .auth-submit ~ .auth-verify-text, form + .auth-verify-text { margin-top: 16px; }
+  .prescription-paper > .btn { width: 100%; justify-content: center; margin: 8px 0 0; }
+
+  /* Parent profile and child forms. */
+  .parent-workspace .profile-form ~ a.btn { width: 100%; justify-content: center; margin-top: 10px; }
+  .child-profile-form > .btn, .child-profile-form > .btn-row { margin-top: 12px; }
+
+  /* Children list: one card per row so names are not clipped. */
+  .parent-workspace .dashboard-cards:has(.dashboard-card .btn-row) { grid-template-columns: minmax(0, 1fr); }
+  .parent-workspace .dashboard-card h2 { max-width: 100%; }
+  .parent-workspace .dashboard-card:has(.btn-row) h2 { font-size: 1.5rem !important; line-height: 1.2; }
+  .parent-workspace .dashboard-card .btn-row { width: 100%; }
+  .parent-workspace .dashboard-card .btn-row .btn { flex: 1 1 120px; justify-content: center; }
+
+  /* Doctor availability: the hint and "Add slot" stack instead of squashing each other. */
+  .slot-add-form__actions { flex-direction: column; align-items: stretch; gap: 10px; }
+
+  /* A smaller chat button covers less of the page. */
+  .support-chatbot__launcher { padding: 6px; }
+  .support-chatbot__launcher-art { width: 38px; height: 38px; }
+}
+
+@media (max-width: 380px) {
+  .progress-page .area-card { grid-template-columns: minmax(0, 1fr); }
+  .progress-page .area-card > b { justify-self: start; }
+  .care-switcher a { padding-inline: 8px; font-size: .8125rem; white-space: normal; text-align: center; }
+}

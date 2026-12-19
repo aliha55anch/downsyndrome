@@ -6,6 +6,7 @@
     <title>{{ $activity->title }} — Slideshow | Little Steps</title>
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/mobile.css') }}">
 </head>
 <body>
     <main class="container section presentation-page" data-presentation>
