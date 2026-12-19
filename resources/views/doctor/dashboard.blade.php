@@ -3,12 +3,15 @@
 @section('heading', 'Doctor profile')
 @section('doctor-content')
 @php
-    $documentLabels = ['license' => 'License document', 'qualification' => 'Qualification certificate', 'additional' => 'Additional certificate'];
+    $applying = in_array($state, ['not_submitted', 'rejected'], true);
+    $documentHelp = ['license' => 'Your current license or registration certificate.', 'qualification' => 'Your medical or professional degree.', 'additional' => 'Any other certificate that supports your application.'];
     $stateCopy = [
         'not_submitted' => ['Application not submitted', 'Complete your profile and upload the required documents, then submit them for review. Your profile is not visible to families yet.'],
-        'pending' => ['Application pending', 'Your application is waiting for an administrator. Your profile becomes visible to families after approval.'],
+        'pending' => ['Application pending', 'Your application is waiting for an administrator. Your profile becomes visible to families after it is approved and published.'],
         'under_review' => ['Application under review', 'An administrator is reviewing your information and documents.'],
-        'approved' => ['Verified doctor', 'Your verification is approved. Families can find your profile and book the consultation slots you publish.'],
+        'approved' => ['Verified doctor', $profile->is_public
+            ? 'Your verification is approved. Families can find your profile and book the consultation slots you publish.'
+            : 'Your verification is approved. An administrator still has to publish your profile before families can see it. Nothing is needed from you right now.'],
         'rejected' => ['Changes requested', $profile->rejection_reason ?: 'Review the document feedback below, update your application and submit it again.'],
         'suspended' => ['Verified access is suspended', $profile->suspension_reason ?: 'Contact the platform administrator for more information.'],
     ];
@@ -32,41 +35,37 @@
         @endif
     </section>
 
-    @unless($user->hasVerifiedEmail())
-        <section class="doctor-panel doctor-callout" aria-label="Email verification">
-            <div>
-                <h2>Verify your email address</h2>
-                <p>We sent a verification link to <strong>{{ $user->email }}</strong>. You can keep working on your profile, but an administrator can only approve accounts with a verified email.</p>
-            </div>
-            <form method="POST" action="{{ route('verification.send') }}">@csrf<button class="btn btn-outline btn-small" type="submit">Resend verification email</button></form>
+    @php
+        $toReplace = $applying ? collect() : $documents->where('status', 'rejected');
+        $hasOption = $profile->consultationOptions()->where('is_active', true)->exists();
+        $hasOpenTimes = $profile->appointmentSlots()->where('starts_at', '>', now())->exists() || $profile->availabilityPeriods()->exists();
+    @endphp
+    @if($toReplace->isNotEmpty())
+        <section class="doctor-panel application-next" aria-label="What to do next">
+            <div><strong>Next: replace {{ $toReplace->count() === 1 ? 'one document' : $toReplace->count().' documents' }}</strong><p>The review continues after you upload a new file for: {{ $toReplace->map(fn ($document) => \App\Models\DoctorProfile::DOCUMENT_LABELS[$document->document_type] ?? $document->document_type)->implode(', ') }}.</p></div>
+            <a class="btn btn-blue" href="#documents">Replace now</a>
         </section>
-    @endunless
+    @elseif($isApproved && $profile->is_public && (! $hasOption || ! $hasOpenTimes))
+        <section class="doctor-panel application-next" aria-label="What to do next">
+            <div><strong>Next: {{ $hasOption ? 'add times families can book' : 'set up a consultation' }}</strong><p>{{ $hasOption ? 'Your consultation is switched on, but there are no upcoming times yet.' : 'Choose the length and fee of an online or physical consultation, then add available times. Families cannot book you before that.' }}</p></div>
+            <div class="btn-row"><a class="btn btn-blue" href="{{ route('doctor.consultations.online') }}">Online consultation</a><a class="btn btn-outline" href="{{ route('doctor.consultations.physical') }}">Physical consultation</a></div>
+        </section>
+    @endif
 
-    @if(in_array($state, ['not_submitted', 'rejected'], true))
-        <section class="doctor-panel" aria-labelledby="verification-steps-title">
-            <div class="panel-heading"><div><h2 id="verification-steps-title">Complete your verification</h2></div></div>
-            <ol class="doctor-steps">
-                <li class="{{ $profileComplete ? 'is-done' : '' }}">
-                    <div><strong>Complete your professional profile</strong><p>{{ $profileComplete ? 'All required details are filled in.' : 'Add your professional title, specialty, qualification and registration details.' }}</p></div>
-                    <a class="btn btn-outline btn-small" href="{{ route('doctor.profile.edit') }}">{{ $profileComplete ? 'Review profile' : 'Complete profile' }}</a>
-                </li>
-                <li class="{{ $documentsComplete ? 'is-done' : '' }}">
-                    <div><strong>Upload verification documents</strong><p>{{ $documentsComplete ? 'Your medical license and qualification certificate are uploaded.' : 'Upload your medical license and qualification certificate below.' }}</p></div>
-                    <a class="btn btn-outline btn-small" href="#documents">Go to documents</a>
-                </li>
-                <li class="{{ $canSubmit ? 'is-ready' : '' }}">
-                    <div>
-                        <strong>Submit for review</strong>
-                        @if($missingRequirements)
-                            <p>Still needed: {{ implode(', ', $missingRequirements) }}.</p>
-                        @else
-                            <p>Everything required is ready to send to an administrator.</p>
-                        @endif
-                    </div>
-                    <form method="POST" action="{{ route('doctor.application.submit') }}">@csrf<button class="btn btn-blue btn-small" type="submit" @disabled(! $canSubmit)>{{ $state === 'rejected' ? 'Resubmit application' : 'Submit for review' }}</button></form>
-                </li>
-            </ol>
+    @if($applying)
+        <section class="doctor-panel" aria-label="Your application">
+            @include('doctor._application-steps', ['current' => $profileComplete ? 3 : 2, 'profileDone' => $profileComplete])
+            <div class="application-next">
+                @if(! $profileComplete)
+                    <div><strong>Next: complete your professional profile</strong><p>Still needed: {{ implode(', ', $missingProfile) }}.</p></div>
+                    <a class="btn btn-blue" href="{{ route('doctor.profile.edit') }}">Complete profile</a>
+                @else
+                    <div><strong>Next: {{ $documentsComplete ? 'submit your application' : 'add your documents' }}</strong><p>{{ $documentsComplete ? 'Everything required is ready. Check the list below and submit.' : 'Choose a file for each required document below, then submit.' }}</p></div>
+                    <a class="btn btn-outline" href="#documents">Go to documents</a>
+                @endif
+            </div>
         </section>
+        @include('doctor._documents')
     @endif
 
     <section class="doctor-panel" aria-labelledby="profile-summary-title">
@@ -89,33 +88,9 @@
         </dl>
     </section>
 
-    <section class="doctor-panel" id="documents" aria-labelledby="documents-title">
-        <div class="panel-heading"><div><h2 id="documents-title">Verification documents</h2><p class="muted">Required: medical license and qualification certificate. Documents are visible only to you and the review team.</p></div></div>
-        @forelse($profile->currentDocuments as $document)
-            <article class="doctor-document-row">
-                <div>
-                    <strong>{{ $documentLabels[$document->document_type] ?? ucfirst($document->document_type) }}</strong>
-                    <p>{{ $document->original_name }} · version {{ $document->version }}</p>
-                    @if($document->rejection_reason)<p class="field-error">{{ $document->rejection_reason }}</p>@endif
-                </div>
-                <div class="doctor-document-row__side">
-                    <span class="doctor-status status-{{ $document->status }}">{{ ucfirst($document->status) }}</span>
-                    <a class="btn btn-outline btn-small" href="{{ route('doctor.documents.download', $document) }}">Download</a>
-                </div>
-            </article>
-        @empty
-            <p class="empty-note">No documents uploaded yet.</p>
-        @endforelse
-        <form class="doctor-upload-form" method="POST" action="{{ route('doctor.documents.store') }}" enctype="multipart/form-data">
-            @csrf
-            <div class="doctor-upload-form__fields">
-                <div><label for="document_type">Document type</label><select id="document_type" name="document_type" required><option value="license">Medical license</option><option value="qualification">Qualification certificate</option><option value="additional">Additional certificate</option></select></div>
-                <div><label for="document">File</label><input id="document" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></div>
-            </div>
-            <small class="muted">PDF, JPG or PNG, up to 10 MB. Uploading a document of the same type replaces the current one; earlier versions are kept for the review history.</small>
-            <div><button class="btn btn-blue btn-small" type="submit">Upload document</button></div>
-        </form>
-    </section>
+    @unless($applying)
+        @include('doctor._documents')
+    @endunless
 
     <details class="doctor-panel doctor-history" @if($state === 'rejected') open @endif>
         <summary><h2>Review history</h2></summary>

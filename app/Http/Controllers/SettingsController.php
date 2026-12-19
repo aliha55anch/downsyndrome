@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Notifications\ConfirmAccountDeletionNotification;
 use App\Notifications\VerifyNewEmailNotification;
+use App\Support\SafeMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
@@ -24,7 +26,10 @@ class SettingsController extends Controller
         $token = Str::random(64);
         $user->forceFill(['pending_email' => $data['email'], 'email_change_token_hash' => Hash::make($token), 'email_change_token_expires_at' => now()->addHour()])->save();
         $url = URL::temporarySignedRoute('settings.email.verify', now()->addHour(), ['id' => $user->id, 'token' => $token]);
-        $user->notify(new VerifyNewEmailNotification($url));
+        // The link goes to the new address: it has to prove that the new address belongs to this person.
+        if (! SafeMail::send(fn () => Notification::route('mail', $data['email'])->notify(new VerifyNewEmailNotification($url)))) {
+            return back()->withInput()->withErrors(['email' => 'The confirmation email could not be sent just now. Your current email is unchanged; try again in a minute.']);
+        }
         return back()->with('status', 'A confirmation link was sent to the new email address.');
     }
 
@@ -46,7 +51,9 @@ class SettingsController extends Controller
         $token = Str::random(64);
         $user->forceFill(['deletion_token_hash' => Hash::make($token), 'deletion_token_expires_at' => now()->addHour()])->save();
         $url = URL::temporarySignedRoute('settings.delete.confirm', now()->addHour(), ['id' => $user->id, 'token' => $token]);
-        $user->notify(new ConfirmAccountDeletionNotification($url));
+        if (! SafeMail::send(fn () => $user->notify(new ConfirmAccountDeletionNotification($url)))) {
+            return back()->withErrors(['password' => 'The confirmation email could not be sent just now. Your account is unchanged; try again in a minute.']);
+        }
         return back()->with('status', 'A deletion confirmation link was sent to your email.');
     }
 

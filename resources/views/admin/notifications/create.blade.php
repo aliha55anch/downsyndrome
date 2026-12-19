@@ -11,7 +11,7 @@
     </div>
 </div>
 
-<form method="POST" action="{{ route('admin.notifications.store') }}" class="admin-panel notification-composer" id="admin-notification-form">
+<form method="POST" action="{{ route('admin.notifications.store') }}" data-autosave class="admin-panel notification-composer" id="admin-notification-form">
     @csrf
     <input type="hidden" name="send_key" value="{{ $sendKey }}">
 

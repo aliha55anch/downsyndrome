@@ -81,15 +81,14 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        // Doctors may sign in before verifying their email so they can complete their profile and
-        // documents straight away; email verification is still required before submitting for review.
-        $isDoctorAccount = $user->hasRole(User::ROLE_PENDING_DOCTOR, User::ROLE_APPROVED_DOCTOR);
-        if (! $isDoctorAccount && ! $request->user()->hasVerifiedEmail()) {
+        // Every role must prove the email address first. The notice page explains why and can send a new link.
+        if (! $user->hasVerifiedEmail()) {
             Auth::logout();
             RateLimiter::clear($key);
+            $request->session()->put(EmailVerificationController::PENDING_EMAIL, $user->email);
 
-            return back()->withInput($request->only('email'))->withErrors([
-                'access' => 'Please verify your email address before logging in.',
+            return redirect()->route('verification.notice')->withErrors([
+                'access' => 'Please verify your email address before logging in. Open the link we emailed you, or request a new one below.',
             ]);
         }
 

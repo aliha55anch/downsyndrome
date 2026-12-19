@@ -20,8 +20,7 @@ class DashboardController extends Controller
         app(\App\Services\AppointmentBookingService::class)->expireOverdue(doctorProfileId: $profile->id);
 
         $missingRequirements = $profile->missingRequirements();
-        $profileComplete = collect(DoctorProfile::REQUIRED_PROFILE_FIELDS)->keys()
-            ->every(fn (string $field) => ! blank($profile->{$field}));
+        $missingProfile = $profile->missingProfileFields();
         $documents = $profile->currentDocuments->keyBy('document_type');
         $documentsComplete = collect(DoctorProfile::REQUIRED_DOCUMENTS)->keys()
             ->every(fn (string $type) => isset($documents[$type]) && $documents[$type]->status !== 'rejected');
@@ -32,7 +31,9 @@ class DashboardController extends Controller
             'user' => $request->user(),
             'state' => $state,
             'missingRequirements' => $missingRequirements,
-            'profileComplete' => $profileComplete,
+            'missingProfile' => $missingProfile,
+            'profileComplete' => $missingProfile === [],
+            'documents' => $documents,
             'documentsComplete' => $documentsComplete,
             'canSubmit' => in_array($state, ['not_submitted', DoctorProfile::STATUS_REJECTED], true) && $missingRequirements === [],
             'isApproved' => $request->user()->hasRole(User::ROLE_APPROVED_DOCTOR)

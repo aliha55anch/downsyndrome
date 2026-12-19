@@ -99,7 +99,7 @@
                 <div class="progress-track section-video-progress-track" data-section-video-track role="progressbar" aria-label="Video watched" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $sectionState?->watched_percent ?? 0 }}"><span style="width:{{ $sectionState?->watched_percent ?? 0 }}%"></span></div>
             @endif
             <span class="section-progress-status" data-section-progress-status role="status">{{ $sectionComplete ? 'Completed'.($sectionState?->completion_method ? ' · '.str_replace('_', ' ', $sectionState->completion_method) : '') : ($isVideo ? 'Video watched: '.($sectionState?->watched_percent ?? 0).'% · 75% needed' : 'Not completed') }}</span>
-            <form method="POST" action="{{ route('dashboard.progress.section', [$activity, $section]) }}">
+            <form method="POST" action="{{ route('dashboard.progress.section', [$activity, $section]) }}" @if($isVideo && ! $sectionComplete) data-why="Watch at least 75% of this video first. The bar above shows how much has been watched." @endif>
                 @csrf
                 <input type="hidden" name="child_id" value="{{ $selectedChild->id }}">
                 <input type="hidden" name="status" value="{{ $sectionComplete ? 'not_started' : 'completed' }}">

@@ -58,7 +58,7 @@ class ActivitySectionManagementTest extends TestCase
             ->assertRedirect(route('admin.activities.sections.index', $activity));
         $this->assertSame(1, (int) $second->fresh()->position);
         $this->assertSame(2, (int) $first->fresh()->position);
-        $this->post(route('admin.activities.sections.reorder', $activity), ['order' => [$first->id]])->assertStatus(422);
+        $this->post(route('admin.activities.sections.reorder', $activity), ['order' => [$first->id]])->assertRedirect()->assertSessionHasErrors('action');
 
         $this->put(route('admin.activities.sections.update', [$activity, $first]), [
             'title' => 'Edited rich section', 'content_type' => 'text', 'position' => 1,

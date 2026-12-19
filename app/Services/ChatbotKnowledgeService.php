@@ -36,7 +36,7 @@ class ChatbotKnowledgeService
             'doctor_portal' => '(?:(?:how (?:do|can) doctors|how do i) (?:manage|update|edit|publish|add) (?:my |their )?(?:doctor profile|availability|appointment slots|consultation settings)|(?:tell me about|explain) (?:the )?doctor dashboard|doctor dashboard)',
             'patient_portal' => '(?:(?:tell me about|explain|where is) (?:the |my )?(?:patient|user) dashboard|'.$how.' (?:track|view) (?:learning |activity )?progress|patient dashboard|user dashboard)',
             'admin_portal' => '(?:(?:tell me about|explain) (?:the )?admin dashboard|what can admins manage|admin dashboard)',
-            'contact' => '(?:'.$how.' contact (?:support|the team|downstream)|contact(?: support)?|where is the contact page)',
+            'contact' => '(?:'.$how.' contact (?:support|the team|downstream|little steps)|contact(?: support)?|where is the contact page)',
             'account' => '(?:'.$how.' (?:register|sign up|create an account|log in|sign in|reset my password)|(?:explain|tell me about) (?:account registration|doctor registration)|how (?:do|can) i register as a doctor)',
         ];
         foreach ($patterns as $intent => $pattern) {
@@ -51,6 +51,54 @@ class ChatbotKnowledgeService
         if (preg_match('/\A(?:tell me about|show me|view) (?:the )?activity ([\pL\pN .\x27-]{2,100})\z/u', $query, $match)) return $this->activities($match[1], $limit);
         if (preg_match('/\A(?:tell me about|show me|view) (?:the )?lesson ([\pL\pN .\x27-]{2,100})\z/u', $query, $match)) return $this->lessons($match[1], $limit);
         return [];
+    }
+
+    /**
+     * Finds reviewed answers from the words in a freely worded question. retrieve() handles exact questions first.
+     *
+     * @param  bool  $related  the conversation is already about Down syndrome
+     */
+    public function search(string $question, bool $related): array
+    {
+        $text = mb_strtolower($question);
+        $aboutCondition = $related || DownSyndromeKnowledge::mentions($text);
+        $aboutChild = preg_match('~\b(?:my|our|a) (?:(?:little|young|new|\d+[ -]year[ -]old) )?(?:child|kid|son|daughter|baby|toddler|brother|sister)\b|\b(?:children|kids) with\b~u', $text) === 1;
+        // Writing, coding or homework requests are not questions about this website, even when they use its words.
+        $otherTask = preg_match('~\b(?:write|compose|translate|solve|calculate|generate)\b|\b(?:python|javascript|php|code|poem|essay|recipe|joke)\b~u', $text) === 1;
+        if ($otherTask && ! $aboutCondition) return [];
+
+        $site = [
+            'refunds' => '~\brefund\w*|\bmoney back\b~u',
+            'reschedule' => '~\breschedul\w*|\b(?:change|move)\b.{0,25}\b(?:appointment|booking|time|date)\b~u',
+            'cancel' => '~\bcancel\w*~u',
+            'payments' => '~\b(?:pay|paying|paid|payment|payments|safepay|card|checkout|fee|fees|cost|costs|price|prices)\b~u',
+            'status' => '~\b(?:my|check|see|track|where)\b.{0,25}\b(?:appointments?|bookings?)\b~u',
+            'slots' => '~\b(?:slots?|availability|available times?)\b~u',
+            'booking' => '~\b(?:book|booking|schedule|arrange|make|get|need|want)\b.{0,30}\b(?:appointments?|consultations?|doctors?|specialists?|visits?|sessions?)\b|\bappointments?\b|\bconsultations?\b|\b(?:see|talk to|speak (?:to|with)|consult|find) (?:a |an |the )?(?:doctor|specialist|pediatrician|therapist)\b~u',
+            'account' => '~\b(?:sign ?up|register|registration|create (?:an |my )?account|log ?in|sign ?in|password|verif\w* (?:my )?email|verification (?:email|link))\b~u',
+            'contact' => '~\b(?:contact|reach|email|call|message)\b.{0,20}\b(?:you|us|team|support|someone|admin)\b~u',
+            'about' => '~\b(?:this|your|the) (?:website|web ?site|site|platform|app|page)\b|\bwhat (?:do|can) you (?:offer|provide|do)\b|\b(?:services?|features)\b|\bwho (?:are|made) (?:you|this)\b|\blittle steps\b|\bsupport (?:is|are) available\b~u',
+            'lessons' => '~\blessons?\b~u',
+            'activities' => '~\bactivit(?:y|ies)\b.{0,30}\b(?:available|here|offer|have|find|website|site|provide)\b|\b(?:find|show|which|what|any|see|open)\b.{0,25}\bactivit(?:y|ies)\b~u',
+            'patient_portal' => '~\b(?:progress|dashboard|child profile|add (?:a|my) child)\b~u',
+        ];
+        $found = [];
+        foreach ($site as $intent => $pattern) {
+            if (preg_match($pattern, $text) === 1) $found[] = $this->guide($intent);
+            if (count($found) === 2) break;
+        }
+        // A question such as "how can this website help children with Down syndrome?" is about the website.
+        if ($found !== [] && ($found[0]['id'] === 'about' || ! DownSyndromeKnowledge::mentions($text))) return $found;
+
+        $education = app(DownSyndromeKnowledge::class)->search($text, $aboutCondition || $aboutChild);
+
+        return $education !== [] ? array_slice(array_merge($education, $found), 0, 2) : $found;
+    }
+
+    /** A general starting point when someone asks about Down syndrome in a way no reviewed answer covers. */
+    public function overview(): array
+    {
+        return app(DownSyndromeKnowledge::class)->retrieve('what is down syndrome');
     }
 
     /** Every reviewed website guide, used as reference notes for the conversational assistant. */
@@ -72,12 +120,12 @@ class ChatbotKnowledgeService
     private function guide(string $intent): array
     {
         $guides = [
-            'about' => ['Downstream services', '/', 'Downstream brings together published learning activities, child learning-progress tracking, public doctor profiles, and appointment booking. Browse the Activities and Doctors pages for current published information.'],
+            'about' => ['About Little Steps', '/', 'Little Steps supports families of children with Down syndrome. It offers published learning activities and lessons you can do at home, progress tracking for each child, profiles of verified doctors, online and in-person appointment booking, and clear information about Down syndrome. Create a free parent account to open activities and book a doctor.'],
             'activities' => ['Learning activities', '/activities', 'Sign in, then browse published activities on the Activities page. Filter by age group or development area, then open an activity for its materials, instructions, and available lessons. Sign in as a parent to enroll and track progress for children you manage.'],
             'lessons' => ['Lesson content', '/activities', 'Open an activity, select a lesson, then read its content one section per page. Use the section outline to jump to a section or Previous and Next to move through the lesson. You can hide the outline to give the content more space. Videos and images fit within the reader. Enrolled parents can resume their saved section; completion remains linked to their selected child.'],
             'booking' => ['Book an appointment', '/doctors', 'Find a doctor, open their public profile, choose an active consultation option and an available slot, and confirm your booking. Sign in with a verified patient account. Paid bookings are confirmed only after Safepay payment is verified; free bookings do not require payment.'],
             'slots' => ['Available appointment slots', '/doctors/slots', 'Use the appointment browser or a doctor’s booking page to check current times. Each time is for one patient and shows as available, temporarily reserved or booked. Availability changes as patients reserve times. A time shown earlier is not guaranteed until your booking is confirmed. Times are displayed in the doctor’s timezone.'],
-            'payments' => ['Safepay payments', '/payment-history', 'Complete payment through the Safepay link for your reserved appointment. Returning from checkout alone does not prove payment: the server must verify Safepay’s notification. Guest checkout does not require creating a password; Safepay may offer optional saved-card account access. Check payment history before paying again after an uncertain result.'],
+            'payments' => ['Safepay payments', '/payment-history', 'Each doctor sets the consultation fee, and it is shown before you confirm a booking. Complete payment through the Safepay link for your reserved appointment. Returning from checkout alone does not prove payment: the server must verify Safepay’s notification. Guest checkout does not require creating a password; Safepay may offer optional saved-card account access. Check payment history before paying again after an uncertain result.'],
             'status' => ['Appointment status and history', '/appointments', 'Sign in to your patient account and open Appointments for upcoming bookings and items needing attention. Open an appointment for its status, payment record and visit details. Appointment History lists past and ended bookings; Payment History lists payment attempts. I cannot retrieve anyone’s private booking records.'],
             'cancel' => ['Appointment cancellation', '/appointments', 'Patients can request cancellation more than 24 hours before the appointment starts. The doctor reviews the request, and the booking remains scheduled until that decision. A cancellation and a completed refund are separate statuses.'],
             'reschedule' => ['Reschedule an appointment', '/appointments', 'Open a confirmed appointment and use Reschedule more than 24 hours before its start. Choose an available replacement time. The application checks capacity again before updating the booking. Review the updated time and visit details afterwards.'],
@@ -85,7 +133,7 @@ class ChatbotKnowledgeService
             'doctor_portal' => ['Doctor dashboard', '/doctor', 'Doctors use their own portal to maintain their profile and verification documents, consultation options, availability and appointment slots. Doctors manage only their own patient appointments, cancellation requests and appointment outcomes. Public booking requires an approved, publicly listed profile and active availability.'],
             'patient_portal' => ['Patient dashboard', '/dashboard', 'Patients can manage their own family profiles, enroll in published activities, track learning progress, and review appointments and notifications. Private records remain in the authenticated dashboard; the chatbot cannot read or change them.'],
             'admin_portal' => ['Administration', '/', 'Administrators manage doctor verification, users, appointments, activities and other administrative areas. Staff access depends on assigned permissions. The chatbot cannot enter the admin portal, change records, or grant permissions.'],
-            'contact' => ['Contact Downstream', '/contact', 'Use the Contact page to send the platform team a message. Verified office hours are not available to this chatbot. Please do not share account passwords or payment credentials in chat.'],
+            'contact' => ['Contact the team', '/contact', 'Use the Contact page to send the platform team a message. Verified office hours are not available to this chatbot. Please do not share account passwords or payment credentials in chat.'],
             'account' => ['Account access', '/login', 'Use Register to create a patient account and verify your email before booking. Doctors use the separate doctor registration and verification workflow. If you cannot sign in, use Forgot password on the login page. Never send your password, reset link or verification code to this chatbot.'],
         ];
         [$title, $url, $content] = $guides[$intent];

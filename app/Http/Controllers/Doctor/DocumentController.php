@@ -7,35 +7,89 @@ use App\Models\DoctorProfile;
 use App\Models\DoctorVerificationDocument;
 use App\Models\User;
 use App\Notifications\DoctorVerificationNotification;
+use App\Services\DoctorApplicationReviewers;
+use App\Support\SafeMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentController extends Controller
 {
+    /** Saves the files chosen in the document list without submitting the application. */
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'document_type' => ['required', 'in:license,qualification,additional'],
-            'document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'mimetypes:application/pdf,image/jpeg,image/png', 'max:10240'],
-        ]);
         $profile = $request->user()->doctorProfile()->firstOrFail();
-        $file = $request->file('document');
+        [$saved, $errors] = $this->saveDocuments($request, $profile);
+        if ($saved === [] && $errors === []) {
+            $errors = ['documents' => 'Choose at least one file from the document list first.'];
+        }
+
+        $response = redirect()->to(route('doctor.dashboard').'#documents');
+        if ($errors !== []) $response->withErrors($errors);
+
+        return $saved === [] ? $response : $response->with('status', implode(' and ', $saved).' uploaded securely. '
+            .($profile->fresh()->verificationState() === 'not_submitted' ? 'Your files are saved; submit the application when everything is ready.' : 'The current status is shown below.'));
+    }
+
+    /**
+     * Validates and stores every chosen file on its own, so one wrong file never discards the others.
+     *
+     * @return array{0: list<string>, 1: array<string, string>} labels saved, and errors keyed by field
+     */
+    private function saveDocuments(Request $request, DoctorProfile $profile): array
+    {
+        $files = (array) $request->file('documents', []);
+        // Single upload with a separate type field.
+        if ($request->hasFile('document') || $request->has('document_type')) {
+            $request->validate(['document_type' => ['required', 'in:'.implode(',', array_keys(DoctorProfile::DOCUMENT_LABELS))], 'document' => ['required', 'file']]);
+            $files = [$request->input('document_type') => $request->file('document')];
+        }
+
+        $saved = $errors = [];
+        foreach (DoctorProfile::DOCUMENT_LABELS as $type => $label) {
+            if (! isset($files[$type])) continue;
+            $validator = Validator::make(['file' => $files[$type]], [
+                'file' => ['file', 'mimes:pdf,jpg,jpeg,png', 'mimetypes:application/pdf,image/jpeg,image/png', 'max:10240'],
+            ], [
+                'file.max' => $label.': the file is larger than 10 MB. Choose a smaller one.',
+                'file.uploaded' => $label.': the upload did not complete. The file may be too large; try again.',
+                '*' => $label.': use a PDF, JPG or PNG file.',
+            ]);
+            if ($validator->fails()) {
+                $errors['documents.'.$type] = $validator->errors()->first();
+                continue;
+            }
+            $this->storeDocument($request, $profile, $type, $files[$type]);
+            $saved[] = $label;
+        }
+
+        // A file added after the application was submitted needs the reviewers' attention again.
+        if ($saved !== [] && $profile->refresh()->isSubmitted() && $profile->status === DoctorProfile::STATUS_PENDING) {
+            app(DoctorApplicationReviewers::class)->notifySubmitted($profile);
+        }
+
+        return [$saved, $errors];
+    }
+
+    private function storeDocument(Request $request, DoctorProfile $profile, string $type, UploadedFile $file): void
+    {
         $path = $file->store('doctor-verification/'.$profile->id, 'local');
         abort_if(! $path, 500, 'The document could not be stored.');
 
         try {
-            DB::transaction(function () use ($data, $file, $profile, $path, $request): void {
+            DB::transaction(function () use ($type, $file, $profile, $path, $request): void {
                 $profile = DoctorProfile::whereKey($profile->id)->lockForUpdate()->firstOrFail();
-                $previous = $profile->documents()->where('document_type', $data['document_type'])->where('is_current', true)->lockForUpdate()->get();
-                $version = ((int) $profile->documents()->where('document_type', $data['document_type'])->max('version')) + 1;
+                $previous = $profile->documents()->where('document_type', $type)->where('is_current', true)->lockForUpdate()->get();
+                $version = ((int) $profile->documents()->where('document_type', $type)->max('version')) + 1;
                 foreach ($previous as $document) {
                     $document->update(['is_current' => false, 'status' => 'replaced']);
                 }
                 $profile->documents()->create([
-                    'document_type' => $data['document_type'],
+                    'document_type' => $type,
                     'original_name' => basename($file->getClientOriginalName()),
                     'storage_path' => $path,
                     'mime_type' => $file->getMimeType(),
@@ -48,6 +102,7 @@ class DocumentController extends Controller
                 if ($profile->status === DoctorProfile::STATUS_APPROVED || $profile->status === DoctorProfile::STATUS_UNDER_REVIEW) {
                     $profile->update([
                         'status' => DoctorProfile::STATUS_PENDING,
+                        'is_public' => false,
                         'reviewed_by' => null,
                         'reviewed_at' => null,
                         'rejection_reason' => null,
@@ -56,11 +111,11 @@ class DocumentController extends Controller
                 }
                 $profile->history()->create([
                     'actor_id' => $request->user()->id,
-                    'event_type' => 'document_replaced',
+                    'event_type' => $previous->isEmpty() ? 'document_uploaded' : 'document_replaced',
                     'from_status' => $from,
                     'to_status' => $profile->fresh()->status,
                     'reason' => 'A verification document was uploaded or replaced.',
-                    'details' => ['document_type' => $data['document_type'], 'version' => $version],
+                    'details' => ['document_type' => $type, 'version' => $version],
                     'created_at' => now(),
                 ]);
             });
@@ -68,10 +123,7 @@ class DocumentController extends Controller
             Storage::disk('local')->delete($path);
             throw $exception;
         }
-
-        return back()->with('status', 'The document was uploaded securely. Your application status is shown on this page.');
     }
-
     public function download(Request $request, DoctorVerificationDocument $document): StreamedResponse
     {
         $user = $request->user();
@@ -93,11 +145,18 @@ class DocumentController extends Controller
     {
         $profile = $request->user()->doctorProfile()->firstOrFail();
         $isFirstSubmission = $profile->status === DoctorProfile::STATUS_PENDING && ! $profile->isSubmitted();
-        abort_unless($isFirstSubmission || $profile->status === DoctorProfile::STATUS_REJECTED, 409);
+        abort_unless($isFirstSubmission || $profile->status === DoctorProfile::STATUS_REJECTED, 409, 'This application is already with the review team. Its status is shown on this page.');
 
-        $missing = $profile->missingRequirements();
-        if ($missing !== []) {
-            return back()->withErrors(['documents' => 'Complete these items before submitting for review: '.implode(', ', $missing).'.']);
+        // This last step carries the chosen files with it. Valid files are kept even when something else is still missing.
+        [$saved, $errors] = $this->saveDocuments($request, $profile);
+        $missing = $profile->fresh()->missingRequirements();
+        if ($missing !== [] || $errors !== []) {
+            if ($missing !== []) {
+                $errors = ['documents' => 'Not submitted yet. Still needed: '.implode(', ', $missing).'.'] + $errors;
+            }
+            $response = redirect()->to(route('doctor.dashboard').'#documents')->withErrors($errors);
+
+            return $saved === [] ? $response : $response->with('status', implode(' and ', $saved).' uploaded and saved.');
         }
 
         DB::transaction(function () use ($profile, $request, $isFirstSubmission): void {
@@ -116,23 +175,14 @@ class DocumentController extends Controller
             ]);
         });
 
-        $request->user()->notify(new DoctorVerificationNotification(
+        SafeMail::send(fn () => $request->user()->notify(new DoctorVerificationNotification(
             $isFirstSubmission ? 'Application submitted' : 'Application resubmitted',
             'Your application is pending review. We will notify you when an administrator has reviewed it.',
             route('doctor.dashboard'),
-        ));
-        $reviewers = User::query()->where('role', User::ROLE_ADMIN)
-            ->orWhere(fn ($query) => $query->where('role', User::ROLE_STAFF)->whereHas('permissions', fn ($permissions) => $permissions->where('permission', 'doctors')))
-            ->get();
-        foreach ($reviewers as $reviewer) {
-            $reviewer->notify(new DoctorVerificationNotification(
-                'Doctor application ready for review',
-                $request->user()->name.' submitted a doctor verification application.',
-                route('admin.doctors.show', $profile),
-            ));
-        }
+        )));
+        app(DoctorApplicationReviewers::class)->notifySubmitted($profile);
 
-        return back()->with('status', $isFirstSubmission
+        return redirect()->route('doctor.dashboard')->with('status', $isFirstSubmission
             ? 'Your application was submitted for review. Its status is shown on this page.'
             : 'Your updated application was resubmitted for review.');
     }

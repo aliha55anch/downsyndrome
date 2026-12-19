@@ -71,7 +71,7 @@
                     <p>Fill in the form and our team will get back to you. Fields marked with <span aria-hidden="true">*</span> are required.</p>
                 </div>
 
-                <form class="care-form" method="POST" action="{{ route('contact.store') }}">
+                <form class="care-form" method="POST" action="{{ route('contact.store') }}" data-autosave>
                     @csrf
                     <div class="care-form__grid">
                         <div class="care-field">

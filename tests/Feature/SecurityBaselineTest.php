@@ -63,9 +63,9 @@ class SecurityBaselineTest extends TestCase
             ])->assertRedirect();
         }
 
-        // 6th attempt within the same minute should be throttled (HTTP 429)
+        // The 6th attempt within the same minute is refused with an explanation on the same page.
         $this->actingAs($user)->post(route('dashboard.settings.email'), [
             'email' => 'new-6@example.test',
-        ])->assertStatus(429);
+        ])->assertRedirect()->assertSessionHasErrors('action');
     }
 }

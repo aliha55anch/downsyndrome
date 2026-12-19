@@ -3,8 +3,12 @@
 return [
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
         'timeout' => (int) env('GEMINI_TIMEOUT', 20),
+    ],
+    // How appointment and consultation emails leave the outbox: 'immediate' (after the response) or 'queue' (needs a worker).
+    'outbox' => [
+        'delivery' => env('OUTBOX_DELIVERY', 'immediate'),
     ],
     'meeting' => [
         'provider' => env('MEETING_PROVIDER', 'manual'),

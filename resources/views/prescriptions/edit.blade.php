@@ -5,7 +5,7 @@
 <section class="doctor-panel">
     <p>For {{ $appointment->patient->name }} · {{ $appointment->localStartsAt()->format('D, M j, Y · g:i A') }} · Appointment LS-APT-{{ $appointment->id }}</p>
     <p>Drafts are private to you. Publishing makes this prescription available only to the patient, treating doctor, and authorized administrators.</p>
-    <form method="POST" action="{{ route('doctor.appointments.prescription.save', $appointment) }}" id="prescription-form">@csrf
+    <form method="POST" action="{{ route('doctor.appointments.prescription.save', $appointment) }}" data-autosave id="prescription-form">@csrf
         <label for="diagnosis">Diagnosis</label><textarea id="diagnosis" name="diagnosis" maxlength="5000">{{ old('diagnosis', $prescription->diagnosis) }}</textarea>
         <h3>Medicines</h3><div id="medicine-list">
         @foreach(old('medicines', $prescription->medicines ?? []) as $index => $medicine)

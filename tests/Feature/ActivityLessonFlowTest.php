@@ -205,20 +205,20 @@ class ActivityLessonFlowTest extends TestCase
         // The activity page does not offer completion yet.
         $this->get(route('activities.show', [$this->activity, 'child_id' => $child->id]))->assertOk()
             ->assertSee('Go through every lesson and section')->assertSee('data-sections-left="4"', false);
-        $lessonPost($this->first)->assertStatus(409);
-        $activityPost()->assertStatus(409);
+        $lessonPost($this->first)->assertRedirect()->assertSessionHasErrors('action');
+        $activityPost()->assertRedirect()->assertSessionHasErrors('action');
 
         // Finish lesson 1 section by section; one section short is still blocked.
         $sections = $this->first->sections()->orderBy('position')->get();
         foreach ($sections->take(2) as $section) {
             $this->postJson(route('dashboard.progress.section.track', [$this->activity, $section]), ['child_id' => $child->id, 'method' => 'content_viewed'])->assertOk();
         }
-        $lessonPost($this->first)->assertStatus(409);
+        $lessonPost($this->first)->assertRedirect()->assertSessionHasErrors('action');
         $this->postJson(route('dashboard.progress.section.track', [$this->activity, $sections[2]]), ['child_id' => $child->id, 'method' => 'content_viewed'])->assertOk();
         $lessonPost($this->first)->assertRedirect();
 
         // Lesson 2 still open, so the activity stays blocked until it is done too.
-        $activityPost()->assertStatus(409);
+        $activityPost()->assertRedirect()->assertSessionHasErrors('action');
         $last = $this->second->sections()->firstOrFail();
         $this->postJson(route('dashboard.progress.section.track', [$this->activity, $last]), ['child_id' => $child->id, 'method' => 'content_viewed'])->assertOk();
         $activityPost()->assertRedirect();

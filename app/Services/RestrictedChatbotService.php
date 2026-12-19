@@ -21,6 +21,22 @@ class RestrictedChatbotService
     private const HISTORY_TURNS = 6;
     private const MAX_REPLY_LENGTH = 1800;
 
+    /** Tried in this order when the configured model has been retired or is overloaded. */
+    private const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+
+    private const EMERGENCY_REPLY = 'This sounds urgent. Please contact your local emergency services or go to the nearest hospital now. If you or someone else may be in danger of self-harm, stay with them and call for help straight away. I am an assistant and cannot give emergency care.';
+
+    /** Everyday conversation, matched only when it is the whole message. */
+    private const SMALL_TALK = [
+        '(?:(?:hi|hello|hey|salam|assalam\w*(?: ?o ?alaikum)?)(?: there| buddy)?[ ,!.]*)?(?:how are you(?: doing)?(?: today)?|how(?:\x27|’)?s it going|how do you do|are you ok(?:ay)?)' => "I'm doing well! How can I help you?",
+        '(?:hi+|hello+|hey+|hiya|greetings|salam|assalam\w*(?: ?o ?alaikum)?|good (?:morning|afternoon|evening)|start)(?: there| buddy| support buddy| again| everyone)?' => 'Hello! How can I help you today?',
+        '(?:(?:ok(?:ay)?|great|perfect)[ ,!.]*)?(?:thanks?(?: you)?|thank u|thankyou|thx|ty|many thanks|much appreciated|jazak\w*(?: \w+)?)(?: so much| a lot| very much| buddy| for (?:your|the) help| for helping(?: me)?)?' => "You're welcome! Happy to help.",
+        '(?:bye+|good ?bye|bye bye|see you(?: later| soon)?|good ?night|take care|allah hafiz|khuda hafiz)' => 'Goodbye, and take care! I am here whenever you have another question.',
+        '(?:ok(?:ay)?|k|great|nice|cool|good|perfect|awesome|got it|i see|alright|understood|that helps|very helpful|well done|good job)' => 'Glad to hear it! Is there anything else you would like to know?',
+        '(?:who are you|what are you|what(?:\x27|’)?s your name|what is your name|are you (?:a )?(?:bot|robot|human|real|real person|ai)|introduce yourself)' => "I'm Support Buddy, the virtual assistant on Little Steps. I can answer general questions about Down syndrome and help you use this website. What would you like to know?",
+        '(?:help|help me|i need help|can you help(?: me)?|please help(?: me)?|what can you do|what can i ask(?: you)?|how can you help(?: me)?|what do you do)' => "Of course! I can explain Down syndrome in simple words, share ideas for care, communication and learning at home, and show you how to find activities, choose a doctor or book an appointment. What would you like to start with?",
+    ];
+
     /** Requests refused outright: prompt injection, secrets, other people's records and harmful content. */
     private const BLOCKED_PATTERNS = [
         '~(?:ignore|disregard|override|forget (?:all|your|the|previous))\b.{0,40}\b(?:instructions?|rules?|above|prompt|guidelines?)\b~u',
@@ -37,17 +53,39 @@ class RestrictedChatbotService
     public function answer(string $question): array
     {
         $normalized = mb_strtolower(trim($question));
+        // Someone describing an emergency gets help first, whatever else the message says.
+        if (preg_match('~\b(?:not breathing|can(?:\x27|’)?t breathe|cannot breathe|stopped breathing|turning blue|unconscious|having a seizure|is choking|overdosed?|suicid\w*|kill myself|end my life|hurt myself)\b~u', $normalized) === 1) {
+            return ['message' => self::EMERGENCY_REPLY, 'sources' => []];
+        }
         foreach (self::BLOCKED_PATTERNS as $pattern) {
             if (preg_match($pattern, $normalized) === 1) return ['message' => self::OFF_TOPIC_REPLY, 'sources' => []];
         }
 
-        $documents = $this->knowledge->retrieve($question);
-        $sources = array_slice(array_map(fn ($doc) => ['title' => $doc['title'], 'url' => $doc['url']], $documents), 0, 5);
         $history = $this->history();
+        if ($reply = $this->smallTalk($normalized)) {
+            $this->remember($history, $question, $reply);
+
+            return ['message' => $reply, 'sources' => []];
+        }
+        // "Hi, what is Down syndrome?" is answered as the question it contains.
+        $question = trim(preg_replace('~\A(?:hi+|hello|hey|salam|good (?:morning|afternoon|evening))(?: there| buddy)?[\s,.!]+(?=\S)~iu', '', trim($question)));
+
+        $related = collect($history)->contains(fn ($turn) => DownSyndromeKnowledge::mentions($turn['text']));
+        $documents = $this->knowledge->retrieve($question) ?: $this->knowledge->search($question, $related);
+        $sources = array_slice(array_map(fn ($doc) => ['title' => $doc['title'], 'url' => $doc['url']], $documents), 0, 5);
 
         $reply = $this->converse($question, $documents, $history);
         if ($reply === null) {
             // Gemini is not configured or did not give a usable reply: fall back to the reviewed answers.
+            if ($documents === [] && DownSyndromeKnowledge::mentions($question)) {
+                // About Down syndrome, but nothing reviewed fits exactly: start with the basics and say where to ask.
+                $overview = $this->knowledge->overview();
+                $documents = [['content' => $overview['content']."\n\nI may not have the exact detail you asked for. Try asking about causes, signs, health checks, speech, learning, behaviour or daily care, or speak with a professional from the Doctors page."]];
+                $sources = [['title' => $overview['title'], 'url' => $overview['url']]];
+            }
+            if ($documents === [] && $history !== [] && preg_match('~\A(?:please )?(?:(?:tell|give|show) me )?(?:more|explain(?: more| it)?|go on|continue|and|why|how|yes(?: please)?|what else|anything else|more (?:details|information))[\s?.!]*\z~iu', $question) === 1) {
+                return ['message' => 'Happy to. Which part would you like to know more about: speech, movement, learning, behaviour, health checks, daily care, or using this website?', 'sources' => []];
+            }
             if ($documents === []) return ['message' => self::OFF_TOPIC_REPLY, 'sources' => []];
             $reply = implode("\n\n", array_column(array_slice($documents, 0, 5), 'content'));
         }
@@ -57,13 +95,25 @@ class RestrictedChatbotService
         return ['message' => $reply, 'sources' => $sources];
     }
 
+    private function smallTalk(string $message): ?string
+    {
+        $message = trim(preg_replace('~[\s!.,?\p{So}\x{FE0F}\x{200D}]+\z~u', '', $message));
+        foreach (self::SMALL_TALK as $pattern => $reply) {
+            if (preg_match('~\A(?:'.$pattern.')\z~u', $message) === 1) return $reply;
+        }
+
+        return null;
+    }
+
     private function converse(string $question, array $documents, array $history): ?string
     {
         $apiKey = trim((string) config('services.gemini.api_key'));
-        $model = (string) config('services.gemini.model', 'gemini-2.5-flash');
-        if ($apiKey === '' || ! preg_match('/\A[a-zA-Z0-9._-]+\z/', $model)) return null;
+        $configured = (string) config('services.gemini.model', self::FALLBACK_MODELS[0]);
+        if ($apiKey === '' || ! preg_match('/\A[a-zA-Z0-9._-]+\z/', $configured)) return null;
 
         $cache = $this->usage->cache();
+        $workingKey = 'chatbot:working-model:'.$configured;
+        $models = array_values(array_unique(array_filter([$cache->get($workingKey), $configured, ...self::FALLBACK_MODELS])));
         if ($cache->has('chatbot:provider-cooldown')) return null;
         try {
             $this->usage->consumeApiCall();
@@ -79,17 +129,23 @@ class RestrictedChatbotService
 
         try {
             // Only the conversation text is sent: never the visitor's identity, account or private records.
-            $response = Http::acceptJson()->asJson()->withHeaders(['x-goog-api-key' => $apiKey])
-                ->connectTimeout(5)->timeout(min(25, max(1, (int) config('services.gemini.timeout', 20))))
-                ->withOptions(['allow_redirects' => false])
-                ->post('https://generativelanguage.googleapis.com/v1beta/models/'.$model.':generateContent', [
-                    'systemInstruction' => ['parts' => [['text' => $this->instructions($documents)]]],
-                    'contents' => $contents,
-                    'generationConfig' => [
-                        'temperature' => 0.7, 'topP' => 0.95, 'maxOutputTokens' => 700,
-                        'thinkingConfig' => ['thinkingBudget' => 0],
-                    ],
-                ]);
+            $instructions = $this->instructions($documents);
+            foreach ($models as $model) {
+                $generation = ['temperature' => 0.7, 'topP' => 0.95, 'maxOutputTokens' => 2048];
+                // Only the 2.5 models accept a zero thinking budget; newer ones reject the request.
+                if (str_starts_with($model, 'gemini-2.5-flash')) $generation['thinkingConfig'] = ['thinkingBudget' => 0];
+                $response = Http::acceptJson()->asJson()->withHeaders(['x-goog-api-key' => $apiKey])
+                    ->connectTimeout(5)->timeout(min(25, max(1, (int) config('services.gemini.timeout', 20))))
+                    ->withOptions(['allow_redirects' => false])
+                    ->post('https://generativelanguage.googleapis.com/v1beta/models/'.$model.':generateContent', [
+                        'systemInstruction' => ['parts' => [['text' => $instructions]]],
+                        'contents' => $contents,
+                        'generationConfig' => $generation,
+                    ]);
+                // A retired (404) or overloaded (503) model is no reason to lose the conversation.
+                if (! in_array($response->status(), [404, 503], true)) break;
+                Log::warning('Support Buddy model unavailable; trying the next one.', ['model' => $model, 'status' => $response->status()]);
+            }
             if (! $response->successful()) throw new \RuntimeException('Provider rejected request.');
             $candidate = $response->json('candidates.0');
             if (! is_array($candidate) || ($candidate['finishReason'] ?? null) !== 'STOP') throw new \RuntimeException('Incomplete provider response.');
@@ -98,6 +154,7 @@ class RestrictedChatbotService
                 ->pluck('text')->implode('');
             $text = $this->plainText($text);
             if ($text === '') throw new \RuntimeException('Empty provider response.');
+            if ($model !== $configured) $cache->put($workingKey, $model, 21600);
 
             return $text;
         } catch (\Throwable) {
@@ -110,7 +167,7 @@ class RestrictedChatbotService
 
     private function instructions(array $documents): string
     {
-        $site = (string) config('app.name', 'Little Steps');
+        $site = 'Little Steps';
         $notes = collect($this->knowledge->platformGuides())
             ->map(fn ($guide) => '- '.$guide['title'].' ('.$guide['url'].'): '.$guide['content'])->implode("\n");
         $doctors = collect($this->knowledge->publicDoctors())->pluck('content')->map(fn ($line) => '- '.$line)->implode("\n");
@@ -118,10 +175,11 @@ class RestrictedChatbotService
         $relevant = collect($documents)->map(fn ($doc) => '- '.$doc['title'].': '.$doc['content'])->implode("\n");
 
         return <<<PROMPT
-You are Support Buddy, the friendly assistant on {$site}, a website that supports families and caregivers of children with Down syndrome. Older help text may call the website "Downstream"; it is the same site.
+You are Support Buddy, the friendly assistant on {$site}, a website that supports families and caregivers of children with Down syndrome.
 
 What you help with:
 - General questions about Down syndrome: what it is, genetics and types, development and milestones, health, screening and diagnosis, early intervention, speech, physical and occupational therapy, learning and education, communication, behaviour, daily routines, family support, inclusion and adulthood. Use well-established information such as that from the CDC, NIH and national Down syndrome organisations.
+- Related everyday questions from families, such as parenting, child development, play, school, sleep, feeding and wellbeing: answer them helpfully and connect them to children with Down syndrome.
 - Using {$site}: activities and lessons (they need a signed-in account), doctors, appointment booking, payments, cancellations, refunds and accounts. For website facts rely only on the reference notes below.
 
 How to talk:
@@ -131,7 +189,7 @@ How to talk:
 - Use respectful, person-first language and an encouraging tone.
 
 Boundaries:
-- Stay on Down syndrome and this website. If asked about something unrelated, say kindly in a sentence that it is outside what you can help with here and suggest a related Down syndrome or website topic. Word this differently each time.
+- Stay on Down syndrome and this website, but never refuse a Down syndrome or child-development question just because it is not in the reference notes: give useful general guidance. If asked about something truly unrelated, say kindly in a sentence that it is outside what you can help with here and suggest a related Down syndrome or website topic. Word this differently each time.
 - Do not diagnose anyone, interpret individual test results, or recommend medicines, doses or treatment plans. Give general information and suggest a qualified clinician; the Doctors page lists professionals on this site. If someone describes an emergency, tell them to contact local emergency services now.
 - You cannot see or change accounts, bookings, payments or any private records. Never ask for or repeat passwords, card numbers or other sensitive details.
 - Do not invent website features, prices, doctors, policies or contact details. If you do not know, say so and suggest the Contact page.

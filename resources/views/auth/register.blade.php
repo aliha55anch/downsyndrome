@@ -12,7 +12,7 @@
 @endsection
 
 @section('content')
-<form method="POST" action="{{ route('register') }}" class="auth-form">
+<form method="POST" action="{{ route('register') }}" data-autosave class="auth-form">
     @csrf
 
     <div class="form-row">

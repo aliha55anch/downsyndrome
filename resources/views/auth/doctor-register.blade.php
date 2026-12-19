@@ -16,10 +16,10 @@
 @section('content')
 <div class="auth-note auth-doctor-start-note">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
-    <span><strong>How it works:</strong> create your account, complete your profile, upload your medical license and qualification certificate (PDF, JPG or PNG, up to 10 MB each), then submit for review.</span>
+    <span><strong>How it works:</strong> create your account, verify your email, sign in and complete your profile, upload your medical license and qualification certificate (PDF, JPG or PNG, up to 10 MB each), then submit for review.</span>
 </div>
 
-<form method="POST" action="{{ route('doctor.register.store') }}" class="auth-form auth-form--doctor">
+<form method="POST" action="{{ route('doctor.register.store') }}" data-autosave class="auth-form auth-form--doctor">
     @csrf
 
     <fieldset>
@@ -78,7 +78,7 @@
     </fieldset>
 
     <div class="auth-doctor-note">
-        <strong>What happens next?</strong> You are signed in to your doctor portal straight away. Complete your professional profile, upload your license and qualification documents, then submit them for review. Your profile becomes visible to families only after an administrator approves it.
+        <strong>What happens next?</strong> We email you a verification link. Open it, then sign in to your doctor portal, complete your professional profile, upload your license and qualification documents, then submit them for review. Your profile becomes visible to families only after an administrator approves it.
     </div>
 
     <div class="auth-submit-row">

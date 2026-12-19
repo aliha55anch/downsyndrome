@@ -59,22 +59,16 @@
 @endpush
 
 @section('doctor-content')
+@php $applying = in_array($profile->verificationState(), ['not_submitted', 'rejected'], true); @endphp
 <div class="doctor-profile-edit">
+    @if($applying)
+        @include('doctor._application-steps', ['current' => 2, 'profileDone' => $profile->missingProfileFields() === []])
+    @endif
     <section class="doctor-panel profile-edit-intro">
         <p>Keep your professional and consultancy details current. Information here appears on your public profile and consultation requests. Changes to license or core verification details may require review.</p>
-        @if ($errors->any())
-            <div class="site-feedback site-feedback--error" role="alert" style="margin-top:1rem;">
-                <strong>Please fix the following:</strong>
-                <ul style="margin:.4rem 0 0 1.1rem;">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
     </section>
 
-    <form method="POST" action="{{ route('doctor.profile.update') }}" class="profile-form" enctype="multipart/form-data">
+    <form method="POST" action="{{ route('doctor.profile.update') }}" class="profile-form" enctype="multipart/form-data" data-autosave="doctor-profile">
         @csrf
         @method('PUT')
 
@@ -199,7 +193,7 @@
             @if($specialtyOptions->isNotEmpty())
             <div class="field field-span-2" style="margin-top:.5rem;">
                 <label id="specialties-label">Specialties <span class="hint">Select the specialties shown on your public profile.</span></label>
-                <div class="specialty-options @if($errors->has('specialty') || $errors->has('specialty_ids') || $errors->has('specialty_ids.*')) is-invalid-block @endif" role="group" aria-labelledby="specialties-label" aria-describedby="specialty-error">
+                <div data-required-group="Specialties" data-group-fallback="specialty" class="specialty-options @if($errors->has('specialty') || $errors->has('specialty_ids') || $errors->has('specialty_ids.*')) is-invalid-block @endif" role="group" aria-labelledby="specialties-label" aria-describedby="specialty-error">
                     @forelse($specialtyOptions as $option)
                         <label class="inline-check"><input type="checkbox" name="specialty_ids[]" value="{{ $option->id }}" @checked(in_array($option->id, old('specialty_ids', $profile->specialties->modelKeys())))> {{ $option->name }}</label>
                     @empty
@@ -275,7 +269,12 @@
         </section>
 
         <div class="form-actions">
-            <button class="btn btn-blue" type="submit">Save professional profile</button>
+            @if($applying)
+                <button class="btn btn-outline" type="submit" name="save_draft" value="1" formnovalidate>Save and finish later</button>
+                <button class="btn btn-blue" type="submit">Save and continue to documents</button>
+            @else
+                <button class="btn btn-blue" type="submit">Save professional profile</button>
+            @endif
         </div>
     </form>
 </div>

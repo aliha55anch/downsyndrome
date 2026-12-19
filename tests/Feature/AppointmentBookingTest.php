@@ -839,6 +839,7 @@ class AppointmentBookingTest extends TestCase
             'services.resend.api_key' => 'local-test-api-key',
             'services.google_apps_script.web_app_url' => null,
             'services.google_apps_script.shared_secret' => null,
+            'services.outbox.delivery' => 'queue',
         ]);
         Queue::fake();
         $start = CarbonImmutable::now('Asia/Karachi')->addDays(3)->setTime(10, 0);

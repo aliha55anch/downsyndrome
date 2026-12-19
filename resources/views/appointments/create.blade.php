@@ -8,6 +8,7 @@
 @endpush
 
 @section('content')
+@php $hasFee = $profile->consultationOptions->contains(fn ($option) => $option->is_active && (float) $option->fee > 0); @endphp
 <section class="care-hero care-hero--booking">
     <div class="container">
         <a class="bk-back" href="{{ route('doctors.show', $profile) }}">
@@ -22,12 +23,13 @@
                     Book appointment
                 </span>
                 <h1>Choose a time. <span>We&rsquo;ll take care of the rest.</span></h1>
-                <p>Select a consultation type and an available time with {{ $profile->professional_title }} {{ $profile->user->name }}. Each time is for one patient and is held for you for {{ config('services.appointments.payment_window_minutes', 15) }} minutes while you pay.</p>
+                <p>Select a consultation type and an available time with {{ $profile->professional_title }} {{ $profile->user->name }}. Each time is for one patient{{ $hasFee ? ' and is held for you for '.config('services.appointments.payment_window_minutes', 15).' minutes while you pay.' : '. No payment is needed.' }}</p>
 
                 <ol class="bk-steps" aria-label="Booking steps">
                     <li class="is-current"><span>1</span><strong>Choose a time</strong></li>
-                    <li><span>2</span><strong>Pay</strong></li>
-                    <li><span>3</span><strong>Confirmed</strong></li>
+                    @if($hasFee)<li><span>2</span><strong>Pay</strong></li>@endif
+
+                    <li><span>{{ $hasFee ? 3 : 2 }}</span><strong>Confirmed</strong></li>
                 </ol>
             </div>
 
@@ -89,7 +91,7 @@
                         <div>
                             <span class="care-kicker">Appointment scheduling</span>
                             <h2>Choose a consultation and time</h2>
-                            <p>Three quick steps. Tapping a time holds it for you and takes you to payment ({{ config('services.appointments.payment_window_minutes', 15) }} minutes to pay).</p>
+                            <p>Three quick steps. {{ $hasFee ? 'Tapping a time holds it for you and takes you to payment ('.config('services.appointments.payment_window_minutes', 15).' minutes to pay). Free consultations are booked straight away.' : 'Tapping a time books it straight away. There is nothing to pay.' }}</p>
                         </div>
                     </div>
 
@@ -176,8 +178,9 @@
                 </header>
                 <ol class="bk-next-list bk-timeline">
                     <li><span>1</span><div><strong>Choose a time</strong><p>Pick a consultation and an available time.</p></div></li>
-                    <li><span>2</span><div><strong>Pay within {{ config('services.appointments.payment_window_minutes', 15) }} minutes</strong><p>The time is held for you while you pay.</p></div></li>
-                    <li><span>3</span><div><strong>Booking confirmed</strong><p>Your appointment is booked once payment succeeds.</p></div></li>
+                    @if($hasFee)<li><span>2</span><div><strong>Pay within {{ config('services.appointments.payment_window_minutes', 15) }} minutes</strong><p>The time is held for you while you pay.</p></div></li>@endif
+
+                    <li><span>{{ $hasFee ? 3 : 2 }}</span><div><strong>Booking confirmed</strong><p>{{ $hasFee ? 'Your appointment is booked once payment succeeds.' : 'You will receive an email with the details.' }}</p></div></li>
                 </ol>
             </section>
 
@@ -233,7 +236,10 @@
     const preview = document.getElementById('availability-preview');
     const previewStatus = document.getElementById('preview-status');
     const cards = document.querySelectorAll('.bk-type-card');
+    const openDates = @json($openDates);
     let requestNumber = 0;
+    let previewNumber = 0;
+    let datePicked = false;
 
     async function fetchSlots(dateValue) {
         const url = new URL(@json(route('doctors.slots', $profile)), location.origin);
@@ -297,24 +303,34 @@
     }
 
     async function loadPreview() {
+        const request = ++previewNumber;
         preview.replaceChildren();
         if (!type.value) { previewStatus.textContent = 'Choose a consultation to preview available dates and times.'; return; }
-        previewStatus.textContent = 'Checking the next four days…';
+        previewStatus.textContent = 'Looking for the next open times…';
         const base = new Date(`${date.min}T12:00:00`);
         try {
-            let count = 0;
+            let count = 0, shown = 0, first = null;
+            // The next four days, plus the next days on which this doctor has published times.
+            const dates = new Set(openDates[type.value] ?? []);
             for (let offset = 0; offset < 4; offset++) {
                 const day = new Date(base); day.setDate(base.getDate() + offset);
-                const dateValue = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
+                dates.add(`${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`);
+            }
+            for (const dateValue of [...dates].sort()) {
+                if (shown === 4) break;
+                const day = new Date(`${dateValue}T12:00:00`);
                 const slots = await fetchSlots(dateValue);
+                if (request !== previewNumber) return;
                 if (!slots.length) continue;
-                count += slots.length;
+                count += slots.length; shown++; first ??= dateValue;
                 const section = document.createElement('section'); section.className = 'availability-day';
                 const heading = document.createElement('h4'); heading.textContent = day.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}); section.appendChild(heading);
                 const times = document.createElement('div'); times.className = 'booking-slot-grid';
                 slots.forEach(slot => addSlotButton(times, slot)); section.appendChild(times); preview.appendChild(section);
             }
-            previewStatus.textContent = count ? `${count} real available time(s) across the next four days. Choose a time or check another date.` : 'No open times in the next four days. Choose another date to check.';
+            previewStatus.textContent = count ? `${count} open ${count === 1 ? 'time' : 'times'} on the next available ${shown === 1 ? 'day' : 'days'}. Choose one, or check another date.` : 'No open times were found in the coming days. Choose another date to check, or try another professional.';
+            // Start on a day that has times, unless the parent already picked one.
+            if (first && !datePicked && date.value !== first) { date.value = first; loadSlots(); }
         } catch (error) { previewStatus.textContent = 'Availability preview could not load. Choose a date and check again.'; }
     }
 
@@ -322,10 +338,12 @@
     cards.forEach(c => c.addEventListener('click', () => { type.value = c.dataset.option; type.dispatchEvent(new Event('change')); }));
     type.addEventListener('change', () => { syncCards(); loadPreview(); loadSlots(); });
     syncCards();
-    date.addEventListener('change', loadSlots);
+    date.addEventListener('change', () => { datePicked = true; loadSlots(); });
     showDateLabel();
     loadPreview();
     if (type.value) loadSlots();
+    // Coming back from the payment page: load the live times again instead of the old, already used form.
+    window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
     form.addEventListener('submit', (event) => {
         const submitter = event.submitter;
         if (!submitter?.dataset.startsAt) {

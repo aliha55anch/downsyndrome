@@ -29,7 +29,17 @@ class AppointmentBookingController extends Controller
         }
 
         abort_unless(auth()->user()->hasRole(User::ROLE_PARENT), 403);
-        return view('appointments.create', ['profile' => $doctorProfile->load(['user', 'consultationOptions' => fn ($q) => $q->where('is_active', true)]) , 'idempotencyKey' => (string) Str::uuid()]);
+        // Days with published times, so parents never have to guess a date. Live availability is still checked per day.
+        $openDates = $doctorProfile->appointmentSlots()->where('status', DoctorAppointmentSlot::OPEN)->where('starts_at', '>', now('UTC'))
+            ->orderBy('starts_at')->limit(120)->get()
+            ->groupBy('consultation_option_id')
+            ->map(fn ($slots) => $slots->map(fn (DoctorAppointmentSlot $slot) => $slot->localStartsAt()->toDateString())->unique()->take(8)->values());
+
+        return view('appointments.create', [
+            'profile' => $doctorProfile->load(['user', 'consultationOptions' => fn ($q) => $q->where('is_active', true)]),
+            'idempotencyKey' => (string) Str::uuid(),
+            'openDates' => $openDates,
+        ]);
     }
 
 
@@ -171,6 +181,18 @@ class AppointmentBookingController extends Controller
         abort_unless($doctorProfile->hasPublishedAvailability(), 404);
         $localStart = CarbonImmutable::createFromFormat('!Y-m-d\\TH:i', $data['starts_at'], $doctorProfile->timezone);
         abort_unless($request->user()->hasRole(User::ROLE_PARENT), 403);
+        // The same form can be sent again with another time (browser Back from the payment page). Never answer
+        // that with the earlier booking: point to the time still reserved, or start a fresh booking.
+        $earlier = Appointment::where('patient_user_id', $request->user()->id)->where('idempotency_key', $data['idempotency_key'])->first();
+        if ($earlier && ! $earlier->startsAtUtc()->equalTo($localStart->utc())) {
+            $booking->expireOverdue(null, $earlier->id);
+            if ($earlier->fresh()->status === Appointment::PENDING_PAYMENT) {
+                return redirect()->route('appointments.pay', $earlier)->withErrors([
+                    'appointment' => 'You still have '.$earlier->localStartsAt()->format('D, M j').' at '.$earlier->localStartsAt()->format('g:i A').' reserved. Pay for it here, or release it first and then choose a different time.',
+                ]);
+            }
+            $data['idempotency_key'] = (string) Str::uuid();
+        }
         $result = $booking->book($request->user(), $doctorProfile->id, (int) $data['consultation_option_id'], $localStart, $data['idempotency_key'], isset($data['doctor_appointment_slot_id']) ? (int) $data['doctor_appointment_slot_id'] : null);
         $appointment = $result['appointment'];
         if ($result['ended'] ?? false) {

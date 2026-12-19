@@ -83,7 +83,7 @@
             <div class="lesson-completion-panel ap-complete">
                 <span class="hint" data-lesson-completion-hint>{{ $lessonStatus === 'completed' ? 'Lesson completed for '.$selectedChild->name : (count($pendingSectionIds) ? 'Go through all '.$sectionTotal.' sections to unlock completion — '.count($pendingSectionIds).' left.' : 'Finished this lesson with '.$selectedChild->name.'?') }}</span>
                 @if ($lessonStatus !== 'completed')
-                    <form method="POST" action="{{ route('dashboard.progress.lesson.complete', [$activity, $lesson]) }}" data-lesson-completion-form data-pending-sections="{{ implode(',', $pendingSectionIds) }}">
+                    <form method="POST" action="{{ route('dashboard.progress.lesson.complete', [$activity, $lesson]) }}" data-lesson-completion-form data-why-from="[data-lesson-completion-hint]" data-pending-sections="{{ implode(',', $pendingSectionIds) }}">
                         @csrf
                         <input type="hidden" name="child_id" value="{{ $selectedChild->id }}">
                         <input type="hidden" name="lesson_id" value="{{ $lesson->id }}">

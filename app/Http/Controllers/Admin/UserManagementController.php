@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\DoctorProfile;
+use App\Support\SafeMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -127,10 +128,11 @@ class UserManagementController extends Controller
             'password' => $validated['password'],
         ]);
         $admin->forceFill(['role' => User::ROLE_ADMIN])->save();
-        $admin->sendEmailVerificationNotification();
+        $sent = SafeMail::send(fn () => $admin->sendEmailVerificationNotification());
 
-        return redirect()->route('admin.users.show', $admin)
-            ->with('status', 'Administrator account created. A verification email request was submitted to '.$admin->email.'.');
+        return redirect()->route('admin.users.show', $admin)->with('status', $sent
+            ? 'Administrator account created. A verification email was sent to '.$admin->email.'. They can sign in after opening the link in it.'
+            : 'Administrator account created, but the verification email could not be sent. They can request a new link from the sign-in page.');
     }
 
     public function updateAdminPassword(Request $request, User $user): RedirectResponse
@@ -169,15 +171,23 @@ class UserManagementController extends Controller
             return back()->withErrors(['role' => 'Use Doctor Management to review a doctor application.']);
         }
         if ($user->is($request->user()) && $data['role'] !== User::ROLE_ADMIN) return back()->withErrors(['role' => 'You cannot remove your own administrator access.']);
+        // A new address has to be verified by its owner before the account can be used again. An administrator
+        // editing their own address stays verified, so a typo cannot lock them out of the portal.
+        $emailChanged = strtolower($data['email']) !== strtolower($user->email) && ! $user->is($request->user());
         $user->forceFill([
             'first_name' => $data['first_name'], 'last_name' => $data['last_name'],
             'name' => $data['first_name'].' '.$data['last_name'], 'email' => $data['email'], 'role' => $data['role'],
-        ])->save();
+        ] + ($emailChanged ? ['email_verified_at' => null] : []))->save();
+        if ($emailChanged) {
+            SafeMail::send(fn () => $user->sendEmailVerificationNotification());
+        }
         if ($data['role'] !== User::ROLE_STAFF) {
             $user->permissions()->delete();
         }
         $user->parentProfile()->updateOrCreate([], ['date_of_birth' => $data['date_of_birth'] ?? null, 'contact' => $data['contact'] ?? null]);
-        return back()->with('status', 'User information updated.');
+        return back()->with('status', $emailChanged
+            ? 'User information updated. A verification link was sent to the new email address; they can sign in after opening it.'
+            : 'User information updated.');
     }
 
     public function destroy(Request $request, User $user): RedirectResponse

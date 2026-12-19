@@ -45,7 +45,7 @@ class DoctorProfileVisibilityController extends Controller
         if ($data['is_public']) {
             abort_unless($doctorProfile->status === DoctorProfile::STATUS_APPROVED
                 && $doctorProfile->user()->where('role', User::ROLE_APPROVED_DOCTOR)->exists(), 422,
-                'Only an actively approved doctor can be published.');
+                'Approve this doctor first. Only an approved doctor can be published.');
         }
         DB::transaction(function () use ($request, $doctorProfile, $data): void {
             $profile = DoctorProfile::whereKey($doctorProfile->id)->lockForUpdate()->firstOrFail();
@@ -57,6 +57,6 @@ class DoctorProfileVisibilityController extends Controller
                 'details' => ['is_public' => $profile->is_public], 'created_at' => now(),
             ]);
         });
-        return back()->with('status', $data['is_public'] ? 'Public profile published.' : 'Public profile hidden.');
+        return back()->with('status', $data['is_public'] ? 'The profile is published. Families can find it now.' : 'The profile is hidden from families.');
     }
 }

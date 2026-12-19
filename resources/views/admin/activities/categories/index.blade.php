@@ -25,7 +25,7 @@
             <td><form id="category-{{ $category->id }}" method="POST" action="{{ route('admin.activity-categories.update', $category) }}">@csrf @method('PUT')<label class="sr-only" for="category-name-{{ $category->id }}">Category name</label><input id="category-name-{{ $category->id }}" name="name" maxlength="255" required value="{{ $category->name }}"></form></td>
             <td>{{ $category->activities_count }}</td>
             <td>{{ $category->is_predefined ? 'Predefined' : 'Custom' }}</td>
-            <td><div class="btn-row"><button class="btn btn-blue btn-small" type="submit" form="category-{{ $category->id }}">Save</button>@unless($category->is_predefined)<form method="POST" action="{{ route('admin.activity-categories.destroy', $category) }}" onsubmit="return confirm('Delete this category?')">@csrf @method('DELETE')<button class="btn btn-red btn-small" type="submit" @disabled($category->activities_count > 0)>Delete</button></form>@endunless</div></td>
+            <td><div class="btn-row"><button class="btn btn-blue btn-small" type="submit" form="category-{{ $category->id }}">Save</button>@unless($category->is_predefined)<form method="POST" action="{{ route('admin.activity-categories.destroy', $category) }}" onsubmit="return confirm('Delete this category?')" @if($category->activities_count) data-why="This category is used by {{ $category->activities_count }} {{ $category->activities_count === 1 ? 'activity' : 'activities' }}. Move them to another category first, then delete it." @endif>@csrf @method('DELETE')<button class="btn btn-red btn-small" type="submit" @disabled($category->activities_count > 0)>Delete</button></form>@endunless</div></td>
         </tr>
     @endforeach
     </tbody></table></div>

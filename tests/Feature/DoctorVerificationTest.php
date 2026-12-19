@@ -54,7 +54,7 @@ class DoctorVerificationTest extends TestCase
         $this->post(route('logout'))->assertRedirect('/');
 
         $this->post(route('doctor.register.store'), $this->doctorPayload('doctor@example.test') + ['role' => User::ROLE_APPROVED_DOCTOR])
-            ->assertRedirect(route('doctor.dashboard'));
+            ->assertRedirect(route('verification.notice'));
         $doctor = User::where('email', 'doctor@example.test')->firstOrFail();
         $this->assertSame(User::ROLE_PENDING_DOCTOR, $doctor->role);
         $this->assertSame(DoctorProfile::STATUS_PENDING, $doctor->doctorProfile->status);
@@ -65,31 +65,39 @@ class DoctorVerificationTest extends TestCase
             'id' => $doctor->id,
             'hash' => sha1($doctor->getEmailForVerification()),
         ]);
-        $this->get($verificationUrl)->assertRedirect(route('doctor.dashboard'));
+        $this->get($verificationUrl)->assertRedirect();
         $this->assertNotNull($doctor->fresh()->email_verified_at);
     }
 
     public function test_admin_can_review_approve_and_audit_a_complete_application_only_after_approving_documents(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('review@example.test'))->assertRedirect(route('doctor.dashboard'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('review@example.test'))->assertRedirect(route('verification.notice'));
         $doctor = User::where('email', 'review@example.test')->firstOrFail();
         $admin = $this->makeUser('admin@example.test', User::ROLE_ADMIN);
         $profile = $doctor->doctorProfile;
 
-        // Without a verified email the single approval is refused and nothing is half-approved.
-        $doctor->forceFill(['email_verified_at' => null])->save();
-        $this->actingAs($admin)->patch(route('admin.doctors.status', $profile), ['status' => 'approved'])->assertStatus(422);
+        // Approval waits for the document checklist and never approves a document by itself.
+        $doctor->markEmailAsVerified();
+        $this->actingAs($admin)->patch(route('admin.doctors.status', $profile), ['status' => 'approved', 'publish' => 1])
+            ->assertRedirect()->assertSessionHasErrors('action');
         $this->assertSame(DoctorProfile::STATUS_PENDING, $profile->fresh()->status);
         $this->assertSame(0, $profile->documents()->where('status', 'approved')->count());
+        $this->get(route('admin.doctors.show', $profile))->assertOk()->assertSee('Document checklist')->assertSee('Approve all waiting documents')->assertSee('Approve and publish profile');
 
-        // One button approves the submitted documents and the doctor together.
-        $doctor->markEmailAsVerified();
-        $this->get(route('admin.doctors.show', $profile))->assertOk()->assertSee('Approve doctor')->assertSee('Approve documents')->assertDontSee('Approve document</button>', false);
+        // Completed documents are still not enough without a verified email address.
         $this->patch(route('admin.doctors.documents.approve-all', $profile))->assertRedirect()->assertSessionHas('status');
         $this->assertSame(0, $profile->documents()->where('is_current', true)->where('status', '!=', 'approved')->count());
-        $profile->documents()->update(['status' => 'pending']);
-        $this->patch(route('admin.doctors.status', $profile), ['status' => 'approved'])->assertRedirect();
-        $this->assertSame(0, $profile->documents()->where('is_current', true)->where('status', '!=', 'approved')->count());
+        $doctor->forceFill(['email_verified_at' => null])->save();
+        $this->patch(route('admin.doctors.status', $profile), ['status' => 'approved'])->assertSessionHasErrors('action');
+        $this->assertSame(DoctorProfile::STATUS_PENDING, $profile->fresh()->status);
+
+        // Approving without publishing keeps the profile hidden; publishing is the separate last step.
+        $doctor->markEmailAsVerified();
+        $this->patch(route('admin.doctors.status', $profile), ['status' => 'approved'])->assertSessionHasNoErrors();
+        $this->assertFalse((bool) $profile->fresh()->is_public);
+        $this->get(route('admin.doctors.show', $profile))->assertSee('Publish profile');
+        $this->patch(route('admin.doctors.visibility', $profile), ['is_public' => 1])->assertSessionHasNoErrors();
+        $this->assertTrue((bool) $profile->fresh()->is_public);
         $this->assertDatabaseHas('doctor_verification_events', ['doctor_profile_id' => $profile->id, 'event_type' => 'document_approved', 'actor_id' => $admin->id]);
 
         $doctor->refresh();
@@ -105,7 +113,7 @@ class DoctorVerificationTest extends TestCase
 
     public function test_rejection_requires_reason_and_doctor_can_resubmit_after_replacing_required_files(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('reject@example.test'))->assertRedirect(route('doctor.dashboard'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('reject@example.test'))->assertRedirect(route('verification.notice'));
         $doctor = User::where('email', 'reject@example.test')->firstOrFail();
         $doctor->markEmailAsVerified();
         $admin = $this->makeUser('review-admin@example.test', User::ROLE_ADMIN);
@@ -125,7 +133,7 @@ class DoctorVerificationTest extends TestCase
 
     public function test_profile_edits_reopen_verification_and_private_documents_cannot_be_read_by_another_parent(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('private@example.test'))->assertRedirect(route('doctor.dashboard'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('private@example.test'))->assertRedirect(route('verification.notice'));
         $doctor = User::where('email', 'private@example.test')->firstOrFail();
         $doctor->markEmailAsVerified();
         $profile = $doctor->doctorProfile;
@@ -148,16 +156,16 @@ class DoctorVerificationTest extends TestCase
 
     public function test_admin_search_and_doctor_dashboard_show_real_application_state(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('dashboard@example.test'))->assertRedirect(route('doctor.dashboard'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('dashboard@example.test'))->assertRedirect(route('verification.notice'));
         $doctor = User::where('email', 'dashboard@example.test')->firstOrFail();
         $doctor->markEmailAsVerified();
-        $this->actingAs($doctor)->get(route('doctor.dashboard'))->assertOk()->assertSee('Application pending')->assertSee('License document');
+        $this->actingAs($doctor)->get(route('doctor.dashboard'))->assertOk()->assertSee('Application pending')->assertSee('Medical license');
         $this->get(route('doctor.profile.edit'))->assertOk()->assertSee('Professional profile');
 
         $admin = $this->makeUser('filter-admin@example.test', User::ROLE_ADMIN);
         $this->actingAs($admin)->get(route('admin.doctors.index', ['search' => 'dashboard@example.test', 'specialty' => 'Pediatrics', 'city' => 'Lahore', 'status' => 'pending']))
             ->assertOk()->assertSee('dashboard@example.test')->assertSee('Review application');
-        $this->get(route('admin.doctors.show', $doctor->doctorProfile))->assertOk()->assertSee('Verification documents')->assertSee('Approve doctor');
+        $this->get(route('admin.doctors.show', $doctor->doctorProfile))->assertOk()->assertSee('Document checklist')->assertSee('Approve and publish profile');
     }
 
     public function test_existing_parent_activity_child_progress_and_admin_pages_still_respond(): void
@@ -216,7 +224,7 @@ class DoctorVerificationTest extends TestCase
 
     public function test_duplicate_email_and_unsupported_document_are_rejected_without_extra_accounts(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('duplicate@example.test'))->assertRedirect(route('doctor.dashboard'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('duplicate@example.test'))->assertRedirect(route('verification.notice'));
         $this->post(route('logout'));
         $this->post(route('doctor.register.store'), $this->doctorPayload('duplicate@example.test'))->assertSessionHasErrors('email');
         $this->post(route('logout'));
@@ -239,7 +247,7 @@ class DoctorVerificationTest extends TestCase
 
     public function test_approved_doctor_can_be_suspended_and_reinstated_only_by_admin(): void
     {
-        $this->post(route('doctor.register.store'), $this->doctorPayload('suspend@example.test'))->assertRedirect(route('doctor.dashboard'));
+        $this->post(route('doctor.register.store'), $this->doctorPayload('suspend@example.test'))->assertRedirect(route('verification.notice'));
         $doctor = User::where('email', 'suspend@example.test')->firstOrFail();
         $doctor->markEmailAsVerified();
         $admin = $this->makeUser('suspend-admin@example.test', User::ROLE_ADMIN);

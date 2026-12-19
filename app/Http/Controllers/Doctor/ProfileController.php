@@ -7,6 +7,8 @@ use App\Models\DoctorProfile;
 use App\Models\User;
 use App\Models\MedicalSpecialty;
 use App\Notifications\DoctorVerificationNotification;
+use App\Services\DoctorApplicationReviewers;
+use App\Support\SafeMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,21 +45,24 @@ class ProfileController extends Controller
                 ->filter(fn ($row) => is_array($row) && (filled($row['degree'] ?? null) || filled($row['institution'] ?? null) || filled($row['completion_year'] ?? null)))
                 ->values()->all()]);
         }
+        // Before the first submission (or after a rejection) a half-finished form can be saved and completed later.
+        $draft = $request->boolean('save_draft') && in_array($profile->verificationState(), ['not_submitted', DoctorProfile::STATUS_REJECTED], true);
+        $need = $draft ? 'nullable' : 'required';
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'max:30', 'regex:/^[+0-9() .-]{7,30}$/'],
-            'professional_title' => ['required', 'string', 'max:120'],
-            'specialty' => ['required', 'string', 'max:120'],
-            'qualification' => ['required', 'string', 'max:180'],
-            'institution' => ['required', 'string', 'max:180'],
-            'years_experience' => ['required', 'integer', 'min:0', 'max:70'],
+            'phone' => [$need, 'string', 'max:30', 'regex:/^[+0-9() .-]{7,30}$/'],
+            'professional_title' => [$need, 'string', 'max:120'],
+            'specialty' => [$need, 'string', 'max:120'],
+            'qualification' => [$need, 'string', 'max:180'],
+            'institution' => [$need, 'string', 'max:180'],
+            'years_experience' => [$need, 'integer', 'min:0', 'max:70'],
             'consultation_fee' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
             'workplace' => ['nullable', 'string', 'max:180'],
-            'city' => ['required', 'string', 'max:120'],
+            'city' => [$need, 'string', 'max:120'],
             'biography' => ['nullable', 'string', 'max:2000'],
-            'license_number' => ['required', 'string', 'max:120', 'unique:doctor_profiles,license_number,'.$profile->id],
-            'issuing_authority' => ['required', 'string', 'max:180'],
+            'license_number' => [$need, 'string', 'max:120', 'unique:doctor_profiles,license_number,'.$profile->id],
+            'issuing_authority' => [$need, 'string', 'max:180'],
             'license_expires_at' => ['nullable', 'date', 'after:today'],
             'workplace_address' => ['nullable', 'string', 'max:255'],
             'timezone' => ['sometimes', 'nullable', 'timezone'],
@@ -72,6 +77,10 @@ class ProfileController extends Controller
             'qualifications.*.completion_year' => ['nullable', 'integer', 'min:1950', 'max:'.(now()->year + 1)],
             'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096', 'dimensions:max_width=6000,max_height=6000'],
             'remove_profile_photo' => ['nullable', 'boolean'],
+        ], [
+            'specialty.required' => 'Select at least one specialty.',
+            'qualifications.*.degree.required_with' => 'Enter the degree for every additional qualification, or remove the row.',
+            'qualifications.*.institution.required_with' => 'Enter the institution for every additional qualification, or remove the row.',
         ]);
         if (array_key_exists('languages_text', $data)) {
             $languages = collect(explode(',', (string) $data['languages_text']))->map(fn (string $language) => trim($language))->filter()->unique(fn ($language) => mb_strtolower($language))->values();
@@ -140,7 +149,8 @@ class ProfileController extends Controller
             }
 
             if ($criticalChanged) {
-                $profile->currentDocuments()->update(['status' => 'pending', 'reviewed_by' => null, 'reviewed_at' => null, 'rejection_reason' => null]);
+                // A rejected file still has to be replaced; editing the profile does not clear that.
+                $profile->currentDocuments()->where('status', '!=', 'rejected')->update(['status' => 'pending', 'reviewed_by' => null, 'reviewed_at' => null, 'rejection_reason' => null]);
             }
             if ($statusChanged) {
                 $user->forceFill(['role' => User::ROLE_PENDING_DOCTOR])->save();
@@ -161,12 +171,20 @@ class ProfileController extends Controller
         }
 
         if ($statusChanged) {
-            $user->notify(new DoctorVerificationNotification('Verification review required', 'A professional detail changed, so your application is pending review again.', route('doctor.dashboard')));
+            SafeMail::send(fn () => $user->notify(new DoctorVerificationNotification('Verification review required', 'A professional detail changed, so your application is pending review again.', route('doctor.dashboard'))));
+            app(DoctorApplicationReviewers::class)->notifySubmitted($profile->fresh());
+
+            return back()->with('status', 'Your profile was saved and the changed verification details were sent for review. Your public profile stays hidden until an administrator approves them.');
+        }
+        if ($draft) {
+            return back()->with('status', 'Your progress was saved. You can finish the remaining details later.');
+        }
+        // While applying, a finished profile leads straight to the next step: the documents.
+        if (in_array($profile->fresh()->verificationState(), ['not_submitted', DoctorProfile::STATUS_REJECTED], true)) {
+            return redirect()->to(route('doctor.dashboard').'#documents')->with('status', 'Your professional profile was saved. Next, add your documents and submit the application.');
         }
 
-        return back()->with('status', $statusChanged
-            ? 'Your profile was saved and the changed verification details were sent for review.'
-            : 'Your professional profile was saved.');
+        return back()->with('status', 'Your professional profile was saved.');
     }
 
     public function photo(Request $request)

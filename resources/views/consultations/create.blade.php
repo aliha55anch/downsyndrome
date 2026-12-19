@@ -52,7 +52,7 @@
             </span></p>
         </section>
 
-        <form method="POST" action="{{ route('consultations.store', $profile) }}" class="pc-filters consult-request-form">
+        <form method="POST" action="{{ route('consultations.store', $profile) }}" data-autosave class="pc-filters consult-request-form">
             @csrf
             <input type="hidden" name="submission_key" value="{{ old('submission_key', (string) \Illuminate\Support\Str::uuid()) }}">
             <div class="pc-filters__grid">

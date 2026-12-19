@@ -18,15 +18,15 @@
 
         <div class="support-chatbot__messages" data-chat-messages role="log" aria-live="polite" aria-relevant="additions text">
             <div class="support-chatbot__message support-chatbot__message--buddy">
-                <p>Hello! 💛 I'm your Support Buddy. Ask me about Down syndrome or Downstream’s doctors, activities, lessons and appointments. I provide general education, not personal medical advice.</p>
+                <p>Hello! 💛 I'm your Support Buddy. Ask me about Down syndrome or about our doctors, activities, lessons and appointments. I provide general education, not personal medical advice.</p>
             </div>
         </div>
         <div class="support-chatbot__typing" data-chat-typing role="status" aria-label="Support Buddy is typing" hidden><span></span><span></span><span></span></div>
         <form class="support-chatbot__form" data-chat-form>
             <label class="support-chatbot__sr-only" for="support-chat-input">Your message</label>
-            <textarea id="support-chat-input" name="message" rows="1" maxlength="{{ config('chatbot.max_message_length', 500) }}" placeholder="Ask about Down syndrome or Downstream…" data-chat-input required></textarea>
+            <textarea id="support-chat-input" name="message" rows="1" maxlength="{{ config('chatbot.max_message_length', 500) }}" placeholder="Type your question…" data-chat-input required></textarea>
             <button type="submit" data-chat-send aria-label="Send message"><span aria-hidden="true">➤</span></button>
         </form>
-        <p class="support-chatbot__privacy">Downstream guidance only. Please don’t share passwords, payment details or private patient information.</p>
+        <p class="support-chatbot__privacy">General guidance, not medical advice. Please don’t share passwords, payment details or private patient information.</p>
     </section>
 </div>

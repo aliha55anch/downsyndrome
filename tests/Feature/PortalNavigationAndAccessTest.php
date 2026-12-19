@@ -68,23 +68,28 @@ class PortalNavigationAndAccessTest extends TestCase
         $this->post(route('doctor.register.store'), [
             'first_name' => 'Sara', 'last_name' => 'Clinician', 'email' => 'new-doctor@example.test',
             'password' => 'StrongPassword123', 'password_confirmation' => 'StrongPassword123', 'phone' => '+92 300 7654321',
-        ])->assertRedirect(route('doctor.dashboard'));
+        ])->assertRedirect(route('verification.notice'));
 
         $doctor = User::where('email', 'new-doctor@example.test')->firstOrFail();
         $profile = $doctor->doctorProfile;
-        $this->assertAuthenticatedAs($doctor);
+        $this->assertGuest();
         $this->assertFalse($doctor->hasVerifiedEmail());
         $this->assertNull($profile->submitted_at);
         $this->assertSame('not_submitted', $profile->verificationState());
 
-        // Portal is available before email verification; submission is blocked until requirements are met.
-        $this->get(route('doctor.dashboard'))->assertOk()->assertSee('Application not submitted')->assertSee('Verify your email address');
-        $this->post(route('doctor.application.submit'))->assertSessionHasErrors('documents');
-
-        // A signed-out doctor can sign in again without verifying first.
+        // Nobody signs in before verifying their email address.
+        $credentials = ['email' => 'new-doctor@example.test', 'password' => 'StrongPassword123', 'portal' => 'doctor'];
+        $this->post(route('login'), $credentials)->assertRedirect(route('verification.notice'))->assertSessionHasErrors('access');
+        $this->assertGuest();
+        $this->actingAs($doctor)->get(route('doctor.dashboard'))->assertRedirect(route('verification.notice'));
         $this->post(route('logout'));
+
+        $doctor->markEmailAsVerified();
         $this->post(route('login'), ['email' => 'new-doctor@example.test', 'password' => 'StrongPassword123', 'portal' => 'doctor'])
             ->assertRedirect(route('doctor.dashboard'));
+        // Submission is blocked, with an explanation, until the requirements are met.
+        $this->get(route('doctor.dashboard'))->assertOk()->assertSee('Application not submitted')->assertSee('Next: complete your professional profile');
+        $this->post(route('doctor.application.submit'))->assertSessionHasErrors('documents');
 
         $this->put(route('doctor.profile.update'), [
             'first_name' => 'Sara', 'last_name' => 'Clinician', 'phone' => '+92 300 7654321', 'professional_title' => 'Dr.',
@@ -100,7 +105,7 @@ class PortalNavigationAndAccessTest extends TestCase
         // Not yet visible publicly, and administrators cannot decide on an unsubmitted application.
         $this->get(route('doctors.index'))->assertDontSee('Sara Clinician');
         $admin = $this->account(User::ROLE_ADMIN, 'workflow-admin@example.test');
-        $this->actingAs($admin)->patch(route('admin.doctors.status', $profile), ['status' => 'under_review'])->assertStatus(409);
+        $this->actingAs($admin)->patch(route('admin.doctors.status', $profile), ['status' => 'under_review'])->assertRedirect()->assertSessionHasErrors('action');
 
         $this->actingAs($doctor)->post(route('doctor.application.submit'))->assertSessionHasNoErrors();
         $this->assertNotNull($profile->fresh()->submitted_at);
@@ -111,7 +116,7 @@ class PortalNavigationAndAccessTest extends TestCase
         foreach ($profile->currentDocuments as $document) {
             $this->actingAs($admin)->patch(route('admin.doctors.documents.review', [$profile, $document]), ['status' => 'approved']);
         }
-        $this->actingAs($admin)->patch(route('admin.doctors.status', $profile), ['status' => 'approved'])->assertRedirect();
+        $this->actingAs($admin)->patch(route('admin.doctors.status', $profile), ['status' => 'approved', 'publish' => 1])->assertRedirect();
         $this->assertTrue($profile->fresh()->is_public);
         $this->get(route('doctors.index'))->assertSee('Sara Clinician');
     }

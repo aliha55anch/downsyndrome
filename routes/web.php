@@ -141,8 +141,8 @@ Route::post('/contact', [ContactController::class, 'store'])
 // The cover image stays public: the home page shows it on featured activity cards.
 Route::get('/activities/{activity}/image', [ActivityController::class, 'image'])->name('activities.image');
 
-// Activities are for signed-in users only; guests are sent to the login page and returned here afterwards.
-Route::middleware('auth')->group(function (): void {
+// Activities are for signed-in users with a verified email; guests are sent to the login page and returned here afterwards.
+Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index');
     Route::get('/activities/{activity}/slideshow', [ActivityController::class, 'slideshow'])->name('activities.slideshow');
     Route::get('/activities/{activity}', [ActivityController::class, 'show'])->name('activities.show');
@@ -174,8 +174,8 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.store');
 });
 
-// Doctors can use their portal right after registering (email verification is required later for approval).
-Route::middleware(['auth', 'role:pending_doctor,approved_doctor'])->prefix('doctor')->name('doctor.')->group(function (): void {
+// Doctors can use their portal once their email address is verified; approval is a separate, later step.
+Route::middleware(['auth', 'verified', 'role:pending_doctor,approved_doctor'])->prefix('doctor')->name('doctor.')->group(function (): void {
     Route::get('/', DoctorDashboardController::class)->name('dashboard');
     Route::get('/profile', [DoctorProfileController::class, 'edit'])->name('profile.edit');
     Route::get('/profile/preview', [DoctorProfileController::class, 'preview'])->name('profile.preview');
@@ -220,12 +220,11 @@ Route::middleware(['auth', 'role:pending_doctor,approved_doctor'])->prefix('doct
     Route::get('/notifications', [DoctorNotificationController::class, 'index'])->name('notifications.index');
 });
 Route::get('/doctor-documents/{document}', [DoctorDocumentController::class, 'download'])
-    ->middleware(['auth'])->name('doctor.documents.download');
+    ->middleware(['auth', 'verified'])->name('doctor.documents.download');
 
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
-    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
     Route::post('/email/verification-notification', [EmailVerificationController::class, 'send'])
         ->middleware('throttle:6,1')
         ->name('verification.send');
@@ -236,6 +235,9 @@ Route::middleware('auth')->group(function (): void {
     });
 });
 
+// Also open to guests, because nobody can sign in before verifying.
+Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
+Route::post('/email/verify/resend', [EmailVerificationController::class, 'resend'])->middleware('throttle:6,1')->name('verification.resend');
 Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
     ->middleware(['signed', 'throttle:6,1'])
     ->name('verification.verify');

@@ -6,6 +6,7 @@ use App\Jobs\SendAppointmentEmail;
 use App\Models\Appointment;
 use App\Models\AppointmentEmail;
 use App\Models\User;
+use App\Support\OutboxDelivery;
 use Illuminate\Support\Facades\Log;
 
 class AppointmentEmailDispatcher
@@ -68,7 +69,7 @@ class AppointmentEmailDispatcher
 
             if (app(GoogleAppsScriptMailer::class)->isConfigured()) {
                 $claimed = AppointmentEmail::whereKey($message->id)->whereIn('status', ['pending', 'failed'])->update(['status' => 'queued', 'last_error' => null]);
-                if ($claimed) SendAppointmentEmail::dispatch($message->id)->afterCommit();
+                if ($claimed) OutboxDelivery::send(new SendAppointmentEmail($message->id));
             } elseif ($message->wasRecentlyCreated) {
                 Log::notice('Appointment email saved to the outbox; selected email provider is not fully configured.', ['outbox_id' => $message->id]);
             }

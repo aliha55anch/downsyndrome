@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="draft-owner" content="{{ auth()->id() }}">
     <title>@yield('title', 'Doctor dashboard') | Little Steps</title>
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}">
@@ -42,7 +43,7 @@
             <div><small>Little Steps professional portal</small><h1>@yield('heading', 'Doctor dashboard')</h1></div>
         </header>
         @if(session('status'))<div class="site-feedback site-feedback--success" role="status">{{ session('status') }}</div>@endif
-        @if($errors->any())<div class="site-feedback site-feedback--error" role="alert">{{ $errors->first() }}</div>@endif
+        @if($errors->any())<div class="site-feedback site-feedback--error" role="alert">@if(count($errors->all()) === 1){{ $errors->first() }}@else<strong>Please fix the following:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>@endif</div>@endif
         @yield('doctor-content')
     </main>
 </div>

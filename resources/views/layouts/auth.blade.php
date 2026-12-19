@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="draft-owner" content="{{ auth()->id() }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Little Steps') | Little Steps</title>
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">

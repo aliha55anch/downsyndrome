@@ -6,9 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\DoctorProfile;
 use App\Models\User;
 use App\Notifications\DoctorVerificationNotification;
+use App\Services\DoctorApplicationReviewers;
+use App\Support\SafeMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -16,7 +17,7 @@ use Illuminate\View\View;
 
 /**
  * Doctor registration workflow:
- *  1. The doctor creates an account and is signed in immediately.
+ *  1. The doctor creates an account and verifies their email address; they cannot sign in before that.
  *  2. They complete their professional profile and upload verification documents in the doctor portal.
  *  3. They submit the application, an administrator reviews it, and only approved doctors are listed publicly.
  *
@@ -126,19 +127,22 @@ class DoctorRegistrationController extends Controller
             throw $exception;
         }
 
-        $user->notify(new DoctorVerificationNotification(
+        $sent = SafeMail::send(fn () => $user->sendEmailVerificationNotification());
+        SafeMail::send(fn () => $user->notify(new DoctorVerificationNotification(
             $submitted ? 'Application submitted' : 'Welcome to Little Steps',
             $submitted
-                ? 'Your doctor verification application is pending review.'
-                : 'Complete your professional profile and upload your verification documents, then submit them for review.',
+                ? 'Your doctor verification application is pending review. Verify your email address to sign in and follow its status.'
+                : 'Verify your email address first, using the separate verification email. Then sign in to complete your professional profile, upload your documents and submit them for review.',
             route('doctor.dashboard'),
-        ));
-        $user->sendEmailVerificationNotification();
-        Auth::login($user);
-        $request->session()->regenerate();
+        )));
+        if ($submitted) {
+            app(DoctorApplicationReviewers::class)->notifySubmitted($user->doctorProfile()->firstOrFail());
+        }
 
-        return redirect()->route('doctor.dashboard')->with('status', $submitted
-            ? 'Your doctor account was created and your application was submitted for review. Please also verify your email address.'
-            : 'Your doctor account was created. Complete your profile and upload your documents, then submit them for review.');
+        $request->session()->put(EmailVerificationController::PENDING_EMAIL, $user->email);
+
+        return $sent
+            ? redirect()->route('verification.notice')->with('status', 'Your doctor account was created. Verify your email address, then sign in to continue your application.')
+            : redirect()->route('verification.notice')->withErrors(['access' => EmailVerificationController::SEND_FAILED]);
     }
 }

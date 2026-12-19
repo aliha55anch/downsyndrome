@@ -7,6 +7,7 @@ use App\Models\ConsultationRequest;
 use App\Models\ConsultationRequestEmail;
 use App\Models\PaymentTransaction;
 use App\Models\User;
+use App\Support\OutboxDelivery;
 use Illuminate\Support\Facades\Log;
 
 class ConsultationRequestEmailDispatcher
@@ -53,7 +54,7 @@ class ConsultationRequestEmailDispatcher
 
             if (app(GoogleAppsScriptMailer::class)->isConfigured()) {
                 $claimed = ConsultationRequestEmail::whereKey($message->id)->whereIn('status', ['pending', 'failed'])->update(['status' => 'queued', 'last_error' => null]);
-                if ($claimed) SendConsultationRequestEmail::dispatch($message->id)->afterCommit();
+                if ($claimed) OutboxDelivery::send(new SendConsultationRequestEmail($message->id));
             } elseif ($message->wasRecentlyCreated) {
                 Log::notice('Consultation request email saved to the outbox; selected email provider is not fully configured.', ['outbox_id' => $message->id]);
             }

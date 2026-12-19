@@ -87,6 +87,13 @@ class DoctorProfile extends Model
         'qualification' => 'qualification certificate',
     ];
 
+    /** Every document a doctor can upload, in the order it is listed. Only REQUIRED_DOCUMENTS must be supplied. */
+    public const DOCUMENT_LABELS = [
+        'license' => 'Medical license',
+        'qualification' => 'Qualification certificate',
+        'additional' => 'Additional certificate',
+    ];
+
     /** True once the doctor has sent the application for administrator review at least once. */
     public function isSubmitted(): bool
     {
@@ -112,8 +119,8 @@ class DoctorProfile extends Model
         };
     }
 
-    /** @return list<string> Human-readable items still needed before the application can be submitted. */
-    public function missingRequirements(): array
+    /** @return list<string> Profile details still needed, without the documents. */
+    public function missingProfileFields(): array
     {
         $missing = [];
         foreach (self::REQUIRED_PROFILE_FIELDS as $field => $label) {
@@ -121,6 +128,14 @@ class DoctorProfile extends Model
                 $missing[] = $label;
             }
         }
+
+        return $missing;
+    }
+
+    /** @return list<string> Human-readable items still needed before the application can be submitted. */
+    public function missingRequirements(): array
+    {
+        $missing = $this->missingProfileFields();
         $documents = $this->currentDocuments()->whereIn('document_type', array_keys(self::REQUIRED_DOCUMENTS))->get()->keyBy('document_type');
         foreach (self::REQUIRED_DOCUMENTS as $type => $label) {
             if (! isset($documents[$type])) {

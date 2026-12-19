@@ -40,7 +40,7 @@
             @csrf @method('PUT')
             <label class="inline-check doctor-form-grid__wide"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $option?->is_active))> Offer {{ strtolower($label) }}s</label>
             <div><label for="duration_minutes">Length (minutes)</label><input id="duration_minutes" type="number" min="10" max="240" name="duration_minutes" value="{{ old('duration_minutes', $option?->duration_minutes ?? 30) }}" required></div>
-            <div><label for="fee">Fee ({{ $currency }}) <span class="hint">Optional</span></label><input id="fee" type="number" min="0" step="0.01" name="fee" value="{{ old('fee', $option?->fee) }}"></div>
+            <div><label for="fee">Fee ({{ $currency }}) <span class="hint">Optional</span></label><input id="fee" type="number" min="0" step="0.01" name="fee" value="{{ old('fee', $option?->fee) }}"><small class="hint">Leave empty or enter 0 for a free consultation.</small></div>
             <div class="doctor-form-grid__actions"><button class="btn btn-blue btn-small" type="submit">Save settings</button></div>
         </form>
     </section>
@@ -49,7 +49,7 @@
         <div class="panel-heading"><div><h2 id="slots-title">Available slots</h2><p class="muted">Times are in {{ $profile->timezone }}. Slots cannot overlap each other or an existing booking.</p></div></div>
 
         @if(! $canPublishSlots)
-            <p class="empty-note">You can add slots after your verification is approved and your profile is public.</p>
+            <p class="empty-note">You can add slots once your application is approved and an administrator has published your profile. Current status: <strong>{{ $profile->verificationLabel() }}{{ $profile->status === 'approved' ? ', not published yet' : '' }}</strong>. <a href="{{ route('doctor.dashboard') }}">See what is next</a></p>
         @elseif(! $option?->is_active)
             <p class="empty-note">Turn on “Offer {{ strtolower($label) }}s” above to add slots.</p>
         @elseif(! $isOnline && blank($profile->workplace_address))

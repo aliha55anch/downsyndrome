@@ -77,7 +77,7 @@ class AppointmentBookingService
             $activeHolds += AppointmentSlotHold::where('patient_user_id', $patient->id)
                 ->where('status', AppointmentSlotHold::HELD)->where('expires_at', '>', now('UTC'))->count();
             if ($activeHolds >= 2) {
-                throw ValidationException::withMessages(['appointment' => 'You already have two appointments waiting for payment. Finish or wait for one to expire before booking another.']);
+                throw ValidationException::withMessages(['appointment' => 'You already have two times waiting for payment. Open your appointments to pay for one or release it, then book another.']);
             }
             if (! $this->availability->slotIsAvailable($lockedProfile, $lockedOption, $localStart, null, null, $doctorSlotId)) {
                 throw ValidationException::withMessages(['slot' => 'That appointment time is no longer available. Please choose another slot.']);
@@ -208,7 +208,7 @@ class AppointmentBookingService
             $activeCount += AppointmentSlotHold::where('patient_user_id', $patient->id)->where('status', AppointmentSlotHold::HELD)
                 ->where('expires_at', '>', $now)->count();
             if ($activeCount >= 2) {
-                throw ValidationException::withMessages(['appointment' => 'You already have two times reserved or waiting for payment. Finish or wait for one to expire before selecting another.']);
+                throw ValidationException::withMessages(['appointment' => 'You already have two times reserved or waiting for payment. Open your appointments to pay for one or release it, then choose another.']);
             }
 
             if (! $this->availability->slotIsAvailable($lockedProfile, $lockedOption, $localStart, null, null, $doctorSlotId)) {

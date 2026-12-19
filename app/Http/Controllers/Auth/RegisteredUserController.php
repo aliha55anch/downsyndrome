@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\SafeMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -36,11 +37,13 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
-        $user->sendEmailVerificationNotification();
+        if (! SafeMail::send(fn () => $user->sendEmailVerificationNotification())) {
+            return redirect()->route('verification.notice')->withErrors(['access' => EmailVerificationController::SEND_FAILED]);
+        }
 
         return redirect()->route('verification.notice')->with(
             'status',
-            'Your account was created and a verification email request was submitted. Check your inbox, or request a new link if it does not arrive.'
+            'Your account was created and a verification email was sent. Check your inbox, or request a new link if it does not arrive.'
         );
     }
 }

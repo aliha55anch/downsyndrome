@@ -58,18 +58,18 @@ class ModuleNineWorkflowTest extends TestCase
 
         $pending = $this->appointment(Appointment::PENDING_PAYMENT);
         $this->actingAs($this->doctor)->put(route('doctor.appointments.meeting-link', $pending), ['meeting_link' => 'https://meet.google.com/abc'])
-            ->assertStatus(409);
+            ->assertRedirect()->assertSessionHasErrors('action');
 
         $unverified = $this->appointment(Appointment::CONFIRMED);
         $this->payment($unverified, PaymentTransaction::PENDING, 2500);
         $this->actingAs($this->doctor)->put(route('doctor.appointments.meeting-link', $unverified), ['meeting_link' => 'https://meet.google.com/abc'])
-            ->assertStatus(409);
+            ->assertRedirect()->assertSessionHasErrors('action');
     }
 
     public function test_doctor_cannot_mark_visit_before_its_start_time(): void
     {
         $future = $this->appointment(Appointment::CONFIRMED, CarbonImmutable::now('UTC')->addDay());
-        $this->actingAs($this->doctor)->patch(route('doctor.appointments.update', $future), ['status' => Appointment::COMPLETED])->assertStatus(409);
+        $this->actingAs($this->doctor)->patch(route('doctor.appointments.update', $future), ['status' => Appointment::COMPLETED])->assertRedirect()->assertSessionHasErrors('action');
         $this->assertSame(Appointment::CONFIRMED, $future->fresh()->status);
 
         $past = $this->appointment(Appointment::CONFIRMED, CarbonImmutable::now('UTC')->subHour());

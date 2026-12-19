@@ -65,15 +65,17 @@
                                 @endif
                             </span>
                             <div class="dco-text"><strong>{{ $option->type === 'online' ? 'Online consultation' : 'In-person visit' }}</strong><span>{{ $option->duration_minutes }} minutes · {{ $option->type === 'online' ? 'from home' : 'at the clinic' }}</span></div>
-                            <b class="dco-fee">@if($option->fee !== null && (float) $option->fee > 0){{ config('app.currency', 'PKR') }} {{ number_format((float)$option->fee, 0) }}@elseif($option->fee !== null)Free @else On request @endif</b>
+                            <b class="dco-fee">@if($option->fee !== null && (float) $option->fee > 0){{ config('app.currency', 'PKR') }} {{ number_format((float)$option->fee, 0) }}@else Free @endif</b>
                         </article>
                     @endforeach
                 </div>
                 @if($canBook)
                     <ol class="dco-steps">
                         <li><span>1</span> Pick a type and an open time</li>
-                        <li><span>2</span> Pay within {{ config('services.appointments.payment_window_minutes', 15) }} minutes to keep your time</li>
-                        <li><span>3</span> Get your confirmation</li>
+                        @php $hasFee = $profile->consultationOptions->contains(fn ($option) => $option->is_active && (float) $option->fee > 0); @endphp
+                        @if($hasFee)<li><span>2</span> Pay within {{ config('services.appointments.payment_window_minutes', 15) }} minutes to keep your time</li>@endif
+
+                        <li><span>{{ $hasFee ? 3 : 2 }}</span> Get your confirmation</li>
                     </ol>
                     @if(!$profile->hasPublishedAvailability())<p class="doctor-profile-muted" role="status">Appointment times are not currently published. Booking will show the latest availability.</p>@endif
                     <a class="pc-cta pc-cta--primary doctor-booking-button" href="{{ route('appointments.create', $profile) }}">Book appointment <span aria-hidden="true">→</span></a>

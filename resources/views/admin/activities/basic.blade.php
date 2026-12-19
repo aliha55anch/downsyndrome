@@ -12,7 +12,7 @@
     <a class="btn btn-outline" href="{{ route('admin.activities.index') }}">Back to activities</a>
 </div>
 
-<form method="POST" action="{{ route('admin.activities.store') }}" enctype="multipart/form-data" class="form-box admin-activity-form" data-activity-form>
+<form method="POST" action="{{ route('admin.activities.store') }}" data-autosave enctype="multipart/form-data" class="form-box admin-activity-form" data-activity-form>
     @csrf
 
     <label for="title">Activity title</label>

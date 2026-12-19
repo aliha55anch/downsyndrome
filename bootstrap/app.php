@@ -37,6 +37,27 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Configure exception reporting here.
+        // An expired or damaged verification link leads to the page that can send a new one, not to a bare 403.
+        $exceptions->render(fn (\Illuminate\Routing\Exceptions\InvalidSignatureException $exception, \Illuminate\Http\Request $request) => $request->routeIs('verification.verify')
+            ? redirect()->route('verification.notice')->withErrors(['access' => 'This verification link has expired or is incomplete. Request a new one below.'])
+            : null);
+
+        // A form action that is not possible (something missing, already done, page open too long, too many tries)
+        // returns to the same page with the reason, and keeps what was typed, instead of ending on an error page.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $exception, \Illuminate\Http\Request $request) {
+            if ($request->isMethod('GET') || $request->expectsJson() || ! $request->hasSession() || $request->is('webhooks/*')) {
+                return null;
+            }
+            $reason = match ($exception->getStatusCode()) {
+                409, 422 => $exception->getMessage() ?: 'This is no longer possible because the item has changed. The latest status is shown on this page.',
+                419 => 'This page was open for too long, so nothing was saved yet. Your text is still here; please send it again.',
+                429 => 'Too many attempts in a short time. Wait a minute, then try again.',
+                default => null,
+            };
+
+            return $reason === null ? null : back()
+                ->withInput($request->except(['password', 'password_confirmation', 'current_password']))
+                ->withErrors(['action' => $reason]);
+        });
     })
     ->create();

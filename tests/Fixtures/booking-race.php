@@ -29,8 +29,12 @@ if ($argv[2]==='seed') {
 if($argv[2]==='verify') {echo App\Models\Appointment::count();exit;}
 $start=CarbonImmutable::now('UTC')->addDays(3)->setTime(10,0);
 while(microtime(true)<(float)$argv[3]) usleep(10000);
+$key=(string)Str::uuid();
 try {
-    app(AppointmentBookingService::class)->book(User::findOrFail((int)$argv[2]),1,1,$start,(string)Str::uuid());
+    // SQLite on PHP < 8.4 may refuse to upgrade a read lock ("database is locked") where MySQL waits for the row lock,
+    // so a refused attempt is repeated. The outcome under test stays the same: exactly one booking.
+    retry(40, fn()=>app(AppointmentBookingService::class)->book(User::findOrFail((int)$argv[2]),1,1,$start,$key), fn()=>random_int(20,120),
+        fn($e)=>$e instanceof Illuminate\Database\QueryException && str_contains($e->getMessage(),'database is locked'));
     echo 'booked';
 } catch (Illuminate\Validation\ValidationException $e) {echo 'unavailable';}
 catch (Throwable $e) {fwrite(STDERR, $e->getMessage()); exit(1);}

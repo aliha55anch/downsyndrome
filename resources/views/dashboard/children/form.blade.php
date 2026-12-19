@@ -15,7 +15,7 @@
         $select('learning_goals', 'child-goal', 'What would you like to practice?', $goalOptions, $child->learning_goals, 'Choose an area'),
     ];
 @endphp
-<form method="POST" action="{{ $child->exists ? route('dashboard.children.update', $child) : route('dashboard.children.store') }}" class="form-box child-profile-form">
+<form method="POST" action="{{ $child->exists ? route('dashboard.children.update', $child) : route('dashboard.children.store') }}" class="form-box child-profile-form" data-autosave>
     @csrf
     @if($child->exists) @method('PUT') @endif
 
