@@ -36,7 +36,15 @@
         @include('appointments._visit-card', ['appointment' => $appointment, 'audience' => 'patient'])
         @if($payment && $payment->status === \App\Models\PaymentTransaction::PAID)<p><a class="btn btn-outline btn-small" href="{{ route('payments.receipt', $payment) }}">View payment receipt</a></p>@endif
     @endif
-    @if(in_array($appointment->status,[\App\Models\Appointment::CONFIRMED,\App\Models\Appointment::RESCHEDULED],true) && $appointment->startsAtUtc()->greaterThan(now('UTC')->addHours(24)))
+    @php($isLive = in_array($appointment->status,[\App\Models\Appointment::CONFIRMED,\App\Models\Appointment::RESCHEDULED],true))
+    @if($isLive && ! $appointment->startsAtUtc()->greaterThan(now('UTC')->addHours(24)) && $appointment->startsAtUtc()->greaterThan(now('UTC')))
+        <hr><h3>Reschedule or cancel</h3>
+        <p role="status">This appointment starts in less than 24 hours, so it can no longer be rescheduled or cancelled online. Please contact support if you need help.</p>
+    @elseif($appointment->status === \App\Models\Appointment::PENDING_PAYMENT || $appointment->status === \App\Models\Appointment::PENDING_CONFIRMATION)
+        <hr><h3>Reschedule</h3>
+        <p>Rescheduling becomes available once your payment is confirmed and the appointment is booked.</p>
+    @endif
+    @if($isLive && $appointment->startsAtUtc()->greaterThan(now('UTC')->addHours(24)))
         <form method="POST" action="{{ route('appointments.cancel',$appointment) }}">@csrf
             <label for="reason">Why are you requesting cancellation?</label><textarea id="reason" name="reason" minlength="5" maxlength="1000" required></textarea>
             <p>Your request is reviewed by the doctor. If payment was captured, the estimated refund will be shown and payment processing begins after approval.</p>

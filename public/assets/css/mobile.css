@@ -118,3 +118,39 @@
   .progress-page .area-card > b { justify-self: start; }
   .care-switcher a { padding-inline: 8px; font-size: .8125rem; white-space: normal; text-align: center; }
 }
+
+/* Doctor online/physical consultation page: slot cards, reserved slots and forms on phones and tablets. */
+.slot-card__actions .slot-edit[open] { order: 0; }
+
+@media (max-width: 860px) {
+  .doctor-page .slot-add-form__actions { gap: 12px; }
+  .doctor-page .slot-edit__form { min-width: 0; }
+  .doctor-page .slot-bookings li { gap: 8px 12px; }
+}
+
+@media (max-width: 640px) {
+  /* An open edit form must not change the card's layout: time, status and actions stay stacked. */
+  .slot-card:not(.slot-card--reserved),
+  .slot-card:not(.slot-card--reserved):has(.slot-edit[open]) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .slot-card:not(.slot-card--reserved) .slot-card__actions,
+  .slot-card:not(.slot-card--reserved):has(.slot-edit[open]) .slot-card__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--ui-line); }
+  .slot-card__actions > form, .slot-card__actions > .slot-edit { flex: 1 1 130px; min-width: 0; }
+  .slot-card__actions .slot-edit[open] { flex-basis: 100%; order: 0; }
+  .slot-card__actions .btn { width: 100%; justify-content: center; min-height: 44px; }
+  .slot-edit__form .btn { min-height: 44px; }
+  .doctor-panel .slot-card__actions > form > .btn { margin-top: 0; }
+
+  /* Reserved slots: name, status and the booking button each get a clear line. */
+  .slot-card--reserved .slot-bookings li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .slot-card--reserved .slot-bookings li .btn { grid-column: 1 / -1; width: 100%; justify-content: center; min-height: 44px; }
+  .slot-bookings__name { margin-right: 0; overflow-wrap: anywhere; }
+
+  /* Settings, location and recurring-hours forms: full-width buttons that are easy to tap. */
+  .doctor-page .doctor-form-grid__actions .btn,
+  .doctor-page .doctor-callout form .btn,
+  .doctor-page .slot-add-form__actions .btn { width: 100%; justify-content: center; min-height: 44px; }
+  .doctor-page .doctor-callout form { width: 100%; }
+  .doctor-page .doctor-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .doctor-page .panel-heading { margin-bottom: 12px; }
+  .doctor-page .doctor-panel { padding: 16px; }
+}
