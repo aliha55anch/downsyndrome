@@ -8,6 +8,8 @@
     <div class="btn-row"><a class="btn btn-outline" href="{{ route('admin.activity-categories.index') }}">Manage categories</a><a class="btn btn-blue" href="{{ route('admin.activities.create') }}">Create activity <span aria-hidden="true">+</span></a></div>
 </div>
 
+@include('admin.activities._review-queue')
+
 <form method="GET" class="filter-bar" action="{{ route('admin.activities.index') }}">
     <div class="form-row">
         <div><label for="search">Search</label><input type="search" id="search" name="search" value="{{ request('search') }}"></div>
@@ -23,7 +25,7 @@
     <div class="table-wrap admin-activities-table-wrap">
     <table class="admin-activities-table"><thead><tr><th scope="col">Activity</th><th scope="col">Age group</th><th scope="col">Area</th><th scope="col">Status</th><th scope="col">Resources</th><th scope="col">Actions</th></tr></thead><tbody>
     @forelse ($activities as $activity)
-        <tr><td data-label="Activity" class="admin-activity-title">{{ $activity->title }}</td><td data-label="Age group">{{ $activity->age_group }}</td><td data-label="Area">{{ $activity->development_area }}</td><td data-label="Status"><span class="admin-activity-status status-{{ $activity->status }}">{{ ucfirst($activity->status) }}</span></td><td data-label="Resources">{{ collect([$activity->featured_image_path, $activity->pptx_path, $activity->pdf_path, $activity->youtube_url])->filter()->count() }}</td><td data-label="Actions"><div class="admin-activity-actions"><a class="btn btn-outline btn-small" href="{{ route('admin.activities.edit', $activity) }}">Edit activity</a><form method="POST" action="{{ route('admin.activities.destroy', $activity) }}" onsubmit="return confirm('Delete this activity?');">@csrf @method('DELETE')<button class="btn btn-red btn-small" type="submit">Delete</button></form></div></td></tr>
+        <tr><td data-label="Activity" class="admin-activity-title">{{ $activity->title }}</td><td data-label="Age group">{{ $activity->age_group }}</td><td data-label="Area">{{ $activity->development_area }}</td><td data-label="Status"><span class="admin-activity-status status-{{ $activity->status }}">{{ ucfirst($activity->status) }}</span>@if($activity->author_id)<small>Doctor: {{ $activity->reviewLabel() }}</small>@endif</td><td data-label="Resources">{{ collect([$activity->featured_image_path, $activity->pptx_path, $activity->pdf_path, $activity->youtube_url])->filter()->count() }}</td><td data-label="Actions"><div class="admin-activity-actions"><a class="btn btn-outline btn-small" href="{{ route('admin.activities.edit', $activity) }}">Edit activity</a><form method="POST" action="{{ route('admin.activities.destroy', $activity) }}" onsubmit="return confirm('Delete this activity?');">@csrf @method('DELETE')<button class="btn btn-red btn-small" type="submit">Delete</button></form></div></td></tr>
     @empty
         <tr><td class="admin-activities-empty" colspan="6">No activities match these filters. Try a different search or create a new activity.</td></tr>
     @endforelse

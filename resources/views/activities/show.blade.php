@@ -6,7 +6,7 @@
 @php
     $childQuery = ($selectedChild && ! $isPreview) ? ['child_id' => $selectedChild->id] : [];
     $sectionUrl = fn (int $number) => $isPreview
-        ? route('admin.activities.preview', [$activity, 'section' => $number])
+        ? \App\Support\Studio::route('activities.preview', [$activity, 'section' => $number])
         : route('activities.show', array_merge([$activity], $childQuery, ['section' => $number]));
     $started = $enrollment && $enrollment->status !== 'enrolled';
     $hasContent = $activity->lessons->isNotEmpty() || $looseSections->isNotEmpty();
@@ -25,7 +25,7 @@
 
     <header class="ap-hero">
         @if ($activity->icon_path)
-            <img class="ap-hero-icon" src="{{ $isPreview ? route('admin.activities.icon', $activity) : route('activities.icon', $activity) }}" alt="">
+            <img class="ap-hero-icon" src="{{ $isPreview ? \App\Support\Studio::route('activities.icon', $activity) : route('activities.icon', $activity) }}" alt="">
         @endif
         <div>
             <div class="ap-tags">
@@ -48,7 +48,7 @@
                 @if ($enrollment)
                     <div class="ap-account-row">
                         <div>
-                            <span class="ap-eyebrow">Your activity</span>
+                            <span class="ap-eyebrow">{{ $selectedChild->name }}’s progress</span>
                             <strong>{{ $enrollment->status === 'completed' ? 'Completed' : ucfirst(str_replace('_', ' ', $enrollment->status)) }}</strong>
                             <span data-activity-progress-text>{{ $enrollment->progress_percent }}% complete</span>
                         </div>
@@ -73,31 +73,24 @@
                     <form method="POST" action="{{ route('activities.enroll', $activity) }}" class="ap-account-row">
                         @csrf
                         @if ($selectedChild)<input type="hidden" name="child_id" value="{{ $selectedChild->id }}">@endif
-                        <div><span class="ap-eyebrow">Save this activity</span><strong>Enroll to keep it in My Activities and save your progress.</strong></div>
-                        <button class="btn btn-blue btn-small" type="submit">Enroll now</button>
+                        <div>
+                            @if ($selectedChild)
+                                <span class="ap-eyebrow">Not enrolled yet</span>
+                                <strong>Enroll {{ $selectedChild->name }} to save progress and keep this in My Activities.</strong>
+                            @else
+                                <span class="ap-eyebrow">Child profile needed</span>
+                                <strong>Add your child’s profile first. Enrollment and progress are saved for each child.</strong>
+                            @endif
+                        </div>
+                        <button class="btn btn-blue btn-small" type="submit">{{ $selectedChild ? 'Enroll '.$selectedChild->name : 'Add child profile' }}</button>
                     </form>
                 @endif
 
-                @if ($selectedChild)
-                    <div class="ap-account-row ap-tracking">
-                        <div>
-                            <span class="ap-eyebrow">Progress tracking</span>
-                            <strong>{{ $isTracking ? 'Tracking for '.$selectedChild->name : 'Not tracking yet' }}</strong>
-                            <span class="hint">{{ $isTracking ? 'Lesson and section progress is being saved.' : 'Start tracking to see this activity on your progress dashboard.' }}</span>
-                        </div>
-                        <form method="POST" action="{{ route('dashboard.progress.tracking', $activity) }}">
-                            @csrf
-                            <input type="hidden" name="child_id" value="{{ $selectedChild->id }}">
-                            <input type="hidden" name="is_tracking" value="{{ $isTracking ? '0' : '1' }}">
-                            <button class="btn {{ $isTracking ? 'btn-outline' : 'btn-blue' }} btn-small" type="submit">{{ $isTracking ? 'Stop tracking' : 'Track progress for '.$selectedChild->name }}</button>
-                        </form>
-                    </div>
-                    @if (count($children) > 1)
-                        <form method="GET" action="{{ route('activities.show', $activity) }}" class="child-switcher">
-                            <label for="activity-child">View for child</label>
-                            <select id="activity-child" name="child_id" onchange="this.form.submit()">@foreach ($children as $child)<option value="{{ $child->id }}" @selected($selectedChild->id === $child->id)>{{ $child->name }}</option>@endforeach</select>
-                        </form>
-                    @endif
+                @if (count($children) > 1)
+                    <form method="GET" action="{{ route('activities.show', $activity) }}" class="child-switcher">
+                        <label for="activity-child">View for child</label>
+                        <select id="activity-child" name="child_id" onchange="this.form.submit()">@foreach ($children as $child)<option value="{{ $child->id }}" @selected($selectedChild->id === $child->id)>{{ $child->name }}</option>@endforeach</select>
+                    </form>
                 @endif
             </section>
         @endif

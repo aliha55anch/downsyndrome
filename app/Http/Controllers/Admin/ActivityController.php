@@ -33,6 +33,7 @@ class ActivityController extends Controller
             ->withQueryString();
 
         return view('admin.activities.index', [
+            'submissions' => Activity::with('author')->where('review_status', Activity::REVIEW_SUBMITTED)->oldest('submitted_at')->get(),
             'activities' => $activities,
             'ageGroups' => Activity::AGE_GROUPS,
             'developmentAreas' => ActivityCategory::query()->orderBy('name')->pluck('name')->all(),
@@ -49,9 +50,14 @@ class ActivityController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $activity = new Activity;
+        if (\App\Support\Studio::isDoctor()) {
+            // A doctor can never publish: the activity starts as their private draft whatever was posted.
+            $request->merge(['status' => Activity::STATUS_DRAFT, 'save_action' => null]);
+            $activity->forceFill(['author_id' => $request->user()->id, 'review_status' => Activity::REVIEW_DRAFT]);
+        }
         $this->saveActivity($request, $activity);
 
-        return redirect()->route('admin.activities.lessons.index', $activity)->with('status', 'Basic activity created. Add lessons when you are ready.');
+        return redirect(\App\Support\Studio::route('activities.lessons.index', $activity))->with('status', 'Basic activity created. Add lessons when you are ready.');
     }
 
     public function edit(Activity $activity): View
@@ -74,7 +80,7 @@ class ActivityController extends Controller
     {
         $this->saveBasicActivity($request, $activity);
 
-        return redirect()->route('admin.activities.edit', $activity)->with('status', 'Basic activity information updated successfully.');
+        return redirect(\App\Support\Studio::route('activities.edit', $activity))->with('status', 'Basic activity information updated successfully.');
     }
 
     public function publication(Request $request, Activity $activity): RedirectResponse
@@ -84,10 +90,44 @@ class ActivityController extends Controller
         $activity->published_at = $data['status'] === Activity::STATUS_PUBLISHED
             ? ($activity->published_at ?? now())
             : null;
+        if ($activity->author_id) {
+            $activity->forceFill([
+                'review_status' => $activity->isPublished() ? Activity::REVIEW_APPROVED : Activity::REVIEW_CHANGES,
+                'reviewed_at' => now(), 'reviewed_by' => $request->user()->id,
+            ]);
+        }
         $activity->save();
 
         $message = $activity->isPublished() ? 'Activity published successfully.' : 'Activity moved back to draft.';
         return back()->with('status', $message);
+    }
+
+    /** Decide on an activity a doctor submitted. */
+    public function review(Request $request, Activity $activity): RedirectResponse
+    {
+        $data = $request->validate([
+            'decision' => ['required', 'in:approve,changes,reject'],
+            'note' => ['required_unless:decision,approve', 'nullable', 'string', 'max:2000'],
+        ]);
+        abort_unless($activity->review_status === Activity::REVIEW_SUBMITTED, 409, 'This activity is no longer waiting for review.');
+
+        $approved = $data['decision'] === 'approve';
+        $activity->forceFill([
+            'status' => $approved ? Activity::STATUS_PUBLISHED : Activity::STATUS_DRAFT,
+            'published_at' => $approved ? now() : null,
+            'review_status' => $approved ? Activity::REVIEW_APPROVED : ($data['decision'] === 'reject' ? Activity::REVIEW_REJECTED : Activity::REVIEW_CHANGES),
+            'review_note' => $data['note'] ?? null,
+            'reviewed_at' => now(),
+            'reviewed_by' => $request->user()->id,
+        ])->save();
+
+        $activity->author?->notify(new \App\Notifications\InAppNotification(
+            $approved ? 'Activity approved' : ($data['decision'] === 'reject' ? 'Activity rejected' : 'Changes requested'),
+            '"'.$activity->title.'": '.($approved ? 'it is now published for families.' : $data['note']),
+            route('doctor.activities.index', [], false)
+        ));
+
+        return back()->with('status', $approved ? 'Activity approved and published.' : 'The doctor has been told what to change.');
     }
 
     public function destroy(Activity $activity): RedirectResponse
@@ -263,6 +303,7 @@ class ActivityController extends Controller
 
     private function resolveCategory(string $categoryId, ?string $customName): ActivityCategory
     {
+        abort_if($categoryId === 'other' && \App\Support\Studio::isDoctor(), 422, 'Choose one of the existing categories.');
         if ($categoryId !== 'other') {
             $category = ActivityCategory::query()->find((int) $categoryId);
             if ($category) {

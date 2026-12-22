@@ -1856,3 +1856,107 @@ details > summary.btn::-webkit-details-marker { display: none; }
 span.admin-message-reply { display: grid; justify-items: center; gap: 6px; }
 span.admin-message-reply .btn { width: 100%; justify-content: center; margin: 0; }
 .admin-message-reply__app { font-size: .8125rem; color: var(--text-2); }
+
+/* Prescription: editor and printed sheet */
+.rx-editor h2 { margin: 26px 0 12px; font-size: 1.1rem; }
+.rx-editor form > label { display: block; margin: 12px 0 6px; }
+.rx-editor textarea, .rx-editor input, .rx-editor select { width: 100%; }
+.rx-grid, .rx-medicine-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.rx-grid label, .rx-medicine-row label { display: grid; gap: 6px; margin: 0; }
+.rx-medicine-row { align-items: end; min-width: 0; margin: 0 0 12px; padding: 14px; border: 1px solid var(--line-solid); border-radius: 12px; }
+.rx-medicine-row .rx-remove { justify-self: start; }
+.rx-span-2 { grid-column: span 2; }
+.rx-span-all { grid-column: 1 / -1; }
+.rx-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; max-width: 860px; margin: 0 auto 12px; }
+.rx-paper { max-width: 860px; margin: 0 auto; padding: clamp(18px, 4vw, 44px); border: 1px solid var(--line-solid); border-top: 6px solid var(--ui-brand-dark); border-radius: 6px; background: #fff; color: #1f2933; overflow-wrap: anywhere; }
+.rx-paper p { margin: 2px 0; }
+.rx-paper h3 { margin: 0 0 4px; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: #52606d; }
+.rx-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 2px solid #1f2933; }
+.rx-head h2 { margin: 0 0 4px; font-size: 1.4rem; color: var(--ui-brand-dark); }
+.rx-head__clinic { max-width: 300px; text-align: right; }
+.rx-patient { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+.rx-patient dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: #52606d; }
+.rx-patient dd { margin: 0; font-weight: 600; }
+.rx-allergies { padding: 8px 12px; border: 1px solid #e3b341; border-radius: 6px; background: #fff8e6; }
+.rx-clinical { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 18px 0; }
+.rx-paper section p { white-space: pre-line; }
+.rx-medicines { padding-top: 10px; border-top: 1px solid #cbd2d9; }
+.rx-paper .rx-symbol { margin: 0 0 6px; font-family: Georgia, "Times New Roman", serif; font-size: 2rem; line-height: 1; }
+.rx-table-wrap { overflow-x: auto; }
+.rx-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.rx-table th, .rx-table td { padding: 9px 8px; border-bottom: 1px solid #e4e7eb; text-align: left; vertical-align: top; }
+.rx-table th { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #52606d; }
+.rx-table small { display: block; color: #52606d; }
+.rx-section { margin-top: 18px; }
+.rx-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; margin-top: 34px; font-size: .8rem; color: #52606d; }
+.rx-foot > p { max-width: 420px; }
+.rx-signature { display: grid; min-width: 220px; padding-top: 8px; border-top: 1px solid #1f2933; text-align: right; color: #1f2933; }
+@media (max-width: 700px) {
+    .rx-grid, .rx-medicine-row, .rx-patient { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rx-clinical { grid-template-columns: minmax(0, 1fr); }
+    .rx-head__clinic { text-align: left; }
+    .rx-table thead { display: none; }
+    .rx-table tr { display: block; padding: 8px 0; border-bottom: 1px solid #e4e7eb; }
+    .rx-table td { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; }
+    .rx-table td::before { content: attr(data-label); color: #52606d; font-size: .78rem; }
+    .rx-table td small { text-align: right; }
+}
+@media print {
+    body * { visibility: hidden; }
+    .rx-paper, .rx-paper * { visibility: visible; }
+    .rx-paper { position: absolute; top: 0; left: 0; width: 100%; max-width: none; border: 0; padding: 0; }
+}
+
+/* Doctor-written activities and their review */
+.doctor-workspace .doctor-studio { padding: 0; min-width: 0; }
+.studio-card, .doctor-workspace .studio-card { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 16px; margin-top: 12px; padding: 16px 18px; border: 1px solid var(--line-solid); border-radius: 14px; }
+.studio-card form, .activity-review-actions form { margin: 0; }
+.admin-workspace-main .activity-review-queue { margin-bottom: 20px; }
+.admin-workspace-main .activity-review-card { align-items: flex-start; }
+.activity-review-actions { display: grid; gap: 10px; width: min(360px, 100%); }
+.activity-review-note { display: grid; gap: 6px; }
+.activity-review-note textarea { width: 100%; }
+@media (max-width: 700px) {
+    .studio-card, .doctor-workspace .studio-card { grid-template-columns: minmax(0,1fr); }
+    .activity-review-actions { width: 100%; }
+}
+.doctor-workspace .recommend-filters { grid-template-columns: repeat(3, minmax(0,1fr)) auto; }
+.recommend-form { display: grid; gap: 6px; width: min(260px, 100%); }
+@media (max-width: 900px) { .doctor-workspace .recommend-filters { grid-template-columns: minmax(0,1fr); } .recommend-form { width: 100%; } }
+
+/* Doctor revenue */
+.doctor-workspace .revenue-filters { grid-template-columns: repeat(4, minmax(0,1fr)) auto; margin-bottom: 0; }
+.revenue-tiles { display: grid; grid-template-columns: minmax(0,1.6fr) repeat(3, minmax(0,1fr)); gap: 14px; margin-bottom: 18px; }
+.revenue-tile { display: grid; align-content: start; gap: 6px; padding: 18px 20px; border: 1px solid var(--line-solid); border-radius: 16px; background: #fff; }
+.revenue-tile small { color: var(--text-2); font-weight: 600; }
+.revenue-tile strong { color: var(--text-1); font-size: 1.65rem; line-height: 1.15; overflow-wrap: anywhere; }
+.revenue-tile span { color: var(--text-3); font-size: .82rem; }
+.revenue-tile--hero { background: var(--surface-2); }
+.revenue-tile--hero strong { font-size: 2.1rem; }
+.revenue-counts { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+.revenue-counts div { display: flex; align-items: baseline; gap: 8px; padding: 10px 16px; border: 1px solid var(--line-solid); border-radius: 999px; background: #fff; }
+.revenue-counts strong { font-size: 1.15rem; color: var(--text-1); }
+.revenue-counts span { color: var(--text-2); font-size: .85rem; }
+.revenue-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px,100%), 1fr)); gap: 18px; align-items: start; }
+.doctor-workspace .revenue-columns > .doctor-panel { min-width: 0; margin: 0; }
+.revenue-bars { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.revenue-bars li { display: grid; grid-template-columns: 72px minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 3px 0; }
+.revenue-bars__label, .revenue-bars__value { color: var(--text-2); font-size: .85rem; white-space: nowrap; }
+.revenue-bars__value { font-variant-numeric: tabular-nums; }
+.revenue-bars__track { display: block; height: 14px; }
+.revenue-bars__track span { display: block; min-width: 2px; height: 100%; border-radius: 0 4px 4px 0; background: var(--ui-brand-dark); }
+.revenue-bars li:hover { background: var(--surface-2); }
+.revenue-table { width: 100%; border-collapse: collapse; }
+.revenue-table th, .revenue-table td { padding: 9px 8px; border-bottom: 1px solid var(--line-solid); text-align: left; font-size: .88rem; }
+.revenue-table th:last-child, .revenue-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .revenue-tiles { grid-template-columns: repeat(3, minmax(0,1fr)); } .revenue-tile--hero { grid-column: 1 / -1; } .doctor-workspace .revenue-filters { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 600px) { .revenue-tiles, .doctor-workspace .revenue-filters { grid-template-columns: minmax(0,1fr); } }
+
+/* Doctor account deletion */
+.doctor-settings-panel { max-width: 720px; }
+.doctor-settings-form { display: grid; gap: 8px; }
+.doctor-settings-form .btn { justify-self: start; }
+.doctor-account-panel { margin-bottom: 18px; padding: 22px; }
+.doctor-account-alert { padding: 10px 14px; border: 1px solid #e3b341; border-radius: 10px; background: #fff8e6; }
+.doctor-account-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px,100%), 1fr)); gap: 18px; align-items: end; }
+.doctor-account-forms form, .doctor-account-forms > div { display: grid; gap: 8px; }

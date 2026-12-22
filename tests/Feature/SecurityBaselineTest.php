@@ -58,13 +58,13 @@ class SecurityBaselineTest extends TestCase
         $user->markEmailAsVerified();
 
         for ($i = 0; $i < 5; $i++) {
-            $this->actingAs($user)->post(route('dashboard.settings.email'), [
+            $this->actingAs($user)->post(route('dashboard.settings.email'), ['password' => 'StrongPassword123',
                 'email' => "new-{$i}@example.test",
             ])->assertRedirect();
         }
 
         // The 6th attempt within the same minute is refused with an explanation on the same page.
-        $this->actingAs($user)->post(route('dashboard.settings.email'), [
+        $this->actingAs($user)->post(route('dashboard.settings.email'), ['password' => 'StrongPassword123',
             'email' => 'new-6@example.test',
         ])->assertRedirect()->assertSessionHasErrors('action');
     }

@@ -42,6 +42,7 @@ class DoctorProfileVisibilityController extends Controller
     public function visibility(Request $request, DoctorProfile $doctorProfile): RedirectResponse
     {
         $data = $request->validate(['is_public' => ['required', 'boolean']]);
+        abort_if($doctorProfile->user?->closed_at !== null, 409, 'This account has been deleted.');
         if ($data['is_public']) {
             abort_unless($doctorProfile->status === DoctorProfile::STATUS_APPROVED
                 && $doctorProfile->user()->where('role', User::ROLE_APPROVED_DOCTOR)->exists(), 422,

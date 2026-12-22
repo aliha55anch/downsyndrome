@@ -53,12 +53,16 @@ class PortalNavigationAndAccessTest extends TestCase
     public function test_parent_consultation_history_combines_appointments_payments_and_requests(): void
     {
         $parent = $this->account(User::ROLE_PARENT, 'history-parent@example.test');
-        foreach (['appointments.index', 'appointments.history', 'appointments.doctors-consulted', 'payments.history', 'consultations.mine'] as $route) {
+        foreach (['appointments.history', 'appointments.doctors-consulted', 'payments.history', 'consultations.mine'] as $route) {
             $this->actingAs($parent)->get(route($route))->assertOk()
                 ->assertSee('Consultation History')
-                ->assertSee('Past appointments')->assertSee('Doctors consulted')->assertSee('Payments')->assertSee('Consultation requests')
+                ->assertSee('All appointments')->assertSee('Doctors consulted')->assertSee('Payments')->assertSee('Consultation requests')
                 ->assertDontSee('care-hero', false);
         }
+        // "Your appointments" is its own page, not the dashboard, and links on to the full history.
+        $this->get(route('appointments.index'))->assertOk()
+            ->assertSee('Your appointments')->assertSee('Previously booked')
+            ->assertSee(route('appointments.history'), false)->assertDontSee('dashboard-rail', false);
         // The duplicate "Dashboard" and separate history links are no longer in the sidebar.
         $this->withSession(['profile_deferred' => true])->get(route('dashboard'))->assertOk()->assertDontSee('>Appointment history</a>', false)->assertDontSee('>Payment history</a>', false);
     }
@@ -195,7 +199,7 @@ class PortalNavigationAndAccessTest extends TestCase
         ]);
         $this->put(route('doctor.availability.slots.update', $second), ['date' => $date, 'starts_at' => '13:00', 'meeting_url' => 'https://meet.example.test/b'])->assertSessionHasErrors('slot');
         $this->get(route('doctor.consultations.online'))->assertOk()->assertSee('Reserved slots')->assertSee('Test Parent')
-            ->assertDontSee('Holidays, leave, and unavailable time')->assertDontSee('Revenue');
+            ->assertDontSee('Holidays, leave, and unavailable time')->assertDontSee('Earnings from completed consultations');
 
         // Removing an open slot frees its time for a new slot.
         $this->delete(route('doctor.availability.slots.close', $first))->assertSessionHasNoErrors();

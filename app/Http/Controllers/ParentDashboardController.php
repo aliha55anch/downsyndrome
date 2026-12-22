@@ -23,10 +23,19 @@ class ParentDashboardController extends Controller
             return redirect()->route('dashboard.profile');
         }
 
-        $enrollments = ActivityEnrollment::with(['activity', 'child'])
+        $enrollments = ActivityEnrollment::with(['activity.sections', 'activity.lessons.sections', 'child'])
             ->where('user_id', $user->id)
+            ->whereNotNull('child_id')
             ->orderByDesc('updated_at')
             ->get();
+        // Figures are refreshed from saved work, so they stay right when an activity's content changes.
+        $progress = app(\App\Services\ActivityProgressService::class);
+        foreach ($enrollments as $enrollment) {
+            if ($enrollment->activity?->isPublished() && $enrollment->child) {
+                $enrollment->forceFill(['progress_percent' => $progress->sync($enrollment->activity, $enrollment->child, false)['percent']]);
+                $enrollment->status = $enrollment->progress_percent >= 100 ? 'completed' : ($enrollment->started_at || $enrollment->progress_percent > 0 ? 'in_progress' : 'enrolled');
+            }
+        }
         $enrolledCount = $enrollments->count();
         $inProgressCount = $enrollments->where('status', 'in_progress')->count();
         $completedCount = $enrollments->where('status', 'completed')->count();
@@ -46,6 +55,8 @@ class ParentDashboardController extends Controller
             ->whereIn('status', [Appointment::PENDING_PAYMENT, Appointment::PENDING_CONFIRMATION, Appointment::PENDING_CANCELLATION, Appointment::CONFIRMED, Appointment::RESCHEDULED])
             ->where('starts_at', '>=', now('UTC'))
             ->orderBy('starts_at')->limit(3)->get();
+        $recommendationCount = \App\Models\ActivityRecommendation::where('patient_user_id', $user->id)
+            ->whereHas('activity', fn ($activities) => $activities->published())->count();
         $unreadNotifications = $user->unreadNotifications()->count();
 
         return view('dashboard.index', compact(
@@ -59,6 +70,7 @@ class ParentDashboardController extends Controller
             'appointmentHistory',
             'upcomingAppointments',
             'unreadNotifications',
+            'recommendationCount',
         ));
     }
 }

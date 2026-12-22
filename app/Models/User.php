@@ -21,6 +21,9 @@ class User extends Authenticatable implements MustVerifyEmail
     /** Delegated administration account: may only open the portal areas explicitly granted to it. */
     public const ROLE_STAFF = 'staff';
 
+    /** A deleted doctor account. Not assignable, and matches no portal. */
+    public const ROLE_CLOSED = 'closed';
+
     public const ROLES = [
         self::ROLE_PARENT,
         self::ROLE_PENDING_DOCTOR,
@@ -166,6 +169,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'closed_at' => 'datetime',
             'email_change_token_expires_at' => 'datetime',
             'deletion_token_expires_at' => 'datetime',
             'password' => 'hashed',

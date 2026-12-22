@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $overviewUrl = $isPreview ? route('admin.activities.preview', $activity) : route('activities.show', array_merge([$activity], $selectedChild ? ['child_id' => $selectedChild->id] : []));
+    $overviewUrl = $isPreview ? \App\Support\Studio::route('activities.preview', $activity) : route('activities.show', array_merge([$activity], $selectedChild ? ['child_id' => $selectedChild->id] : []));
     $sectionUrl = fn (int $number) => $lessonUrl($lesson, ['section' => $number]).'#lesson-content';
     $prev = null;
     $next = null;
@@ -59,7 +59,7 @@
     @else
         <div class="lesson-reader-toolbar">
             <strong>Section {{ $sectionNumber }} of {{ $sectionTotal }}</strong>
-            @if ($isTracking)<span class="ap-status ap-status--{{ $lessonStatus }}">{{ $lessonStatus === 'completed' ? 'Lesson completed' : 'Tracking '.$selectedChild->name }}</span>@endif
+            @if ($isTracking)<span class="ap-status ap-status--{{ $lessonStatus }}">{{ $lessonStatus === 'completed' ? 'Lesson completed' : 'Saving progress for '.$selectedChild->name }}</span>@endif
             <button type="button" class="btn btn-outline btn-small" data-outline-toggle aria-controls="lesson-outline" aria-expanded="true" hidden>Hide outline</button>
         </div>
         <div class="lesson-reader" data-lesson-reader data-reading-key="{{ auth()->id() ?? 'guest' }}:{{ $selectedChild?->id ?? 0 }}:{{ $lesson->id }}:{{ $section->id }}:{{ $section->updated_at?->timestamp }}">

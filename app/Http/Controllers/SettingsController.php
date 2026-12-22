@@ -21,7 +21,8 @@ class SettingsController extends Controller
 
     public function requestEmailChange(Request $request): RedirectResponse
     {
-        $data = $request->validate(['email' => ['required', 'email', 'max:255', 'unique:users,email']]);
+        // The password stops someone at an unattended screen from moving the account to their own address.
+        $data = $request->validate(['email' => ['required', 'email', 'max:255', 'unique:users,email'], 'password' => ['required', 'current_password']]);
         $user = $request->user();
         $token = Str::random(64);
         $user->forceFill(['pending_email' => $data['email'], 'email_change_token_hash' => Hash::make($token), 'email_change_token_expires_at' => now()->addHour()])->save();
@@ -48,6 +49,7 @@ class SettingsController extends Controller
     {
         $request->validate(['password' => ['required', 'current_password']]);
         $user = $request->user();
+        abort_if($user->hasRole(User::ROLE_PENDING_DOCTOR, User::ROLE_APPROVED_DOCTOR), 403, 'Doctor accounts are deleted only after an administrator approves a request.');
         $token = Str::random(64);
         $user->forceFill(['deletion_token_hash' => Hash::make($token), 'deletion_token_expires_at' => now()->addHour()])->save();
         $url = URL::temporarySignedRoute('settings.delete.confirm', now()->addHour(), ['id' => $user->id, 'token' => $token]);
@@ -74,7 +76,7 @@ class SettingsController extends Controller
         if ($user->patientAppointments()->exists() || $user->sentAppointmentPayments()->exists()) {
             return redirect('/')->withErrors(['account' => 'This account has appointment or payment history that must be retained. Contact an administrator for account privacy options.']);
         }
-        if ($user->doctorProfile()->exists() || $user->doctorVerificationEvents()->exists() || $user->reviewedDoctorProfiles()->exists() || $user->reviewedDoctorDocuments()->exists()) {
+        if ($user->hasRole(User::ROLE_PENDING_DOCTOR, User::ROLE_APPROVED_DOCTOR, User::ROLE_CLOSED) || $user->doctorProfile()->exists() || $user->doctorVerificationEvents()->exists() || $user->reviewedDoctorProfiles()->exists() || $user->reviewedDoctorDocuments()->exists()) {
             return redirect('/')->withErrors(['account' => 'Doctor and verification records must be retained. Contact an administrator.']);
         }
         if (Auth::id() === $user->id) {

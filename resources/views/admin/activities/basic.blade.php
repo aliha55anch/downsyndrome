@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+@extends(\App\Support\Studio::layout())
 
 @section('title', 'Create activity')
 
@@ -9,10 +9,10 @@
         <h1>Create a new activity</h1>
         <p>Start with the activity details. You can add lessons and sections after saving.</p>
     </div>
-    <a class="btn btn-outline" href="{{ route('admin.activities.index') }}">Back to activities</a>
+    <a class="btn btn-outline" href="{{ \App\Support\Studio::route('activities.index') }}">Back to activities</a>
 </div>
 
-<form method="POST" action="{{ route('admin.activities.store') }}" data-autosave enctype="multipart/form-data" class="form-box admin-activity-form" data-activity-form>
+<form method="POST" action="{{ \App\Support\Studio::route('activities.store') }}" data-autosave enctype="multipart/form-data" class="form-box admin-activity-form" data-activity-form>
     @csrf
 
     <label for="title">Activity title</label>
@@ -46,7 +46,7 @@
                 @foreach($categories as $category)
                     <option value="{{ $category->id }}" @selected(old('category_id') == $category->id)>{{ $category->name }}</option>
                 @endforeach
-                <option value="other" @selected(old('category_id') === 'other')>Other</option>
+                @unless(\App\Support\Studio::isDoctor())<option value="other" @selected(old('category_id') === 'other')>Other</option>@endunless
             </select>
             <label for="category-name" data-category-label @if(old('category_id') !== 'other') hidden @endif>Custom category name</label>
             <input id="category-name" name="category_name" maxlength="255" value="{{ old('category_name') }}" placeholder="Enter a custom category" data-category-name @if(old('category_id') !== 'other') hidden @endif>
@@ -59,7 +59,7 @@
     <input type="hidden" name="status" value="draft">
     <div class="btn-row">
         <button class="btn btn-blue" type="submit">Save and continue</button>
-        <a class="btn btn-outline" href="{{ route('admin.activities.index') }}">Cancel</a>
+        <a class="btn btn-outline" href="{{ \App\Support\Studio::route('activities.index') }}">Cancel</a>
     </div>
 </form>
 

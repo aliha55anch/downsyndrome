@@ -164,7 +164,7 @@ class GuidedWorkflowTest extends TestCase
     {
         Notification::fake();
         $parent = $this->user(User::ROLE_PARENT, 'old@example.test');
-        $this->actingAs($parent)->post(route('dashboard.settings.email'), ['email' => 'new@example.test'])->assertSessionHasNoErrors();
+        $this->actingAs($parent)->post(route('dashboard.settings.email'), ['password' => 'StrongPassword123', 'email' => 'new@example.test'])->assertSessionHasNoErrors();
         Notification::assertSentOnDemand(\App\Notifications\VerifyNewEmailNotification::class, fn ($notification, $channels, $notifiable) => $notifiable->routes['mail'] === 'new@example.test');
         $this->assertSame('old@example.test', $parent->fresh()->email);
     }

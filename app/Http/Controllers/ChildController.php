@@ -31,6 +31,11 @@ class ChildController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $request->user()->children()->create($this->validated($request));
+        // Set by the server when enrollment sent the parent here to add a profile first.
+        if ($returnTo = $request->session()->pull('child_return_to')) {
+            return redirect($returnTo)->with('status', 'Child profile added. You can now enroll in this activity.');
+        }
+
         return redirect()->route('dashboard.children.index')->with('status', 'Child profile added.');
     }
 

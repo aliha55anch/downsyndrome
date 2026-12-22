@@ -8,7 +8,6 @@ use App\Models\ActivityLesson;
 use App\Models\ActivitySectionProgress;
 use App\Models\ActivityLessonProgress;
 use App\Models\ActivityProgress;
-use App\Models\ActivityTrackingPreference;
 use App\Models\ActivityEnrollment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -41,9 +40,11 @@ class ActivityController extends Controller
         $selectedChild = null;
         $enrollmentByActivity = collect();
         if (auth()->check() && auth()->user()->hasRole('parent')) {
-            $enrollmentByActivity = ActivityEnrollment::where('user_id', auth()->id())->get()->keyBy('activity_id');
             $children = auth()->user()->children()->orderBy('name')->get();
             $selectedChild = $children->firstWhere('id', (int) request('child_id')) ?? $children->first();
+            $enrollmentByActivity = $selectedChild
+                ? ActivityEnrollment::where('user_id', auth()->id())->where('child_id', $selectedChild->id)->get()->keyBy('activity_id')
+                : collect();
             if ($selectedChild?->date_of_birth) {
                 $age = Carbon::parse($selectedChild->date_of_birth)->age;
                 $allActivities = $allActivities->sortByDesc(fn (Activity $activity) => $activity->min_age !== null && $activity->max_age !== null && $age >= $activity->min_age && $age <= $activity->max_age)->values();
@@ -226,7 +227,7 @@ class ActivityController extends Controller
             }
 
             return $preview
-                ? route('admin.activities.lessons.preview', array_merge([$activity, $lesson], $query))
+                ? \App\Support\Studio::route('activities.lessons.preview', array_merge([$activity, $lesson], $query))
                 : route('activities.lessons.show', array_merge([$activity, $lesson], $query));
         };
     }
@@ -257,7 +258,8 @@ class ActivityController extends Controller
         } elseif (request()->filled('lesson_id')) {
             $lesson = $activity->lessons->firstWhere('id', request()->integer('lesson_id'));
         } elseif (auth()->check() && auth()->user()->hasRole('parent')) {
-            $enrollment = ActivityEnrollment::where('user_id', auth()->id())->where('activity_id', $activity->id)->first();
+            $enrollment = ActivityEnrollment::where('user_id', auth()->id())->where('activity_id', $activity->id)
+                ->when($child, fn ($query) => $query->where('child_id', $child['child_id']))->latest('updated_at')->first();
             $lesson = $activity->lessons->firstWhere('id', $enrollment?->last_lesson_id);
             if ($lesson && $enrollment->last_section_id) {
                 $index = $lesson->sections->values()->search(fn ($item) => $item->id === $enrollment->last_section_id);
@@ -292,35 +294,32 @@ class ActivityController extends Controller
             return $context;
         }
 
-        $enrollment = ActivityEnrollment::where('user_id', auth()->id())->where('activity_id', $activity->id)->first();
         $children = auth()->user()->children()->orderBy('name')->get();
+        // Without a choice in the link, prefer a child who is already enrolled.
         $selectedChild = $children->firstWhere('id', (int) request('child_id'))
-            ?? $children->firstWhere('id', $enrollment?->child_id)
+            ?? $children->firstWhere('id', ActivityEnrollment::where('user_id', auth()->id())
+                ->where('activity_id', $activity->id)->whereNotNull('child_id')->latest('updated_at')->value('child_id'))
             ?? $children->first();
-        $isTracking = false;
+        $enrollment = $selectedChild
+            ? ActivityEnrollment::where('user_id', auth()->id())->where('child_id', $selectedChild->id)->where('activity_id', $activity->id)->first()
+            : null;
+        $isTracking = $enrollment !== null;
         $videoPercent = 0;
         $sectionStates = collect();
         $lessonStates = collect();
 
-        if ($selectedChild) {
-            $isTracking = ActivityTrackingPreference::where('user_id', auth()->id())
+        if ($isTracking) {
+            $videoPercent = (int) ActivityProgress::where('user_id', auth()->id())
+                ->where('child_id', $selectedChild->id)->where('activity_id', $activity->id)
+                ->value('video_progress_percent');
+            $sectionStates = ActivitySectionProgress::where('user_id', auth()->id())
                 ->where('child_id', $selectedChild->id)
-                ->where('activity_id', $activity->id)
-                ->where('is_tracking', true)
-                ->exists();
-            if ($isTracking) {
-                $videoPercent = (int) ActivityProgress::where('user_id', auth()->id())
-                    ->where('child_id', $selectedChild->id)->where('activity_id', $activity->id)
-                    ->value('video_progress_percent');
-                $sectionStates = ActivitySectionProgress::where('user_id', auth()->id())
-                    ->where('child_id', $selectedChild->id)
-                    ->whereIn('activity_section_id', $activity->sections->concat($activity->lessons->flatMap->sections)->pluck('id'))
-                    ->get()->keyBy('activity_section_id');
-                $lessonStates = ActivityLessonProgress::where('user_id', auth()->id())
-                    ->where('child_id', $selectedChild->id)
-                    ->whereIn('activity_lesson_id', $activity->lessons->pluck('id'))
-                    ->get()->keyBy('activity_lesson_id');
-            }
+                ->whereIn('activity_section_id', $activity->sections->concat($activity->lessons->flatMap->sections)->pluck('id'))
+                ->get()->keyBy('activity_section_id');
+            $lessonStates = ActivityLessonProgress::where('user_id', auth()->id())
+                ->where('child_id', $selectedChild->id)
+                ->whereIn('activity_lesson_id', $activity->lessons->pluck('id'))
+                ->get()->keyBy('activity_lesson_id');
         }
 
         $everySection = $activity->sections->concat($activity->lessons->flatMap->sections);
@@ -358,7 +357,7 @@ class ActivityController extends Controller
 
     public function image(Activity $activity): BinaryFileResponse
     {
-        abort_unless(($activity->isPublished() || auth()->user()?->hasPermission('activities')) && $activity->featured_image_path, 404);
+        abort_unless(($activity->isPublished() || $activity->previewableBy(auth()->user())) && $activity->featured_image_path, 404);
 
         $path = storage_path('app/private/'.$activity->featured_image_path);
         abort_unless(is_file($path), 404);
@@ -368,7 +367,7 @@ class ActivityController extends Controller
 
     public function icon(Activity $activity): BinaryFileResponse
     {
-        abort_unless(($activity->isPublished() || auth()->user()?->hasPermission('activities')) && $activity->icon_path, 404);
+        abort_unless(($activity->isPublished() || $activity->previewableBy(auth()->user())) && $activity->icon_path, 404);
         $path = Storage::disk('local')->path($activity->icon_path);
         abort_unless(is_file($path), 404);
         return response()->file($path);
@@ -376,7 +375,7 @@ class ActivityController extends Controller
 
     public function video(Activity $activity): BinaryFileResponse
     {
-        abort_unless(($activity->isPublished() || auth()->user()?->hasPermission('activities')) && $activity->video_path, 404);
+        abort_unless(($activity->isPublished() || $activity->previewableBy(auth()->user())) && $activity->video_path, 404);
         $path = Storage::disk('local')->path($activity->video_path);
         abort_unless(is_file($path), 404);
         return response()->file($path, ['X-Content-Type-Options' => 'nosniff']);
@@ -384,7 +383,7 @@ class ActivityController extends Controller
 
     public function sectionMedia(Activity $activity, \App\Models\ActivitySection $section): BinaryFileResponse
     {
-        abort_unless(($activity->isPublished() || auth()->user()?->hasPermission('activities')) && $section->activity_id === $activity->id && ($section->content['media_path'] ?? null), 404);
+        abort_unless(($activity->isPublished() || $activity->previewableBy(auth()->user())) && $section->activity_id === $activity->id && ($section->content['media_path'] ?? null), 404);
         $path = Storage::disk('local')->path($section->content['media_path']);
         abort_unless(is_file($path), 404);
         if ($section->content_type === 'pdf') {
@@ -399,7 +398,7 @@ class ActivityController extends Controller
 
     public function sectionIcon(Activity $activity, \App\Models\ActivitySection $section): BinaryFileResponse
     {
-        abort_unless(($activity->isPublished() || auth()->user()?->hasPermission('activities')) && $section->activity_id === $activity->id && $section->icon_path, 404);
+        abort_unless(($activity->isPublished() || $activity->previewableBy(auth()->user())) && $section->activity_id === $activity->id && $section->icon_path, 404);
         $path = Storage::disk('local')->path($section->icon_path);
         abort_unless(is_file($path), 404);
         return response()->file($path);

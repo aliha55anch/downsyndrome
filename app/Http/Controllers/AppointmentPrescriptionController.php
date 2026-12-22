@@ -101,16 +101,34 @@ class AppointmentPrescriptionController extends Controller
 
     private function validatedPrescription(Request $request): array
     {
-        return $request->validate([
+        // Rows the doctor added but left empty are dropped rather than rejected.
+        $rows = $request->input('medicines');
+        if (is_array($rows)) {
+            $request->merge(['medicines' => array_values(array_filter($rows, fn ($row) => ! is_array($row) || array_filter($row, 'filled') !== []))]);
+        }
+        $data = $request->validate([
+            'patient_name' => ['nullable', 'string', 'max:150'],
+            'patient_age' => ['nullable', 'string', 'max:40'],
+            'patient_sex' => ['nullable', 'in:Female,Male,Other'],
+            'patient_weight' => ['nullable', 'string', 'max:40'],
+            'allergies' => ['nullable', 'string', 'max:1000'],
+            'symptoms' => ['nullable', 'string', 'max:5000'],
             'diagnosis' => ['nullable', 'string', 'max:5000'],
             'medicines' => ['nullable', 'array', 'max:30'],
-            'medicines.*.name' => ['required_with:medicines', 'string', 'max:200'],
-            'medicines.*.dosage' => ['required_with:medicines', 'string', 'max:200'],
-            'medicines.*.frequency' => ['required_with:medicines', 'string', 'max:200'],
-            'medicines.*.duration' => ['required_with:medicines', 'string', 'max:200'],
+            'medicines.*.name' => ['required', 'string', 'max:200'],
+            'medicines.*.dosage' => ['required', 'string', 'max:200'],
+            'medicines.*.route' => ['nullable', 'string', 'max:100'],
+            'medicines.*.frequency' => ['required', 'string', 'max:200'],
+            'medicines.*.duration' => ['required', 'string', 'max:200'],
+            'medicines.*.instructions' => ['nullable', 'string', 'max:300'],
+            'investigations' => ['nullable', 'string', 'max:5000'],
             'instructions' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'follow_up' => ['nullable', 'string', 'max:2000'],
-        ]);
+        ], [], ['medicines.*.name' => 'medicine name', 'medicines.*.dosage' => 'dose', 'medicines.*.frequency' => 'how often', 'medicines.*.duration' => 'duration']);
+        // Removing the last row must clear the list, not keep the previous one.
+        $data['medicines'] = array_values($data['medicines'] ?? []);
+
+        return $data;
     }
 }

@@ -25,6 +25,7 @@ class DoctorManagementController extends Controller
         if (! in_array($status, DoctorProfile::STATUSES, true)) $status = '';
 
         $profiles = DoctorProfile::query()->with(['user', 'specialties'])
+            ->when($request->boolean('deletion'), fn ($query) => $query->whereNotNull('deletion_requested_at'))
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($search !== '', fn ($query) => $query->whereHas('user', fn ($users) => $users->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")))
             ->when($specialty !== '', fn ($query) => $query->where(function ($matches) use ($specialty): void {
@@ -35,7 +36,9 @@ class DoctorManagementController extends Controller
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'under_review' THEN 1 ELSE 2 END")
             ->latest('submitted_at')->paginate(20)->withQueryString();
 
-        return view('admin.doctors.index', compact('profiles', 'search', 'status', 'specialty', 'city'));
+        $deletionRequests = DoctorProfile::whereNotNull('deletion_requested_at')->count();
+
+        return view('admin.doctors.index', compact('profiles', 'search', 'status', 'specialty', 'city', 'deletionRequests'));
     }
 
     public function show(DoctorProfile $doctorProfile): View
@@ -48,6 +51,7 @@ class DoctorManagementController extends Controller
 
     public function updateStatus(Request $request, DoctorProfile $doctorProfile): RedirectResponse
     {
+        abort_if($doctorProfile->user?->closed_at !== null, 409, 'This account has been deleted.');
         $data = $request->validate([
             'status' => ['required', 'in:under_review,approved,rejected,suspended'],
             'reason' => ['nullable', 'string', 'max:2000', 'required_if:status,rejected,suspended'],
@@ -127,6 +131,7 @@ class DoctorManagementController extends Controller
     /** The single "Approve documents" button: approves every current file that is still waiting. */
     public function approveDocuments(Request $request, DoctorProfile $doctorProfile): RedirectResponse
     {
+        abort_if($doctorProfile->user?->closed_at !== null, 409, 'This account has been deleted.');
         $count = DB::transaction(function () use ($request, $doctorProfile): int {
             $profile = DoctorProfile::whereKey($doctorProfile->id)->lockForUpdate()->firstOrFail();
 
@@ -158,6 +163,7 @@ class DoctorManagementController extends Controller
 
     public function reviewDocument(Request $request, DoctorProfile $doctorProfile, DoctorVerificationDocument $document): RedirectResponse
     {
+        abort_if($doctorProfile->user?->closed_at !== null, 409, 'This account has been deleted.');
         abort_unless($document->doctor_profile_id === $doctorProfile->id && $document->is_current, 404);
         $data = $request->validate([
             'status' => ['required', 'in:approved,rejected'],

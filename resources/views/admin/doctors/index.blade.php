@@ -30,6 +30,10 @@
     </div>
 </form>
 
+@if($deletionRequests)
+    <p class="doctor-account-alert">{{ $deletionRequests }} account deletion {{ \Illuminate\Support\Str::plural('request', $deletionRequests) }} waiting. <a href="{{ route('admin.doctors.index', ['deletion' => 1]) }}">Show</a></p>
+@endif
+
 <div class="doctor-admin-list">
     @forelse($profiles as $profile)
         <article class="doctor-admin-card">
@@ -37,6 +41,7 @@
                 <div class="doctor-admin-card-meta">
                     <span class="doctor-status status-{{ $profile->verificationState() }}">{{ $profile->verificationLabel() }}</span>
                     <span class="doctor-visibility-status {{ $profile->is_public ? 'is-public' : 'is-hidden' }}">{{ $profile->is_public ? 'Public profile' : 'Hidden profile' }}</span>
+                    @if($profile->user->closed_at)<span class="doctor-status status-suspended">Account deleted</span>@elseif($profile->deletion_requested_at)<span class="doctor-status status-pending">Deletion requested</span>@endif
                 </div>
                 <h2>{{ $profile->user->name }}</h2>
                 <p class="doctor-admin-card-contact">{{ $profile->user->email }} <span aria-hidden="true">·</span> {{ $profile->specialties->pluck('name')->join(', ') ?: $profile->specialty }}</p>

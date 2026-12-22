@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+@extends(\App\Support\Studio::layout())
 @section('title', $section->exists ? 'Edit section' : 'Add section')
 @section('content')
 <link rel="stylesheet" href="{{ asset('assets/js/pptx-viewer.bundle.css') }}">
@@ -10,9 +10,9 @@
 @php($legacyType = $section->exists && ! in_array($savedType, $types, true))
 <div class="page-title admin-dashboard-heading admin-lesson-page-heading">
     <div><span class="eyebrow">{{ $inLesson ? $activity->title.' · '.$lesson->title : $activity->title }}</span><h1>{{ $section->exists ? 'Edit section' : 'Add section' }}</h1><p>Set the content type, add the section content, then save it in the lesson order.</p></div>
-    @if($inLesson)<a class="btn btn-outline" href="{{ route('admin.activities.lessons.edit', [$activity, $lesson]) }}">Back to lesson</a>@else<a class="btn btn-outline" href="{{ route('admin.activities.sections.index', $activity) }}">Back to sections</a>@endif
+    @if($inLesson)<a class="btn btn-outline" href="{{ \App\Support\Studio::route('activities.lessons.edit', [$activity, $lesson]) }}">Back to lesson</a>@else<a class="btn btn-outline" href="{{ \App\Support\Studio::route('activities.sections.index', $activity) }}">Back to sections</a>@endif
 </div>
-<form method="POST" enctype="multipart/form-data" action="{{ $inLesson ? ($section->exists ? route('admin.activities.lessons.sections.update', [$activity, $lesson, $section]) : route('admin.activities.lessons.sections.store', [$activity, $lesson])) : ($section->exists ? route('admin.activities.sections.update', [$activity, $section]) : route('admin.activities.sections.store', $activity)) }}" class="form-box section-editor admin-section-editor-form" data-section-builder data-original-content-type="{{ $section->exists ? $savedType : '' }}" data-current-media="{{ $content['media_path'] ?? '' }}" data-media-url="{{ $section->exists && ($content['media_path'] ?? null) ? route('activities.section-media', [$activity, $section]) : '' }}">
+<form method="POST" enctype="multipart/form-data" action="{{ $inLesson ? ($section->exists ? \App\Support\Studio::route('activities.lessons.sections.update', [$activity, $lesson, $section]) : \App\Support\Studio::route('activities.lessons.sections.store', [$activity, $lesson])) : ($section->exists ? \App\Support\Studio::route('activities.sections.update', [$activity, $section]) : \App\Support\Studio::route('activities.sections.store', $activity)) }}" class="form-box section-editor admin-section-editor-form" data-section-builder data-original-content-type="{{ $section->exists ? $savedType : '' }}" data-current-media="{{ $content['media_path'] ?? '' }}" data-media-url="{{ $section->exists && ($content['media_path'] ?? null) ? route('activities.section-media', [$activity, $section]) : '' }}">
     @csrf
     @if ($section->exists) @method('PUT') @endif
     <label for="section-title">Section title <span class="hint">Optional</span></label>
@@ -112,7 +112,7 @@
         @if ($content['media_path'] ?? null)<label class="inline-check"><input type="checkbox" name="remove_media" value="1"> Remove the uploaded Word document</label>@endif
     </section>
 
-    <div class="btn-row section-save-row"><button class="btn btn-blue" type="submit">Save section</button>@if($inLesson)<a class="btn btn-outline" href="{{ route('admin.activities.lessons.edit', [$activity, $lesson]) }}">Cancel</a>@else<a class="btn btn-outline" href="{{ route('admin.activities.sections.index', $activity) }}">Cancel</a>@endif</div>
+    <div class="btn-row section-save-row"><button class="btn btn-blue" type="submit">Save section</button>@if($inLesson)<a class="btn btn-outline" href="{{ \App\Support\Studio::route('activities.lessons.edit', [$activity, $lesson]) }}">Cancel</a>@else<a class="btn btn-outline" href="{{ \App\Support\Studio::route('activities.sections.index', $activity) }}">Cancel</a>@endif</div>
 </form>
 <script>
 (function () {

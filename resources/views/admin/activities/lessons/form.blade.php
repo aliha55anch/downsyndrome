@@ -1,14 +1,14 @@
-@extends('layouts.admin')
+@extends(\App\Support\Studio::layout())
 
 @section('title', $lesson->exists ? 'Edit lesson' : 'Add lesson')
 
 @section('content')
 <div class="page-title admin-dashboard-heading admin-lesson-page-heading">
     <div><span class="eyebrow">{{ $activity->title }}</span><h1>{{ $lesson->exists ? 'Edit lesson' : 'Add lesson' }}</h1><p>A lesson starts empty. Add and arrange its content sections after saving.</p></div>
-    <a class="btn btn-outline" href="{{ route('admin.activities.lessons.index', $activity) }}">Back to lessons</a>
+    <a class="btn btn-outline" href="{{ \App\Support\Studio::route('activities.lessons.index', $activity) }}">Back to lessons</a>
 </div>
 
-<form method="POST" action="{{ $lesson->exists ? route('admin.activities.lessons.update', [$activity, $lesson]) : route('admin.activities.lessons.store', $activity) }}" class="form-box admin-lesson-form">
+<form method="POST" action="{{ $lesson->exists ? \App\Support\Studio::route('activities.lessons.update', [$activity, $lesson]) : \App\Support\Studio::route('activities.lessons.store', $activity) }}" class="form-box admin-lesson-form">
     @csrf
     @if ($lesson->exists) @method('PUT') @endif
     @unless ($lesson->exists)<input type="hidden" name="submission_key" value="{{ old('submission_key', $lesson->submission_key) }}">@endunless
@@ -18,7 +18,7 @@
         <input type="hidden" name="position" value="{{ old('position', $lesson->position ?: 1) }}">
         <p class="hint">Saving lesson details does not create or reset content sections.</p>
     </div>
-    <div class="admin-lesson-form-actions"><button class="btn btn-blue" type="submit">{{ $lesson->exists ? 'Save changes' : 'Create lesson' }}</button><a class="btn btn-outline" href="{{ route('admin.activities.lessons.index', $activity) }}">Cancel</a></div>
+    <div class="admin-lesson-form-actions"><button class="btn btn-blue" type="submit">{{ $lesson->exists ? 'Save changes' : 'Create lesson' }}</button><a class="btn btn-outline" href="{{ \App\Support\Studio::route('activities.lessons.index', $activity) }}">Cancel</a></div>
 </form>
 
 @if ($lesson->exists)

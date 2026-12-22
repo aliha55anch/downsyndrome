@@ -218,10 +218,17 @@ class AppointmentController extends Controller
         $profile = $request->user()->doctorProfile()->firstOrFail();
         $dates = $this->dateRange($request, $profile->timezone);
         $payments = $this->completedPaidPayments($profile->id, ...$dates)->with(['payable', 'refunds'])->get();
-        $daily = $payments->groupBy(fn (PaymentTransaction $payment) => $payment->payable->localStartsAt()->toDateString())
-            ->map(fn ($items) => ['amount_minor' => $items->sum('amount_minor') - $items->sum(fn ($payment) => $payment->refunds->where('status', 'succeeded')->sum('amount_minor')), 'currency' => $items->first()->currency, 'count' => $items->count()])->sortKeysDesc();
-        $monthly = $payments->groupBy(fn (PaymentTransaction $payment) => $payment->payable->localStartsAt()->format('Y-m'))
-            ->map(fn ($items) => ['amount_minor' => $items->sum('amount_minor') - $items->sum(fn ($payment) => $payment->refunds->where('status', 'succeeded')->sum('amount_minor')), 'currency' => $items->first()->currency, 'count' => $items->count()])->sortKeysDesc();
+        // One row per period and currency, so different currencies are never added together.
+        $byPeriod = fn (string $format) => $payments
+            ->groupBy(fn (PaymentTransaction $payment) => $payment->payable->localStartsAt()->format($format).'|'.$payment->currency)
+            ->map(fn ($items, $key) => [
+                'period' => explode('|', $key)[0],
+                'currency' => $items->first()->currency,
+                'count' => $items->count(),
+                'amount_minor' => $items->sum('amount_minor') - $items->sum(fn ($payment) => $payment->refunds->where('status', 'succeeded')->sum('amount_minor')),
+            ])->sortByDesc('period')->values();
+        $daily = $byPeriod('Y-m-d');
+        $monthly = $byPeriod('Y-m');
         $counts = [
             'completed' => $profile->appointments()->where('status', Appointment::COMPLETED)->count(),
             'pending' => $profile->appointments()->whereIn('status', [Appointment::PENDING_PAYMENT, Appointment::PENDING_CONFIRMATION])->count(),

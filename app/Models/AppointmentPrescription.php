@@ -10,7 +10,7 @@ class AppointmentPrescription extends Model
     public const DRAFT = 'draft';
     public const PUBLISHED = 'published';
 
-    protected $fillable = ['appointment_id', 'doctor_profile_id', 'patient_user_id', 'status', 'diagnosis', 'medicines', 'instructions', 'notes', 'follow_up', 'published_at'];
+    protected $fillable = ['appointment_id', 'doctor_profile_id', 'patient_user_id', 'status', 'patient_name', 'patient_age', 'patient_sex', 'patient_weight', 'allergies', 'symptoms', 'investigations', 'diagnosis', 'medicines', 'instructions', 'notes', 'follow_up', 'published_at'];
 
     protected function casts(): array { return ['medicines' => 'array', 'published_at' => 'immutable_datetime']; }
 

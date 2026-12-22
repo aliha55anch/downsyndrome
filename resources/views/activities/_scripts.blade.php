@@ -143,7 +143,7 @@
             var sessionBasePercent = Number(section.dataset.watchedPercent || 0);
             video.addEventListener('timeupdate', function () { saveSectionVideoProgress(section, sessionBasePercent + playedPercent(video)); });
         }
-        if (section.dataset.completed === '1') return;
+        if (section.dataset.completed === '1' || ['video', 'youtube'].includes(section.dataset.contentType)) return;
         section.querySelectorAll('[data-content-open]').forEach(function (link) {
             link.addEventListener('click', function () { completeSection(section, 'content_viewed'); });
         });
@@ -255,7 +255,7 @@ document.querySelectorAll('[data-presentation]').forEach(function (presentation)
         slide.classList.remove('presentation-replay');
         if (!reduced || !reduced.checked) void slide.offsetWidth, slide.classList.add('presentation-replay');
     }
-    function escapePresentation(value) { var div = document.createElement('div'); div.textContent = value; return div.innerHTML; }
+    function escapePresentation(value) { var div = document.createElement('div'); div.textContent = value; return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     presentation.querySelector('[data-previous]').onclick = function () { if (slides.length) { current = (current - 1 + slides.length) % slides.length; render(); } };
     presentation.querySelector('[data-next]').onclick = function () { if (slides.length) { current = (current + 1) % slides.length; render(); } };
     var replay = presentation.querySelector('[data-replay]');

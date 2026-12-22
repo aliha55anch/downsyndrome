@@ -3,7 +3,7 @@
 @section('heading','Booked consultations')
 @section('doctor-content')
 <section class="doctor-panel appointment-overview-panel">
-    <div class="panel-heading appointment-overview-heading"><div><h2>Your patients' bookings</h2><p>Upcoming visits, requests that need a decision, and completed consultations.</p></div><div class="btn-row appointment-overview-links"><a class="btn btn-outline btn-small" href="{{ route('doctor.appointments.history') }}">Appointment history</a><a class="btn btn-outline btn-small" href="{{ route('doctor.revenue') }}">Payment summary</a></div></div>
+    <div class="panel-heading appointment-overview-heading"><div><h2>Your patients' bookings</h2><p>Upcoming visits, requests that need a decision, and completed consultations.</p></div><div class="btn-row appointment-overview-links"><a class="btn btn-outline btn-small" href="{{ route('doctor.appointments.history') }}">Appointment history</a><a class="btn btn-outline btn-small" href="{{ route('doctor.revenue') }}">Revenue</a></div></div>
     <div class="appointment-tabs" role="tablist" aria-label="Appointment status">
         @foreach([['upcoming','Upcoming',$upcoming],['pending','Pending',$pending],['completed','Completed',$completed],['cancelled','Cancelled',$closed]] as [$key,$label,$items])
             <button type="button" role="tab" id="tab-{{ $key }}" aria-controls="panel-{{ $key }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" tabindex="{{ $loop->first ? '0' : '-1' }}" data-appointment-tab="{{ $key }}">{{ $label }} <span>{{ $items->total() }}</span></button>

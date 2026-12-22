@@ -52,6 +52,7 @@ class UserManagementController extends Controller
 
     public function updateRole(Request $request, User $user): RedirectResponse
     {
+        abort_if($user->closed_at !== null, 409, 'This account has been deleted.');
         $validated = $request->validate([
             'role' => ['required', 'in:parent,staff,admin'],
         ]);

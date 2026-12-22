@@ -4,10 +4,10 @@
 @section('heading', 'Consultation History')
 
 @section('dashboard-content')
-@include('partials.consultation-history-tabs', ['active' => 'past'])
+@include('partials.consultation-history-tabs', ['active' => 'history'])
 <section class="doctor-panel appointment-history-panel">
     <div class="panel-heading">
-        <div><h2>Past appointments</h2></div>
+        <div><h2>All appointments</h2><p class="muted">Your complete record: upcoming, completed and closed bookings.</p></div>
     </div>
 
     <form method="GET" class="appointment-history-filters" data-preserve-scroll>
@@ -15,7 +15,7 @@
         <div><label for="date_to">To</label><input type="date" id="date_to" name="date_to" value="{{ request('date_to') }}"></div>
         <div><label for="doctor_id">Doctor</label><select id="doctor_id" name="doctor_id"><option value="">All doctors</option>@foreach($doctors as $doctor)<option value="{{ $doctor->id }}" @selected((string) request('doctor_id') === (string) $doctor->id)>{{ $doctor->user->name }}</option>@endforeach</select></div>
         <div><label for="consultation_type">Type</label><select id="consultation_type" name="consultation_type"><option value="">All types</option><option value="online" @selected(request('consultation_type') === 'online')>Online</option><option value="in_person" @selected(request('consultation_type') === 'in_person')>In person</option></select></div>
-        <div><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>@foreach([\App\Models\Appointment::COMPLETED, \App\Models\Appointment::CANCELLED, \App\Models\Appointment::EXPIRED, \App\Models\Appointment::NO_SHOW] as $status)<option value="{{ $status }}" @selected(request('status') === $status)>{{ ucfirst(str_replace('_', ' ', $status)) }}</option>@endforeach</select></div>
+        <div><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>@foreach(\App\Models\Appointment::STATUSES as $status)<option value="{{ $status }}" @selected(request('status') === $status)>{{ ucfirst(str_replace('_', ' ', $status)) }}</option>@endforeach</select></div>
         <button class="btn btn-blue" type="submit">Apply filters</button>
     </form>
 
@@ -34,7 +34,7 @@
             </div>
         </article>
     @empty
-        <div class="appointment-history-empty"><h3>No past appointments match these filters</h3><p>Change or clear the filters to see more of your appointment history.</p><a class="btn btn-outline btn-small" href="{{ route('appointments.history') }}">Clear filters</a></div>
+        <div class="appointment-history-empty"><h3>No appointments match these filters</h3><p>Change or clear the filters to see more of your appointment history.</p><a class="btn btn-outline btn-small" href="{{ route('appointments.history') }}">Clear filters</a></div>
     @endforelse
 
     {{ $appointments->links() }}

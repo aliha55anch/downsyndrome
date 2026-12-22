@@ -7,7 +7,9 @@
         <a class="btn btn-outline" href="{{ route('dashboard.children.index') }}">Manage children</a>
     </div>
     @if ($children->isEmpty())
-        <p>No child profile exists yet. Add one when you are ready.</p>
+        <p>Progress is saved for each child. Add a child profile to enroll in activities.</p><a class="btn btn-blue btn-small" href="{{ route('dashboard.children.create') }}">Add child profile</a>
+    @elseif ($children->count() === 1)
+        <p class="hint">Showing {{ $selectedChild->name }}’s activities and progress.</p>
     @else
         <form method="GET" action="{{ route('dashboard.progress') }}" class="child-switcher">
             <label for="child_id">Selected child</label>
@@ -41,7 +43,7 @@
             <article class="progress-activity">
                 <div class="panel-heading"><div><h3>{{ $card['activity']->title }}</h3><small>{{ $card['activity']->development_area }} · {{ ucfirst(str_replace('_', ' ', $card['status'])) }}</small></div><b>{{ $card['percent'] }}%</b></div>
                 <div class="progress-track" role="progressbar" aria-label="Progress for {{ $card['activity']->title }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $card['percent'] }}"><span style="width:{{ $card['percent'] }}%"></span></div>
-                <p class="hint">{{ $card['total'] ? $card['completed'].' of '.$card['total'].' tracked sections completed.' : 'Activity-level progress' }} @if ($card['total_lessons']) · {{ $card['completed_lessons'] }} of {{ $card['total_lessons'] }} lessons complete @endif · {{ $card['videos_completed'] }} video(s) reached the 75% completion point @if($card['video_progress_percent'] > 0) · Activity video {{ $card['video_progress_percent'] }}% watched @endif</p>
+                <p class="hint">{{ $card['total'] ? $card['completed'].' of '.$card['total'].' tracked sections completed.' : 'Activity-level progress' }} @if ($card['total_lessons']) · {{ $card['completed_lessons'] }} of {{ $card['total_lessons'] }} lessons complete @endif @if ($card['videos_completed']) · {{ $card['videos_completed'] }} video(s) watched to 75% or more @endif @if($card['video_progress_percent'] > 0) · Activity video {{ $card['video_progress_percent'] }}% watched @endif</p>
                 @if ($card['status'] !== 'completed' && $card['total'] > $card['completed'])
                     <p class="hint">{{ $card['total'] - $card['completed'] }} section(s) left before this activity can be marked complete.</p>
                 @endif

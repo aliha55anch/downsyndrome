@@ -18,7 +18,7 @@ class ActivityLessonController extends Controller
     public function store(Request $request, Activity $activity): RedirectResponse
     {
         $lesson = $this->save($request, $activity, new ActivityLesson);
-        return redirect()->route('admin.activities.lessons.index', $activity)->with('status', 'Lesson created successfully.');
+        return redirect(\App\Support\Studio::route('activities.lessons.index', $activity))->with('status', 'Lesson created successfully.');
     }
 
     public function edit(Activity $activity, ActivityLesson $lesson): View { $this->owned($activity, $lesson); return view('admin.activities.lessons.form', compact('activity', 'lesson')); }
@@ -26,7 +26,7 @@ class ActivityLessonController extends Controller
     public function update(Request $request, Activity $activity, ActivityLesson $lesson): RedirectResponse
     {
         $this->owned($activity, $lesson); $this->save($request, $activity, $lesson);
-        return redirect()->route('admin.activities.lessons.edit', [$activity, $lesson])->with('status', 'Lesson details updated.');
+        return redirect(\App\Support\Studio::route('activities.lessons.edit', [$activity, $lesson]))->with('status', 'Lesson details updated.');
     }
 
     public function destroy(Activity $activity, ActivityLesson $lesson): RedirectResponse

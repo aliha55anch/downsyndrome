@@ -304,16 +304,25 @@
   color: var(--text-2);
   text-align: right;
 }
+/* Workplace and schedule share a row under the biography, so the main column balances the booking panel. */
+.doctor-profile-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+@media (min-width: 901px) {
+  .doctor-profile-sidebar {
+    position: sticky;
+    top: 92px;
+  }
+}
 @media (max-width: 900px) {
   .doctor-public-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .doctor-profile-sidebar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-  }
-  .doctor-consultation-card {
-    grid-column: 1 / -1;
+    order: -1;
   }
 }
 @media (max-width: 640px) {
@@ -342,12 +351,6 @@
   .doctor-profile-hero-actions,
   .doctor-profile-hero-actions .pc-cta {
     width: 100%;
-  }
-  .doctor-profile-sidebar {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .doctor-consultation-card {
-    grid-column: auto;
   }
   .doctor-consultation-option {
     align-items: flex-start;

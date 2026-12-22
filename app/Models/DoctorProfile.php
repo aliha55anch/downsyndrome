@@ -34,7 +34,7 @@ class DoctorProfile extends Model
 
     protected function casts(): array
     {
-        return ['license_expires_at' => 'date', 'submitted_at' => 'datetime', 'reviewed_at' => 'datetime', 'availability_published_at' => 'immutable_datetime', 'languages' => 'array', 'is_public' => 'boolean', 'consultation_fee' => 'decimal:2'];
+        return ['license_expires_at' => 'date', 'deletion_requested_at' => 'datetime', 'submitted_at' => 'datetime', 'reviewed_at' => 'datetime', 'availability_published_at' => 'immutable_datetime', 'languages' => 'array', 'is_public' => 'boolean', 'consultation_fee' => 'decimal:2'];
     }
 
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
@@ -55,12 +55,13 @@ class DoctorProfile extends Model
     {
         return $query->where('status', self::STATUS_APPROVED)
             ->where('is_public', true)
+            ->whereNull('deletion_requested_at')
             ->whereHas('user', fn (Builder $users) => $users->where('role', User::ROLE_APPROVED_DOCTOR));
     }
 
     public function isPubliclyBookable(): bool
     {
-        return $this->status === self::STATUS_APPROVED && $this->is_public && $this->user?->role === User::ROLE_APPROVED_DOCTOR;
+        return $this->status === self::STATUS_APPROVED && $this->is_public && $this->deletion_requested_at === null && $this->user?->role === User::ROLE_APPROVED_DOCTOR;
     }
 
     public function hasPublishedAvailability(): bool

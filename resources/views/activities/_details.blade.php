@@ -91,7 +91,7 @@
             <div class="progress-track activity-video-progress-track" data-activity-video-track role="progressbar" aria-label="Video watched" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $activityVideoProgressPercent }}"><span style="width:{{ $activityVideoProgressPercent }}%"></span></div>
             <p class="activity-video-progress" data-activity-video-status role="status">Video watched: {{ $activityVideoProgressPercent }}%. Completion unlocks at 75%.</p>
         @elseif ($selectedChild)
-            <p class="hint">Track progress for this child to save video watch progress.</p>
+            <p class="hint">Enroll this child above to save video watch progress.</p>
         @endif
     </section>
 @endif
@@ -106,7 +106,7 @@
             <div class="progress-track activity-video-progress-track" data-activity-video-track role="progressbar" aria-label="Video watched" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $activityVideoProgressPercent }}"><span style="width:{{ $activityVideoProgressPercent }}%"></span></div>
             <p class="activity-video-progress" data-activity-video-status role="status">Video watched: {{ $activityVideoProgressPercent }}%. Completion unlocks at 75%.</p>
         @elseif ($selectedChild)
-            <p class="hint">Track progress for this child to save video watch progress.</p>
+            <p class="hint">Enroll this child above to save video watch progress.</p>
         @endif
     </section>
 @endif

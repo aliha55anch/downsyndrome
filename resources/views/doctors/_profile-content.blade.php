@@ -43,6 +43,28 @@
             </ul>
             @if($profile->languages)<div class="doctor-profile-languages"><strong>Languages</strong><span>{{ implode(', ', $profile->languages) }}</span></div>@endif
         </section>
+
+        @php $activeOptions = $profile->consultationOptions->where('is_active', true); @endphp
+        <div class="doctor-profile-pair">
+        @if($profile->workplace || $activeOptions->contains('type', 'in_person'))
+            <section class="doctor-profile-card doctor-profile-contact-card">
+                <span class="doctor-profile-kicker">Visit or contact</span>
+                @if($profile->workplace)<h2>Workplace</h2><p>{{ $profile->workplace }}@if($profile->workplace_address)<br>{{ $profile->workplace_address }}@endif<br>{{ $profile->city }}</p>@endif
+                @if($activeOptions->contains('type', 'in_person'))
+                    <h2>Clinic contact</h2>
+                    @if($profile->phone)<p><a href="tel:{{ $profile->phone }}">{{ $profile->phone }}</a></p><a class="doctor-contact-link" rel="noopener noreferrer" target="_blank" href="https://wa.me/{{ preg_replace('/\\D+/', '', $profile->phone) }}">Message on WhatsApp</a>@endif
+                    <p><a href="mailto:{{ $profile->user->email }}">{{ $profile->user->email }}</a></p>
+                @endif
+            </section>
+        @endif
+
+        <section class="doctor-profile-card doctor-profile-availability-card">
+            <span class="doctor-profile-kicker">Usual schedule</span>
+            <h2>Regular availability</h2>
+            <ul class="doctor-availability-list">@forelse($profile->availabilityPeriods as $period)<li><strong>{{ ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][$period->day_of_week] }}</strong><span>{{ \Carbon\CarbonImmutable::parse($period->starts_at)->format('g:i A') }} – {{ \Carbon\CarbonImmutable::parse($period->ends_at)->format('g:i A') }}</span></li>@empty<li>Availability not configured</li>@endforelse</ul>
+            <p class="doctor-profile-muted">Specific dates may be unavailable. Choose an appointment type to see current times.</p>
+        </section>
+        </div>
     </div>
 
     <aside class="doctor-profile-sidebar">
@@ -87,23 +109,5 @@
             @endif
         </section>
 
-        @if($profile->workplace || $activeOptions->contains('type', 'in_person'))
-            <section class="doctor-profile-card doctor-profile-contact-card">
-                <span class="doctor-profile-kicker">Visit or contact</span>
-                @if($profile->workplace)<h2>Workplace</h2><p>{{ $profile->workplace }}@if($profile->workplace_address)<br>{{ $profile->workplace_address }}@endif<br>{{ $profile->city }}</p>@endif
-                @if($activeOptions->contains('type', 'in_person'))
-                    <h2>Clinic contact</h2>
-                    @if($profile->phone)<p><a href="tel:{{ $profile->phone }}">{{ $profile->phone }}</a></p><a class="doctor-contact-link" rel="noopener noreferrer" target="_blank" href="https://wa.me/{{ preg_replace('/\\D+/', '', $profile->phone) }}">Message on WhatsApp</a>@endif
-                    <p><a href="mailto:{{ $profile->user->email }}">{{ $profile->user->email }}</a></p>
-                @endif
-            </section>
-        @endif
-
-        <section class="doctor-profile-card doctor-profile-availability-card">
-            <span class="doctor-profile-kicker">Usual schedule</span>
-            <h2>Regular availability</h2>
-            <ul class="doctor-availability-list">@forelse($profile->availabilityPeriods as $period)<li><strong>{{ ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][$period->day_of_week] }}</strong><span>{{ \Carbon\CarbonImmutable::parse($period->starts_at)->format('g:i A') }} – {{ \Carbon\CarbonImmutable::parse($period->ends_at)->format('g:i A') }}</span></li>@empty<li>Availability not configured</li>@endforelse</ul>
-            <p class="doctor-profile-muted">Specific dates may be unavailable. Choose an appointment type to see current times.</p>
-        </section>
     </aside>
 </div>

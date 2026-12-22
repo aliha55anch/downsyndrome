@@ -6,7 +6,6 @@ use App\Models\DoctorProfile;
 use App\Models\Activity;
 use App\Models\ActivitySection;
 use App\Models\ActivityLesson;
-use App\Models\ActivityTrackingPreference;
 use App\Models\User;
 use App\Notifications\DoctorVerificationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -186,8 +185,8 @@ class DoctorVerificationTest extends TestCase
             'title' => 'View the content', 'content_type' => 'text', 'content' => ['text' => 'Read the activity together.'],
             'position' => 1,
         ]);
-        ActivityTrackingPreference::create([
-            'user_id' => $parent->id, 'child_id' => $child->id, 'activity_id' => $activity->id, 'is_tracking' => true,
+        \App\Models\ActivityEnrollment::create([
+            'user_id' => $parent->id, 'child_id' => $child->id, 'activity_id' => $activity->id, 'status' => 'enrolled',
         ]);
         $this->postJson(route('dashboard.progress.section.track', [$activity, $section]), [
             'child_id' => $child->id, 'method' => 'content_viewed',

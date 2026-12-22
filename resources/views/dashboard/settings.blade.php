@@ -17,6 +17,7 @@
     <form method="POST" action="{{ route('dashboard.settings.email') }}" class="account-email-form">
         @csrf
         <div><label for="new-email">New email address</label><input id="new-email" type="email" name="email" value="{{ old('email') }}" placeholder="name@example.com" autocomplete="email" required></div>
+        <div><label for="email-password">Current password</label><input id="email-password" type="password" name="password" autocomplete="current-password" required></div>
         <button class="btn btn-blue" type="submit">Send confirmation</button>
     </form>
 </section>

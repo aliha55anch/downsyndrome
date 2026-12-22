@@ -86,7 +86,7 @@ class ActivitySectionController extends Controller
         $this->ownedLesson($activity, $lesson);
         $this->save($request, $activity, new ActivitySection, $lesson);
 
-        return redirect()->route('admin.activities.lessons.edit', [$activity, $lesson])->with('status', 'Lesson section added.');
+        return redirect(\App\Support\Studio::route('activities.lessons.edit', [$activity, $lesson]))->with('status', 'Lesson section added.');
     }
 
     public function lessonEdit(Activity $activity, ActivityLesson $lesson, ActivitySection $section): View
@@ -103,7 +103,7 @@ class ActivitySectionController extends Controller
         abort_unless($section->activity_id === $activity->id && $section->lesson_id === $lesson->id, 404);
         $this->save($request, $activity, $section, $lesson);
 
-        return redirect()->route('admin.activities.lessons.edit', [$activity, $lesson])->with('status', 'Lesson section updated.');
+        return redirect(\App\Support\Studio::route('activities.lessons.edit', [$activity, $lesson]))->with('status', 'Lesson section updated.');
     }
 
     public function lessonDestroy(Activity $activity, ActivityLesson $lesson, ActivitySection $section): RedirectResponse
@@ -113,7 +113,7 @@ class ActivitySectionController extends Controller
         $this->remove($section);
         $this->renumber($activity, $lesson);
 
-        return redirect()->route('admin.activities.lessons.edit', [$activity, $lesson])->with('status', 'Lesson section removed.');
+        return redirect(\App\Support\Studio::route('activities.lessons.edit', [$activity, $lesson]))->with('status', 'Lesson section removed.');
     }
 
     public function lessonDuplicate(Activity $activity, ActivityLesson $lesson, ActivitySection $section): RedirectResponse
@@ -129,7 +129,7 @@ class ActivitySectionController extends Controller
         });
         $this->renumber($activity, $lesson);
 
-        return redirect()->route('admin.activities.lessons.edit', [$activity, $lesson])->with('status', 'Section duplicated.');
+        return redirect(\App\Support\Studio::route('activities.lessons.edit', [$activity, $lesson]))->with('status', 'Section duplicated.');
     }
 
     public function lessonReorder(Request $request, Activity $activity, ActivityLesson $lesson): RedirectResponse
@@ -145,7 +145,7 @@ class ActivitySectionController extends Controller
             }
         });
 
-        return redirect()->route('admin.activities.lessons.edit', [$activity, $lesson])->with('status', 'Section order saved.');
+        return redirect(\App\Support\Studio::route('activities.lessons.edit', [$activity, $lesson]))->with('status', 'Section order saved.');
     }
 
     public function reorder(Request $request, Activity $activity): RedirectResponse
@@ -161,7 +161,7 @@ class ActivitySectionController extends Controller
             }
         });
 
-        return redirect()->route('admin.activities.sections.index', $activity)->with('status', 'Section order saved.');
+        return redirect(\App\Support\Studio::route('activities.sections.index', $activity))->with('status', 'Section order saved.');
     }
 
     private function form(Activity $activity, ?ActivityLesson $lesson, ActivitySection $section): View
@@ -386,7 +386,7 @@ class ActivitySectionController extends Controller
                     return false;
                 }
 
-                if (in_array($name, ['[Content_Types].xml', 'ppt/presentation.xml'], true)) {
+                if (in_array($name, ['[Content_Types].xml', $mainPart], true)) {
                     $entries[$name] = $entry;
                 }
 
@@ -399,7 +399,7 @@ class ActivitySectionController extends Controller
                 fseek($handle, $entry['extra_length'] + $entry['comment_length'], SEEK_CUR);
             }
 
-            if (! isset($entries['[Content_Types].xml'], $entries['ppt/presentation.xml']) || $compressedTotal > $fileSize) {
+            if (! isset($entries['[Content_Types].xml'], $entries[$mainPart]) || $compressedTotal > $fileSize) {
                 return false;
             }
 

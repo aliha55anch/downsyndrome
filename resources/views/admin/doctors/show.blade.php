@@ -109,7 +109,6 @@
         @endif
     </section>
 </div>
-
 <section class="doctor-panel doctor-review-actions doctor-admin-decision-panel" id="application-decision">
     <div class="doctor-review-panel-heading"><div><span class="eyebrow">{{ $isApproved ? 'Step 4' : 'Steps 3 and 4' }}</span><h2>{{ $isApproved ? 'Publish the profile' : 'Approve and publish' }}</h2><p>Every decision is recorded with the administrator and time.</p></div><span class="doctor-visibility-status {{ $profile->is_public ? 'is-public' : 'is-hidden' }}">{{ $profile->is_public ? 'Published' : 'Hidden' }}</span></div>
     @if($state === 'not_submitted')
@@ -156,6 +155,12 @@
         @endif
     @endif
 </section>
+
+@if($profile->user->closed_at)
+    <section class="doctor-panel doctor-account-panel"><p class="doctor-account-alert"><strong>This account was deleted</strong> on {{ $profile->user->closed_at->format('d M Y') }}. The record is kept for patients’ appointment and prescription history.</p></section>
+@else
+    @include('admin.doctors._account')
+@endif
 
     <section class="doctor-panel doctor-review-availability-panel">
         <div class="doctor-review-panel-heading"><div><span class="eyebrow">Consultation setup</span><h2>Consultation fee & availability</h2></div></div>

@@ -174,8 +174,38 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/reset-password', [NewPasswordController::class, 'store'])->middleware('throttle:5,1')->name('password.store');
 });
 
+/* The activity editor, registered once for administrators and once for approved doctors. */
+$activityEditorRoutes = function (): void {
+    Route::resource('activities', AdminActivityController::class)->except(['show', 'index']);
+    Route::get('/activities/{activity}/preview', [AdminActivityController::class, 'preview'])->name('activities.preview');
+    Route::get('/activities/{activity}/lessons/{lesson}/preview', [AdminActivityController::class, 'previewLesson'])->name('activities.lessons.preview');
+    Route::get('/activities/{activity}/icon', [AdminActivityController::class, 'icon'])->name('activities.icon');
+    Route::get('/activities/{activity}/lessons', [ActivityLessonController::class, 'index'])->name('activities.lessons.index');
+    Route::get('/activities/{activity}/lessons/create', [ActivityLessonController::class, 'create'])->name('activities.lessons.create');
+    Route::post('/activities/{activity}/lessons', [ActivityLessonController::class, 'store'])->name('activities.lessons.store');
+    Route::get('/activities/{activity}/lessons/{lesson}/edit', [ActivityLessonController::class, 'edit'])->name('activities.lessons.edit');
+    Route::put('/activities/{activity}/lessons/{lesson}', [ActivityLessonController::class, 'update'])->name('activities.lessons.update');
+    Route::delete('/activities/{activity}/lessons/{lesson}', [ActivityLessonController::class, 'destroy'])->name('activities.lessons.destroy');
+    Route::post('/activities/{activity}/lessons/reorder', [ActivityLessonController::class, 'reorder'])->name('activities.lessons.reorder');
+    Route::get('/activities/{activity}/lessons/{lesson}/sections', [ActivitySectionController::class, 'lessonIndex'])->name('activities.lessons.sections.index');
+    Route::get('/activities/{activity}/lessons/{lesson}/sections/create', [ActivitySectionController::class, 'lessonCreate'])->name('activities.lessons.sections.create');
+    Route::post('/activities/{activity}/lessons/{lesson}/sections', [ActivitySectionController::class, 'lessonStore'])->name('activities.lessons.sections.store');
+    Route::get('/activities/{activity}/lessons/{lesson}/sections/{section}/edit', [ActivitySectionController::class, 'lessonEdit'])->name('activities.lessons.sections.edit');
+    Route::put('/activities/{activity}/lessons/{lesson}/sections/{section}', [ActivitySectionController::class, 'lessonUpdate'])->name('activities.lessons.sections.update');
+    Route::delete('/activities/{activity}/lessons/{lesson}/sections/{section}', [ActivitySectionController::class, 'lessonDestroy'])->name('activities.lessons.sections.destroy');
+    Route::post('/activities/{activity}/lessons/{lesson}/sections/reorder', [ActivitySectionController::class, 'lessonReorder'])->name('activities.lessons.sections.reorder');
+    Route::post('/activities/{activity}/lessons/{lesson}/sections/{section}/duplicate', [ActivitySectionController::class, 'lessonDuplicate'])->name('activities.lessons.sections.duplicate');
+    Route::get('/activities/{activity}/sections', [ActivitySectionController::class, 'index'])->name('activities.sections.index');
+    Route::get('/activities/{activity}/sections/create', [ActivitySectionController::class, 'create'])->name('activities.sections.create');
+    Route::post('/activities/{activity}/sections', [ActivitySectionController::class, 'store'])->name('activities.sections.store');
+    Route::get('/activities/{activity}/sections/{section}/edit', [ActivitySectionController::class, 'edit'])->name('activities.sections.edit');
+    Route::put('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'update'])->name('activities.sections.update');
+    Route::delete('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'destroy'])->name('activities.sections.destroy');
+    Route::post('/activities/{activity}/sections/reorder', [ActivitySectionController::class, 'reorder'])->name('activities.sections.reorder');
+};
+
 // Doctors can use their portal once their email address is verified; approval is a separate, later step.
-Route::middleware(['auth', 'verified', 'role:pending_doctor,approved_doctor'])->prefix('doctor')->name('doctor.')->group(function (): void {
+Route::middleware(['auth', 'verified', 'role:pending_doctor,approved_doctor'])->prefix('doctor')->name('doctor.')->group(function () use ($activityEditorRoutes): void {
     Route::get('/', DoctorDashboardController::class)->name('dashboard');
     Route::get('/profile', [DoctorProfileController::class, 'edit'])->name('profile.edit');
     Route::get('/profile/preview', [DoctorProfileController::class, 'preview'])->name('profile.preview');
@@ -185,9 +215,16 @@ Route::middleware(['auth', 'verified', 'role:pending_doctor,approved_doctor'])->
     Route::get('/consultations/online', [DoctorAvailabilityController::class, 'online'])->name('consultations.online');
     Route::get('/consultations/physical', [DoctorAvailabilityController::class, 'physical'])->name('consultations.physical');
     Route::put('/consultations/{type}/settings', [DoctorAvailabilityController::class, 'saveConsultationOption'])->whereIn('type', ['online', 'in_person'])->name('consultations.settings');
+    Route::get('/settings', [\App\Http\Controllers\Doctor\SettingsController::class, 'edit'])->name('settings');
+    Route::post('/settings/deletion', [\App\Http\Controllers\Doctor\SettingsController::class, 'requestDeletion'])->middleware('throttle:5,1')->name('settings.deletion');
+    Route::delete('/settings/deletion', [\App\Http\Controllers\Doctor\SettingsController::class, 'withdrawDeletion'])->name('settings.deletion.withdraw');
     Route::put('/consultations/location', [DoctorAvailabilityController::class, 'saveLocation'])->name('consultations.location');
     Route::put('/consultations/recurring-hours/stop', [DoctorAvailabilityController::class, 'stopRecurringHours'])->name('consultations.recurring.stop');
-    Route::middleware('doctor.approved')->group(function (): void {
+    Route::middleware('doctor.approved')->group(function () use ($activityEditorRoutes): void {
+        Route::get('/activities', [\App\Http\Controllers\Doctor\ActivityStudioController::class, 'index'])->name('activities.index');
+        Route::post('/activities/{activity}/submit', [\App\Http\Controllers\Doctor\ActivityStudioController::class, 'submit'])->name('activities.submit');
+        Route::post('/activities/{activity}/withdraw', [\App\Http\Controllers\Doctor\ActivityStudioController::class, 'withdraw'])->name('activities.withdraw');
+        Route::middleware(\App\Http\Middleware\EnsureOwnActivity::class)->group($activityEditorRoutes);
         Route::get('/appointments', [DoctorAppointmentController::class, 'index'])->name('appointments.index');
         Route::get('/appointments/history', [DoctorAppointmentController::class, 'history'])->name('appointments.history');
         Route::get('/appointments/{appointment}', [DoctorAppointmentController::class, 'show'])->name('appointments.show');
@@ -201,6 +238,9 @@ Route::middleware(['auth', 'verified', 'role:pending_doctor,approved_doctor'])->
         Route::post('/appointments/{appointment}/prescription/publish', [AppointmentPrescriptionController::class, 'publish'])->name('appointments.prescription.publish');
         Route::get('/prescriptions/{appointment}', [AppointmentPrescriptionController::class, 'show'])->name('prescriptions.show');
         Route::get('/prescriptions/{appointment}/download', [AppointmentPrescriptionController::class, 'download'])->name('prescriptions.download');
+        Route::get('/recommendations', [\App\Http\Controllers\Doctor\ActivityRecommendationController::class, 'index'])->name('recommendations.index');
+        Route::post('/recommendations', [\App\Http\Controllers\Doctor\ActivityRecommendationController::class, 'store'])->middleware('throttle:30,1')->name('recommendations.store');
+        Route::delete('/recommendations/{recommendation}', [\App\Http\Controllers\Doctor\ActivityRecommendationController::class, 'destroy'])->name('recommendations.destroy');
         Route::get('/revenue', [DoctorAppointmentController::class, 'revenue'])->name('revenue');
         Route::get('/revenue.csv', [DoctorAppointmentController::class, 'revenueCsv'])->name('revenue.csv');
     });
@@ -289,7 +329,7 @@ Route::middleware(['auth', 'verified', 'role:parent'])->group(function (): void 
     Route::put('/dashboard/children/{child}', [ChildController::class, 'update'])->name('dashboard.children.update');
     Route::delete('/dashboard/children/{child}', [ChildController::class, 'destroy'])->name('dashboard.children.destroy');
     Route::get('/dashboard/progress', [ActivityProgressController::class, 'index'])->name('dashboard.progress');
-    Route::post('/dashboard/progress/{activity}/tracking', [ActivityProgressController::class, 'setActivityTracking'])->name('dashboard.progress.tracking');
+    Route::get('/dashboard/recommendations', \App\Http\Controllers\RecommendedActivityController::class)->name('dashboard.recommendations');
     Route::post('/dashboard/progress/{activity}/sections/{section}', [ActivityProgressController::class, 'toggleSection'])->name('dashboard.progress.section');
     Route::post('/dashboard/progress/{activity}/sections/{section}/track', [ActivityProgressController::class, 'trackSection'])->name('dashboard.progress.section.track');
     Route::post('/dashboard/progress/{activity}/video', [ActivityProgressController::class, 'trackActivityVideo'])->name('dashboard.progress.video');
@@ -300,7 +340,7 @@ Route::middleware(['auth', 'verified', 'role:parent'])->group(function (): void 
     Route::post('/dashboard/settings/delete', [SettingsController::class, 'requestDeletion'])->middleware('throttle:5,1')->name('dashboard.settings.delete');
 });
 
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:admin,staff', 'permission:portal'])->group(function (): void {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:admin,staff', 'permission:portal'])->group(function () use ($activityEditorRoutes): void {
     // Every admin portal user (administrators and staff with at least one granted permission).
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::get('/notifications', [AppointmentNotificationController::class, 'index'])->name('notifications.index');
@@ -328,6 +368,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
         Route::get('/doctors', [DoctorManagementController::class, 'index'])->name('doctors.index');
         Route::get('/doctors/{doctorProfile}', [DoctorManagementController::class, 'show'])->name('doctors.show');
         Route::patch('/doctors/{doctorProfile}/visibility', [DoctorProfileVisibilityController::class, 'visibility'])->name('doctors.visibility');
+        Route::middleware('role:admin')->group(function (): void {
+            Route::post('/doctors/{doctorProfile}/deletion', [\App\Http\Controllers\Admin\DoctorAccountController::class, 'decide'])->middleware('throttle:10,1')->name('doctors.deletion');
+            Route::delete('/doctors/{doctorProfile}', [\App\Http\Controllers\Admin\DoctorAccountController::class, 'destroy'])->middleware('throttle:10,1')->name('doctors.destroy');
+        });
         Route::get('/doctor-specialties', [DoctorProfileVisibilityController::class, 'specialties'])->name('doctors.specialties');
         Route::post('/doctor-specialties', [DoctorProfileVisibilityController::class, 'storeSpecialty'])->name('doctors.specialties.store');
         Route::put('/doctor-specialties/{specialty}', [DoctorProfileVisibilityController::class, 'updateSpecialty'])->name('doctors.specialties.update');
@@ -338,38 +382,15 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'role:ad
     });
 
     // Activities (the module itself is unchanged; only its access gate is shared).
-    Route::middleware('permission:activities')->group(function (): void {
-        Route::resource('activities', AdminActivityController::class)->except(['show']);
+    Route::middleware('permission:activities')->group(function () use ($activityEditorRoutes): void {
+        Route::get('/activities', [AdminActivityController::class, 'index'])->name('activities.index');
         Route::get('/activity-categories', [ActivityCategoryController::class, 'index'])->name('activity-categories.index');
         Route::post('/activity-categories', [ActivityCategoryController::class, 'store'])->name('activity-categories.store');
         Route::put('/activity-categories/{activityCategory}', [ActivityCategoryController::class, 'update'])->name('activity-categories.update');
         Route::delete('/activity-categories/{activityCategory}', [ActivityCategoryController::class, 'destroy'])->name('activity-categories.destroy');
-        Route::get('/activities/{activity}/preview', [AdminActivityController::class, 'preview'])->name('activities.preview');
-        Route::get('/activities/{activity}/lessons/{lesson}/preview', [AdminActivityController::class, 'previewLesson'])->name('activities.lessons.preview');
         Route::post('/activities/{activity}/publication', [AdminActivityController::class, 'publication'])->name('activities.publication');
-        Route::get('/activities/{activity}/icon', [AdminActivityController::class, 'icon'])->name('activities.icon');
-        Route::get('/activities/{activity}/lessons', [ActivityLessonController::class, 'index'])->name('activities.lessons.index');
-        Route::get('/activities/{activity}/lessons/create', [ActivityLessonController::class, 'create'])->name('activities.lessons.create');
-        Route::post('/activities/{activity}/lessons', [ActivityLessonController::class, 'store'])->name('activities.lessons.store');
-        Route::get('/activities/{activity}/lessons/{lesson}/edit', [ActivityLessonController::class, 'edit'])->name('activities.lessons.edit');
-        Route::put('/activities/{activity}/lessons/{lesson}', [ActivityLessonController::class, 'update'])->name('activities.lessons.update');
-        Route::delete('/activities/{activity}/lessons/{lesson}', [ActivityLessonController::class, 'destroy'])->name('activities.lessons.destroy');
-        Route::post('/activities/{activity}/lessons/reorder', [ActivityLessonController::class, 'reorder'])->name('activities.lessons.reorder');
-        Route::get('/activities/{activity}/lessons/{lesson}/sections', [ActivitySectionController::class, 'lessonIndex'])->name('activities.lessons.sections.index');
-        Route::get('/activities/{activity}/lessons/{lesson}/sections/create', [ActivitySectionController::class, 'lessonCreate'])->name('activities.lessons.sections.create');
-        Route::post('/activities/{activity}/lessons/{lesson}/sections', [ActivitySectionController::class, 'lessonStore'])->name('activities.lessons.sections.store');
-        Route::get('/activities/{activity}/lessons/{lesson}/sections/{section}/edit', [ActivitySectionController::class, 'lessonEdit'])->name('activities.lessons.sections.edit');
-        Route::put('/activities/{activity}/lessons/{lesson}/sections/{section}', [ActivitySectionController::class, 'lessonUpdate'])->name('activities.lessons.sections.update');
-        Route::delete('/activities/{activity}/lessons/{lesson}/sections/{section}', [ActivitySectionController::class, 'lessonDestroy'])->name('activities.lessons.sections.destroy');
-        Route::post('/activities/{activity}/lessons/{lesson}/sections/reorder', [ActivitySectionController::class, 'lessonReorder'])->name('activities.lessons.sections.reorder');
-        Route::post('/activities/{activity}/lessons/{lesson}/sections/{section}/duplicate', [ActivitySectionController::class, 'lessonDuplicate'])->name('activities.lessons.sections.duplicate');
-        Route::get('/activities/{activity}/sections', [ActivitySectionController::class, 'index'])->name('activities.sections.index');
-        Route::get('/activities/{activity}/sections/create', [ActivitySectionController::class, 'create'])->name('activities.sections.create');
-        Route::post('/activities/{activity}/sections', [ActivitySectionController::class, 'store'])->name('activities.sections.store');
-        Route::get('/activities/{activity}/sections/{section}/edit', [ActivitySectionController::class, 'edit'])->name('activities.sections.edit');
-        Route::put('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'update'])->name('activities.sections.update');
-        Route::delete('/activities/{activity}/sections/{section}', [ActivitySectionController::class, 'destroy'])->name('activities.sections.destroy');
-        Route::post('/activities/{activity}/sections/reorder', [ActivitySectionController::class, 'reorder'])->name('activities.sections.reorder');
+        Route::post('/activities/{activity}/review', [AdminActivityController::class, 'review'])->name('activities.review');
+        $activityEditorRoutes();
     });
 
     // Contact messages.

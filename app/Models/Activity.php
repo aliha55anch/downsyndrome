@@ -15,6 +15,17 @@ class Activity extends Model
 
     public const STATUSES = [self::STATUS_DRAFT, self::STATUS_PUBLISHED];
 
+    /** Review states of a doctor-written activity; administrators' activities have none. */
+    public const REVIEW_DRAFT = 'draft';
+
+    public const REVIEW_SUBMITTED = 'submitted';
+
+    public const REVIEW_APPROVED = 'approved';
+
+    public const REVIEW_CHANGES = 'changes_requested';
+
+    public const REVIEW_REJECTED = 'rejected';
+
     public const AGE_GROUPS = [
         '0 to 6 months',
         '6 to 12 months',
@@ -67,6 +78,8 @@ class Activity extends Model
         return [
             'content_blocks' => 'array',
             'published_at' => 'datetime',
+            'submitted_at' => 'datetime',
+            'reviewed_at' => 'datetime',
         ];
     }
 
@@ -79,6 +92,33 @@ class Activity extends Model
     public function isPublished(): bool
     {
         return $this->status === self::STATUS_PUBLISHED && $this->published_at !== null;
+    }
+
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'author_id');
+    }
+
+    /** Unpublished content is visible to activity administrators and the doctor who wrote it. */
+    public function previewableBy(?User $user): bool
+    {
+        return $user !== null && ($user->hasPermission('activities') || $this->author_id === $user->id);
+    }
+
+    public function editableByAuthor(): bool
+    {
+        return ! $this->isPublished() && in_array($this->review_status, [self::REVIEW_DRAFT, self::REVIEW_CHANGES, self::REVIEW_REJECTED], true);
+    }
+
+    public function reviewLabel(): string
+    {
+        return match ($this->review_status) {
+            self::REVIEW_SUBMITTED => 'Waiting for review',
+            self::REVIEW_APPROVED => $this->isPublished() ? 'Approved and published' : 'Approved, not currently published',
+            self::REVIEW_CHANGES => 'Changes requested',
+            self::REVIEW_REJECTED => 'Rejected',
+            default => 'Draft',
+        };
     }
 
     public function sections(): HasMany

@@ -2715,3 +2715,18 @@ a.contact-detail:hover {
 .appt-sample__badge { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; background: #e3f6ec; color: #1d6b49; font-size: .7rem; font-weight: 700; }
 .appt-sample__badge--amber { background: #fdf1dc; color: #8a5a00; }
 @media (max-width: 820px) { .appt-guest { grid-template-columns: minmax(0, 1fr); } .appt-sample__badge { display: none; } }
+
+/* Your appointments (signed-in parents) */
+.appt-mine { max-width: 960px; padding-top: 28px; padding-bottom: 48px; }
+.appt-mine__group { margin-bottom: 32px; }
+.appt-mine__group > h2, .appt-mine__history h2 { margin: 0 0 4px; font-size: 1.3rem; }
+.appt-mine .appointment-history-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; margin-top: 12px; padding: 18px 20px; border: 1px solid var(--line-solid); border-radius: 14px; background: #fff; }
+.appt-mine .appointment-history-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.appt-mine .appointment-history-empty { margin-top: 12px; }
+.appt-mine__history { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px; border: 1px solid var(--line-solid); border-radius: 14px; background: var(--surface-2); }
+.appt-mine__history p { margin: 0; }
+@media (max-width: 640px) {
+    .appt-mine .appointment-history-card { grid-template-columns: minmax(0, 1fr); }
+    .appt-mine .appointment-history-card__actions { justify-content: flex-start; }
+    .appt-mine__history { flex-direction: column; align-items: stretch; }
+}

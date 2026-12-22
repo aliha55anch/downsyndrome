@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Models\Activity;
 use App\Models\ActivityEnrollment;
 use App\Models\ActivitySectionProgress;
-use App\Models\ActivityTrackingPreference;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -112,10 +111,6 @@ class ModuleTenDashboardAndNotificationTest extends TestCase
         ActivityEnrollment::create([
             'user_id' => $patient->id, 'child_id' => $child->id, 'activity_id' => $activity->id, 'status' => 'in_progress',
         ]);
-        ActivityTrackingPreference::create([
-            'user_id' => $patient->id, 'child_id' => $child->id, 'activity_id' => $activity->id, 'is_tracking' => true,
-        ]);
-
         $this->actingAs($patient)->postJson(route('dashboard.progress.section.track', [$activity, $section]), [
             'child_id' => $child->id, 'method' => 'video_progress', 'watched_percent' => 50,
         ])->assertOk()->assertJson(['ok' => true, 'status' => 'in_progress', 'watched_percent' => 50, 'threshold' => 75]);

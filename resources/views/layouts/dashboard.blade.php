@@ -32,7 +32,8 @@
             <summary><span>Workspace menu</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
             <nav class="dashboard-nav" aria-label="Learning space navigation">
                 <a href="{{ route('dashboard.progress') }}" @if(request()->routeIs('dashboard.progress')) aria-current="page" @endif>Activity Progress</a>
-                <a href="{{ route('appointments.index') }}" @if(request()->routeIs('appointments.index', 'appointments.history', 'appointments.doctors-consulted', 'appointments.show', 'payments.history', 'consultations.mine', 'prescriptions.show')) aria-current="page" @endif>Consultation History</a>
+                <a href="{{ route('dashboard.recommendations') }}" @if(request()->routeIs('dashboard.recommendations')) aria-current="page" @endif>Recommended activities</a>
+                <a href="{{ route('appointments.history') }}" @if(request()->routeIs('appointments.index', 'appointments.history', 'appointments.doctors-consulted', 'appointments.show', 'payments.history', 'consultations.mine', 'prescriptions.show')) aria-current="page" @endif>Consultation History</a>
                 <a href="{{ route('dashboard.profile') }}" @if(request()->routeIs('dashboard.profile')) aria-current="page" @endif>Profile</a>
                 <a href="{{ route('dashboard.settings') }}" @if(request()->routeIs('dashboard.settings')) aria-current="page" @endif>Settings</a>
             </nav>

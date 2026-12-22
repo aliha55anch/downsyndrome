@@ -1,7 +1,7 @@
 <section class="admin-panel lesson-section-builder">
-    <div class="panel-heading"><div><span class="eyebrow">Lesson content</span><h2>{{ $lesson->sections->count() }} {{ \Illuminate\Support\Str::plural('section', $lesson->sections->count()) }}</h2><p>Arrange the content families will work through in this lesson.</p></div><a class="btn btn-blue btn-small" href="{{ route('admin.activities.lessons.sections.create', [$activity, $lesson, 'position' => 1]) }}">+ Add section</a></div>
+    <div class="panel-heading"><div><span class="eyebrow">Lesson content</span><h2>{{ $lesson->sections->count() }} {{ \Illuminate\Support\Str::plural('section', $lesson->sections->count()) }}</h2><p>Arrange the content families will work through in this lesson.</p></div><a class="btn btn-blue btn-small" href="{{ \App\Support\Studio::route('activities.lessons.sections.create', [$activity, $lesson, 'position' => 1]) }}">+ Add section</a></div>
     <p class="hint">Add content at the beginning, between sections, or after the last section. Drag sections to change their order.</p>
-    <div data-sortable-sections data-reorder-url="{{ route('admin.activities.lessons.sections.reorder', [$activity, $lesson]) }}" data-csrf="{{ csrf_token() }}">
+    <div data-sortable-sections data-reorder-url="{{ \App\Support\Studio::route('activities.lessons.sections.reorder', [$activity, $lesson]) }}" data-csrf="{{ csrf_token() }}">
         @forelse ($lesson->sections as $section)
             <article class="lesson-section-row sortable-section" draggable="true" data-sort-id="{{ $section->id }}">
                 <div class="section-summary"><span class="eyebrow">Section {{ $section->position }} · {{ ucfirst($section->content_type === 'text' || $section->content_type === 'paragraph' ? 'Text / Paragraph' : str_replace('_', ' ', $section->content_type)) }}</span>@if($section->title)<h3>{{ $section->title }}</h3>@endif
@@ -25,14 +25,14 @@
                         @endif
                     </div>
                 </div>
-                <div class="section-actions"><a class="btn btn-outline btn-small" href="{{ route('admin.activities.lessons.sections.edit', [$activity, $lesson, $section]) }}">Edit</a><form method="POST" action="{{ route('admin.activities.lessons.sections.destroy', [$activity, $lesson, $section]) }}" onsubmit="return confirm('Delete this section and its uploaded file?')">@csrf @method('DELETE')<button class="btn btn-red btn-small" type="submit">Delete</button></form></div>
+                <div class="section-actions"><a class="btn btn-outline btn-small" href="{{ \App\Support\Studio::route('activities.lessons.sections.edit', [$activity, $lesson, $section]) }}">Edit</a><form method="POST" action="{{ \App\Support\Studio::route('activities.lessons.sections.destroy', [$activity, $lesson, $section]) }}" onsubmit="return confirm('Delete this section and its uploaded file?')">@csrf @method('DELETE')<button class="btn btn-red btn-small" type="submit">Delete</button></form></div>
             </article>
-            @if (! $loop->last)<p class="insert-between"><a class="btn btn-outline btn-small" href="{{ route('admin.activities.lessons.sections.create', [$activity, $lesson, 'position' => $section->position + 1]) }}">+ Add Section Here</a></p>@endif
+            @if (! $loop->last)<p class="insert-between"><a class="btn btn-outline btn-small" href="{{ \App\Support\Studio::route('activities.lessons.sections.create', [$activity, $lesson, 'position' => $section->position + 1]) }}">+ Add Section Here</a></p>@endif
         @empty
-            <div class="empty-state"><h3>No sections in this lesson yet.</h3><p>Start with the first heading, text, image, video, YouTube video, or presentation.</p><a class="btn btn-blue" href="{{ route('admin.activities.lessons.sections.create', [$activity, $lesson, 'position' => 1]) }}">+ Add first section</a></div>
+            <div class="empty-state"><h3>No sections in this lesson yet.</h3><p>Start with the first heading, text, image, video, YouTube video, or presentation.</p><a class="btn btn-blue" href="{{ \App\Support\Studio::route('activities.lessons.sections.create', [$activity, $lesson, 'position' => 1]) }}">+ Add first section</a></div>
         @endforelse
     </div>
-    @if ($lesson->sections->isNotEmpty())<p class="insert-after"><a class="btn btn-blue btn-small" href="{{ route('admin.activities.lessons.sections.create', [$activity, $lesson, 'position' => $lesson->sections->count() + 1]) }}">+ Add Section Here</a></p>@endif
+    @if ($lesson->sections->isNotEmpty())<p class="insert-after"><a class="btn btn-blue btn-small" href="{{ \App\Support\Studio::route('activities.lessons.sections.create', [$activity, $lesson, 'position' => $lesson->sections->count() + 1]) }}">+ Add Section Here</a></p>@endif
 </section>
 <script>
 (function () {

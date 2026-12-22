@@ -7,7 +7,7 @@
 </section>
 
 @if ($needsProfile)
-    <section class="welcome-card"><div><span class="eyebrow">Family setup</span><h2>Add a child profile to personalize progress</h2><p>You can browse and enroll in activities now, then connect progress to a child later.</p></div><div class="btn-row"><a class="btn btn-blue" href="{{ route('dashboard.profile') }}">Complete profile</a><a class="btn btn-outline" href="{{ route('dashboard.progress') }}">Add later</a></div></section>
+    <section class="welcome-card"><div><span class="eyebrow">Family setup</span><h2>Add a child profile to start activities</h2><p>You can browse activities now. Add your child’s profile to enroll and save their progress.</p></div><div class="btn-row"><a class="btn btn-blue" href="{{ route('dashboard.profile') }}">Complete profile</a><a class="btn btn-outline" href="{{ route('dashboard.progress') }}">Add later</a></div></section>
 @endif
 
 <section class="dashboard-panel"><div class="panel-heading"><div><span class="eyebrow">Your care</span><h2>Upcoming appointments</h2></div><a class="btn btn-outline btn-small" href="{{ route('appointments.index') }}">View appointment details</a></div>
@@ -24,6 +24,10 @@
         <div class="dashboard-empty-action"><p>No upcoming appointments.</p><a class="btn btn-blue btn-small" href="{{ route('doctors.index') }}">Browse professional consultancy</a></div>
     @endforelse
 </section>
+
+@if ($recommendationCount)
+    <section class="welcome-card"><div><span class="eyebrow">From your doctors</span><h2>{{ $recommendationCount }} recommended {{ \Illuminate\Support\Str::plural('activity', $recommendationCount) }}</h2><p>Chosen for your family after a consultation.</p></div><div class="btn-row"><a class="btn btn-blue" href="{{ route('dashboard.recommendations') }}">View recommendations</a></div></section>
+@endif
 
 <section class="dashboard-cards enrollment-stats" aria-label="Activity enrollment summary">
     <article class="dashboard-card sky"><small>Total enrolled activities</small><h2>{{ $enrolledCount }}</h2><a class="btn btn-outline btn-small" href="{{ route('dashboard.progress') }}">Activity progress</a></article>

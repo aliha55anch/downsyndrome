@@ -26,10 +26,16 @@ class ParentAppointmentController extends Controller
         }
         abort_unless($request->user()->hasRole(\App\Models\User::ROLE_PARENT), 403);
         app(\App\Services\AppointmentBookingService::class)->expireOverdue(patientId: $request->user()->id);
-        $base = Appointment::with(['doctorProfile.user', 'doctorSlot', 'payments', 'cancellationRequest'])->where('patient_user_id', $request->user()->id);
+        $base = Appointment::with(['doctorProfile.user', 'doctorSlot', 'payments', 'cancellationRequest', 'prescription'])->where('patient_user_id', $request->user()->id);
         $appointments = (clone $base)->whereIn('status', [Appointment::CONFIRMED, Appointment::RESCHEDULED])->where('starts_at', '>=', now('UTC'))->orderBy('starts_at')->paginate(10, ['*'], 'upcoming_page');
         $attention = (clone $base)->whereIn('status', [Appointment::PENDING_PAYMENT, Appointment::PENDING_CONFIRMATION, Appointment::PENDING_CANCELLATION])->orderBy('starts_at')->paginate(10, ['*'], 'attention_page');
-        return view('appointments.index', compact('appointments', 'attention'));
+        // Anything already held or closed; the full filterable record is on the history page.
+        $previous = (clone $base)->whereNotIn('status', [Appointment::PENDING_PAYMENT, Appointment::PENDING_CONFIRMATION, Appointment::PENDING_CANCELLATION])
+            ->where(function ($past): void {
+                $past->where('starts_at', '<', now('UTC'))->orWhereIn('status', [Appointment::CANCELLED, Appointment::EXPIRED]);
+            })->orderByDesc('starts_at')->limit(5)->get();
+
+        return view('appointments.index', compact('appointments', 'attention', 'previous'));
     }
 
     public function history(Request $request): View
@@ -43,11 +49,7 @@ class ParentAppointmentController extends Controller
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
         ]);
         $query = Appointment::with(['doctorProfile.user', 'payments', 'prescription'])
-            ->where('patient_user_id', $request->user()->id)
-            ->whereNotIn('status', [Appointment::PENDING_PAYMENT, Appointment::PENDING_CONFIRMATION, Appointment::PENDING_CANCELLATION])
-            ->where(function ($past): void {
-                $past->where('starts_at', '<', now('UTC'))->orWhereIn('status', [Appointment::CANCELLED, Appointment::EXPIRED]);
-            });
+            ->where('patient_user_id', $request->user()->id);
         if (! empty($filters['status'])) $query->where('status', $filters['status']);
         if (! empty($filters['consultation_type'])) $query->where('consultation_type', $filters['consultation_type']);
         if (! empty($filters['doctor_id'])) $query->where('doctor_profile_id', (int) $filters['doctor_id']);

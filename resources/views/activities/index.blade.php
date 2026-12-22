@@ -89,7 +89,7 @@
 
                     @if ($children->isNotEmpty())
                         <div class="al-field">
-                            <label for="child_id">Recommendations for</label>
+                            <label for="child_id">Activities for</label>
                             <div class="al-input-wrap">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
                                 <select id="child_id" name="child_id" data-auto-submit>
@@ -159,7 +159,7 @@
         @if ($tab === 'all' && $selectedChild)
             <div class="al-notice al-notice--warm">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 15 9l6 .8-4.5 4.3 1.1 6.1L12 17.3 6.4 20.2l1.1-6.1L3 9.8 9 9l3-6Z"/></svg>
-                <p><strong>Recommendations for {{ $selectedChild->name }}:</strong> age-matched activities appear first in the list.</p>
+                <p><strong>Matched to {{ $selectedChild->name }}’s age:</strong> those activities appear first in the list.</p>
             </div>
         @endif
 
@@ -199,7 +199,7 @@
                             @if ($isRecommended)
                                 <span class="al-badge al-badge--recommended">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                                    Recommended
+                                    Age match
                                 </span>
                             @endif
                             @if ($isComplete)
