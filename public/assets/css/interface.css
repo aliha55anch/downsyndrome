@@ -1809,3 +1809,50 @@ details > summary.btn::-webkit-details-marker { display: none; }
   .application-steps { grid-template-columns: minmax(0, 1fr); }
   .document-actions .btn, .application-next .btn, .guide-dialog__actions .btn { width: 100%; justify-content: center; }
 }
+
+/* Doctor appointment details: one card per task. */
+.appt-detail { display: grid; gap: 16px; max-width: 900px; min-width: 0; }
+.appt-detail .doctor-panel { margin: 0; min-width: 0; }
+.appt-detail h2 { margin: 0 0 4px; font-size: clamp(1.2rem, 3vw, 1.6rem); line-height: 1.3; }
+.appt-detail h3 { margin: 0 0 6px; }
+.appt-detail__head p { margin: 0; }
+.appt-detail__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.appt-detail__chips li { padding: 5px 12px; border-radius: 999px; background: #e6f3f2; color: #155e66; font-size: .85rem; font-weight: 700; }
+.appt-detail .visit-card { margin: 16px 0 0; }
+.appt-detail .visit-card .btn { min-height: 48px; justify-content: center; text-align: center; }
+.appt-detail__help { margin: 0 0 14px; color: var(--text-2, #435e68); }
+.appt-detail form { display: grid; gap: 8px; margin: 0; }
+.appt-detail :is(input, select, textarea) { width: 100%; min-width: 0; margin: 0; box-sizing: border-box; }
+.appt-detail :is(input, select) { min-height: 48px; }
+.appt-detail__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.appt-detail__actions .btn { margin: 0; min-height: 46px; justify-content: center; text-align: center; }
+.appt-detail__alert { border-color: #f0dfb8; background: #fffaf0; }
+.appt-detail__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 640px) {
+    .appt-detail { gap: 12px; }
+    .appt-detail__actions { flex-direction: column; }
+    .appt-detail__actions .btn { width: 100%; }
+}
+
+/* Add-slot form: heading first, two even fields, note and button apart. */
+.doctor-page .slot-add-form { display: flex; flex-direction: column; }
+.doctor-page .slot-add-form h3 { order: -1; margin-bottom: 6px; }
+.doctor-page .slot-add-form .required-note { flex: 0 0 auto; margin-bottom: 14px; }
+.doctor-page .slot-add-form__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.doctor-page .slot-add-form :is(input[type=date], input[type=time], input[type=url], input[type=text]) { min-width: 0; min-height: 48px; }
+.doctor-page .slot-add-form__actions { flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ui-line); }
+.doctor-page .slot-add-form__actions .hint { flex: 1 1 260px; margin: 0; }
+.doctor-page .slot-add-form__actions .btn { flex: 0 0 auto; min-height: 46px; margin: 0 0 0 auto; }
+@media (max-width: 640px) {
+    .doctor-page .slot-add-form__actions { flex-direction: column; align-items: stretch; }
+    .doctor-page .slot-add-form__actions .hint { flex: 0 0 auto; }
+    .doctor-page .slot-add-form__actions .btn { width: 100%; justify-content: center; margin: 0; }
+}
+@media (max-width: 480px) {
+    .doctor-page .slot-add-form__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Contact message reply: Gmail button with a mail-app fallback. */
+span.admin-message-reply { display: grid; justify-items: center; gap: 6px; }
+span.admin-message-reply .btn { width: 100%; justify-content: center; margin: 0; }
+.admin-message-reply__app { font-size: .8125rem; color: var(--text-2); }

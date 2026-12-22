@@ -12,7 +12,10 @@
     <div class="admin-message-sender-card">
         <span class="admin-message-avatar" aria-hidden="true">{{ strtoupper(substr($message->name, 0, 1)) }}</span>
         <div><span class="eyebrow">From</span><strong>{{ $message->name }}</strong><a href="mailto:{{ $message->email }}">{{ $message->email }}</a></div>
-        <a class="btn btn-outline admin-message-reply" href="mailto:{{ $message->email }}?subject={{ rawurlencode('Re: '.$message->subject) }}">Reply by email</a>
+        <span class="admin-message-reply">
+            <a class="btn btn-outline" href="https://mail.google.com/mail/?{{ http_build_query(['view' => 'cm', 'fs' => 1, 'to' => $message->email, 'su' => 'Re: '.$message->subject]) }}" target="_blank" rel="noopener noreferrer">Reply by email</a>
+            <a class="admin-message-reply__app" href="mailto:{{ $message->email }}?subject={{ rawurlencode('Re: '.$message->subject) }}">Use my mail app instead</a>
+        </span>
     </div>
 
     <div class="admin-message-content">

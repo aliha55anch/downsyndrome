@@ -5,7 +5,7 @@
     <meta name="draft-owner" content="{{ auth()->id() }}">
     <title>@yield('title', 'Doctor dashboard') | Little Steps</title>
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/interface.css') }}?v={{ filemtime(public_path('assets/css/interface.css')) }}">
     @stack('styles')
     <link rel="stylesheet" href="{{ asset('assets/css/mobile.css') }}">
 </head>
