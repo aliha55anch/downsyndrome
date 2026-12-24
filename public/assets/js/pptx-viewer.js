@@ -1,129 +1,63 @@
+// Runs inside assets/pptx-frame.html, never on a site page: slides are absolutely
+// positioned HTML, so any site-wide rule (img, svg, p, table, line-height...) that
+// reaches them moves or resizes elements. The page controls live in pptx-player.js.
 import { createPptxViewer } from 'pptx-vanilla-viewer';
 import 'pptx-vanilla-viewer/styles.css';
 
-function mountViewer(shell) {
-  const stage = shell.querySelector('[data-pptx-stage]');
-  const status = shell.querySelector('[data-pptx-status]');
-  const counter = shell.querySelector('[data-pptx-counter]');
-  const previous = shell.querySelector('[data-pptx-previous]');
-  const next = shell.querySelector('[data-pptx-next]');
-  const play = shell.querySelector('[data-pptx-play]');
-  const fullscreen = shell.querySelector('[data-pptx-fullscreen]');
-  const autoplayDelay = Number(shell.dataset.autoplayDelay || 5000);
-  let viewer;
-  let timer;
-
-  const updateCounter = (index) => {
-    const total = viewer?.getSlideCount?.() ?? 0;
-    counter.textContent = total ? `Slide ${index + 1} of ${total}` : 'Loading slides';
-    previous.disabled = total < 2;
-    next.disabled = total < 2;
-  };
-
-  const stop = () => {
-    if (timer) window.clearInterval(timer);
-    timer = undefined;
-    play.textContent = 'Play slideshow';
-    play.setAttribute('aria-pressed', 'false');
-  };
-
-  const start = () => {
-    if (!viewer || (viewer.getSlideCount?.() ?? 0) < 2 || timer) return;
-    timer = window.setInterval(() => {
-      const index = viewer.getCurrentSlide?.() ?? 0;
-      if (index >= viewer.getSlideCount() - 1) {
-        stop();
-        return;
-      }
-      viewer.next();
-    }, autoplayDelay);
-    play.textContent = 'Pause slideshow';
-    play.setAttribute('aria-pressed', 'true');
-  };
-
-  const options = {
+window.createPptxFrame = (callbacks) => {
+  const viewer = createPptxViewer(document.getElementById('viewer'), {
     editable: false,
     showToolbar: false,
     showThumbnails: false,
-    showCompatibilityToasts: true,
+    showCompatibilityToasts: false,
     autosave: false,
     locale: 'en',
+    // The slide runs edge to edge and grows to whatever size the frame is.
+    fitPadding: 0,
+    maxFitScale: null,
+    // The site has never allowed requests to Google from this viewer.
+    googleFonts: false,
     onLoad: ({ slideCount }) => {
-      status.textContent = `Presentation ready · ${slideCount} slides`;
-      status.dataset.state = 'ready';
-      updateCounter(viewer?.getCurrentSlide?.() ?? 0);
+      callbacks.onLoad(slideCount);
+      watchSize();
     },
-    onSlideChange: (index) => updateCounter(index),
-    onError: (message) => {
-      status.textContent = message || 'This presentation could not be displayed. Download the original file to open it in PowerPoint.';
-      status.dataset.state = 'error';
-      stop();
-    },
+    onSlideChange: (index) => callbacks.onSlideChange(index),
+    onError: (message) => callbacks.onError(message),
+  });
+
+  // Tells the page how tall the frame must be: the slide's shape, plus whatever
+  // the viewer shows around it (the speaker notes bar).
+  const report = () => {
+    const viewport = document.querySelector('.pptxv-viewport');
+    const stage = document.querySelector('.pptxv-stage');
+    if (!viewport || !stage || !stage.offsetWidth || !viewport.clientHeight) return;
+    callbacks.onSize(stage.offsetHeight / stage.offsetWidth, window.innerHeight - viewport.clientHeight);
   };
 
-  try {
-    viewer = createPptxViewer(stage, options);
-  } catch (_) {
-    status.textContent = 'The presentation viewer could not start in this browser.';
-    status.dataset.state = 'error';
-    return { loadFile: () => Promise.resolve(false) };
-  }
-
-  const loadFile = async (fileOrUrl) => {
-    stop();
-    status.textContent = 'Loading presentation…';
-    status.dataset.state = 'loading';
-    try {
-      if (fileOrUrl instanceof File) await viewer.loadFile(fileOrUrl);
-      else await viewer.loadUrl(fileOrUrl);
-      updateCounter(viewer.getCurrentSlide?.() ?? 0);
-      return true;
-    } catch (_) {
-      status.textContent = 'This presentation could not be displayed. Check that it is a valid PPTX file and try again.';
-      status.dataset.state = 'error';
-      return false;
-    }
+  let observer;
+  const watchSize = () => {
+    observer?.disconnect();
+    observer = new ResizeObserver(report);
+    const viewport = document.querySelector('.pptxv-viewport');
+    if (viewport) observer.observe(viewport);
+    report();
   };
 
-  previous.addEventListener('click', () => { stop(); viewer.prev(); });
-  next.addEventListener('click', () => { stop(); viewer.next(); });
-  play.addEventListener('click', () => timer ? stop() : start());
-  fullscreen.addEventListener('click', async () => {
-    try {
-      if (document.fullscreenElement === shell) await document.exitFullscreen();
-      else await shell.requestFullscreen();
-    } catch (_) {
-      status.textContent = 'Full-screen mode is not available in this browser.';
-    }
-  });
-  document.addEventListener('fullscreenchange', () => {
-    fullscreen.textContent = document.fullscreenElement === shell ? 'Exit full screen' : 'Full screen';
-  });
-  shell.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowLeft') { stop(); viewer.prev(); }
-    if (event.key === 'ArrowRight') { stop(); viewer.next(); }
-    if (event.key === 'Escape') stop();
-  });
+  window.addEventListener('keydown', () => callbacks.onKeydown());
 
-  return { viewer, loadFile };
-}
-
-document.querySelectorAll('[data-pptx-shell]').forEach((shell) => {
-  const mounted = mountViewer(shell);
-  const source = shell.dataset.pptxSource;
-  if (source) mounted.loadFile(source);
-});
-
-const adminForm = document.querySelector('[data-section-builder]');
-if (adminForm) {
-  const shell = adminForm.querySelector('[data-admin-pptx-preview]');
-  if (shell) {
-    const mounted = mountViewer(shell);
-    const source = adminForm.dataset.mediaUrl;
-    if (source) mounted.loadFile(source);
-    window.loadPptxPreview = (file) => {
-      shell.hidden = false;
-      mounted.loadFile(file);
-    };
-  }
-}
+  return {
+    // The source comes from the parent window, so `instanceof File` would be
+    // false here and the file's bytes have to be copied into this window.
+    load: async (source) => {
+      if (typeof source === 'string') return viewer.loadUrl(source);
+      const foreign = new Uint8Array(await source.arrayBuffer());
+      const bytes = new Uint8Array(foreign.length);
+      bytes.set(foreign);
+      return viewer.loadFile(bytes);
+    },
+    next: () => viewer.next(),
+    prev: () => viewer.prev(),
+    getCurrentSlide: () => viewer.getCurrentSlide?.() ?? 0,
+    getSlideCount: () => viewer.getSlideCount?.() ?? 0,
+  };
+};

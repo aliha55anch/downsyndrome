@@ -24,7 +24,7 @@
     $hasPptx = $section && $section->content_type === 'powerpoint' && ! empty($section->content['media_path']);
 @endphp
 @if ($hasPptx)
-    <link rel="stylesheet" href="{{ asset('assets/js/pptx-viewer.bundle.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/pptx-player.css') }}">
 @endif
 
 <div class="container ap-wrap ap-wrap--lesson">
@@ -102,7 +102,7 @@
 </div>
 
 @if ($hasPptx)
-    <script type="module" src="{{ asset('assets/js/pptx-viewer.bundle.js') }}"></script>
+    <script src="{{ asset('assets/js/pptx-player.js') }}"></script>
 @endif
 @push('scripts')
     @include('activities._scripts')

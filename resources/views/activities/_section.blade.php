@@ -56,7 +56,7 @@
         @elseif (in_array($section->content_type, ['youtube', 'video'], true) && $safeYoutubeUrl)
             <div class="video-frame"><iframe data-youtube-completion src="{{ $content['url'] }}{{ str_contains($content['url'], '?') ? '&' : '?' }}enablejsapi=1&amp;origin={{ urlencode(request()->getSchemeAndHttpHost()) }}" title="{{ $section->title ?: 'YouTube video' }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>
         @elseif ($section->content_type === 'powerpoint' && ($content['media_path'] ?? null))
-            <div class="lesson-pptx-viewer" data-pptx-shell data-autoplay-delay="5000" data-pptx-source="{{ route('activities.section-media', [$activity, $section]) }}">
+            <div class="lesson-pptx-viewer" data-pptx-shell data-autoplay-delay="5000" data-pptx-frame="{{ asset('assets/pptx-frame.html') }}" data-pptx-source="{{ route('activities.section-media', [$activity, $section]) }}">
                 <div class="pptx-stage" data-pptx-stage></div>
                 <div class="pptx-controls">
                     <button class="btn btn-outline btn-small" type="button" data-pptx-previous disabled>Previous</button>

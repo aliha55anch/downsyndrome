@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <!-- Static files skip the SecurityHeaders middleware, so the policy is set here.
+         It also lets the viewer use the blob: fonts and media packed inside a presentation. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'">
+    <title>Presentation</title>
+    <!-- Bump ?v= after rebuilding so browsers do not keep an old copy. -->
+    <link rel="stylesheet" href="js/pptx-viewer.bundle.css?v=2">
+    <style>
+        html, body, #viewer { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+        /* Any space around the slide takes the page's colour instead of the viewer's dark one. */
+        #viewer .pptxv, #viewer .pptxv-body, #viewer .pptxv-viewport { background: transparent; }
+    </style>
+    <script type="module" src="js/pptx-viewer.bundle.js?v=2"></script>
+</head>
+<body>
+    <div id="viewer"></div>
+</body>
+</html>

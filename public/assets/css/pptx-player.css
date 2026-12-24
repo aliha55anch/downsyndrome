@@ -1,0 +1,16 @@
+/* The box around the PowerPoint viewer. Slide styling lives inside the frame. */
+.lesson-pptx-viewer, .pptx-admin-preview { min-width: 0; max-width: 100%; }
+/* A shadow rather than a border, so the box stays exactly the slide's shape. */
+.pptx-stage { width: 100%; aspect-ratio: 16 / 9; max-height: 80vh; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 37, 64, .15); }
+/* Once the slide's real shape is known, pptx-player.js sets the height. */
+.pptx-stage[style*="height"] { aspect-ratio: auto; }
+.pptx-stage iframe { display: block; width: 100%; height: 100%; max-width: none; border: 0; }
+.pptx-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.pptx-controls .hint { margin: 0; }
+.pptx-status { margin: 8px 0 0; font-size: .9rem; }
+.pptx-status[data-state="error"] { color: #a12622; }
+
+[data-pptx-shell]:fullscreen { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #111827; }
+[data-pptx-shell]:fullscreen .pptx-stage { flex: 1 1 auto; min-height: 0; height: auto !important; max-height: none; aspect-ratio: auto; border-radius: 0; background: transparent; box-shadow: none; }
+[data-pptx-shell]:fullscreen .pptx-controls { justify-content: center; margin: 0; }
+[data-pptx-shell]:fullscreen .hint, [data-pptx-shell]:fullscreen .pptx-status { color: #e5e7eb; text-align: center; }

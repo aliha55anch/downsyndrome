@@ -13,7 +13,7 @@
     $openDetails = ! $hasContent || $activity->video_path || $activity->youtube_url;
 @endphp
 @if ($looseSection && $looseSection->content_type === 'powerpoint')
-    <link rel="stylesheet" href="{{ asset('assets/js/pptx-viewer.bundle.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/pptx-player.css') }}">
 @endif
 
 <div class="container ap-wrap">
@@ -154,7 +154,7 @@
 </div>
 
 @if ($looseSection && $looseSection->content_type === 'powerpoint' && ! empty($looseSection->content['media_path']))
-    <script type="module" src="{{ asset('assets/js/pptx-viewer.bundle.js') }}"></script>
+    <script src="{{ asset('assets/js/pptx-player.js') }}"></script>
 @endif
 @push('scripts')
     @include('activities._scripts')

@@ -1,7 +1,7 @@
 @extends(\App\Support\Studio::layout())
 @section('title', $section->exists ? 'Edit section' : 'Add section')
 @section('content')
-<link rel="stylesheet" href="{{ asset('assets/js/pptx-viewer.bundle.css') }}">
+<link rel="stylesheet" href="{{ asset('assets/css/pptx-player.css') }}">
 @php($inLesson = isset($lesson) && $lesson)
 @php($content = $section->content ?? [])
 @php($savedType = $section->content_type)
@@ -96,7 +96,7 @@
     <section class="section-type-panel" data-panel="powerpoint" hidden>
         <h2>PowerPoint Presentation (PPTX)</h2><label for="section-powerpoint">Upload a PowerPoint presentation</label><input id="section-powerpoint" type="file" name="media" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" data-file-preview>
         <p class="hint">PPTX only. Maximum 20 MB. The original file is kept private.</p><p class="selected-file" data-file-name aria-live="polite">{{ $content['media_filename'] ?? '' }}</p>
-        <div class="pptx-admin-preview" data-admin-pptx-preview data-pptx-shell data-autoplay-delay="5000" @if(!($content['media_path'] ?? null)) hidden @endif><div class="pptx-stage" data-pptx-stage></div><div class="pptx-controls"><button class="btn btn-outline btn-small" type="button" data-pptx-previous disabled>Previous</button><span class="hint" data-pptx-counter aria-live="polite">Loading slides</span><button class="btn btn-outline btn-small" type="button" data-pptx-next disabled>Next</button><button class="btn btn-outline btn-small" type="button" data-pptx-play aria-pressed="false">Play slideshow</button><button class="btn btn-outline btn-small" type="button" data-pptx-fullscreen>Full screen</button></div><p class="pptx-status" data-pptx-status role="status" aria-live="polite">Loading presentation preview…</p></div>
+        <div class="pptx-admin-preview" data-admin-pptx-preview data-pptx-shell data-autoplay-delay="5000" data-pptx-frame="{{ asset('assets/pptx-frame.html') }}" @if(!($content['media_path'] ?? null)) hidden @endif><div class="pptx-stage" data-pptx-stage></div><div class="pptx-controls"><button class="btn btn-outline btn-small" type="button" data-pptx-previous disabled>Previous</button><span class="hint" data-pptx-counter aria-live="polite">Loading slides</span><button class="btn btn-outline btn-small" type="button" data-pptx-next disabled>Next</button><button class="btn btn-outline btn-small" type="button" data-pptx-play aria-pressed="false">Play slideshow</button><button class="btn btn-outline btn-small" type="button" data-pptx-fullscreen>Full screen</button></div><p class="pptx-status" data-pptx-status role="status" aria-live="polite">Loading presentation preview…</p></div>
         @if ($content['media_path'] ?? null)<label class="inline-check"><input type="checkbox" name="remove_media" value="1"> Remove the uploaded presentation</label>@endif
     </section>
 
@@ -302,5 +302,5 @@
     });
 })();
 </script>
-<script type="module" src="{{ asset('assets/js/pptx-viewer.bundle.js') }}"></script>
+<script src="{{ asset('assets/js/pptx-player.js') }}"></script>
 @endsection
